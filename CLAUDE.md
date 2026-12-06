@@ -17,6 +17,7 @@ hosts SwiftUI views. Local SwiftData database, no server.
 - `build.sh` builds, signs, and installs `~/Applications/WinBar.app`.
 - `Icon/AppIcon.icon` the app icon, an Icon Composer file (JSON plus SVG layers). `build.sh` compiles it with `tools/make_icon.sh`; `tools/icon_review.sh` renders every look into one PNG.
 - `.github/` CI (`workflows/ci.yml`: build, unit tests, grid lint, self-test on macOS 26), the Bug form, and the rules for main (`rulesets/`). `tools/github-public.sh` applies the rules once the repository is public.
+- `site/` the launch page: plain HTML, CSS, and JavaScript, with a working copy of the taskbar. No build step. Preview it with `python3 -m http.server --directory site`. Its sizes and colors follow `Tokens.swift`, its words `docs/GLOSSARY.md`; when the app's behavior changes, change the copy too.
 - `docs/` the brief, the screen index, and the user stories, when they exist.
 
 ## Build and check
