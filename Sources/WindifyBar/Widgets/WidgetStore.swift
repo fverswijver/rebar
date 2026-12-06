@@ -46,15 +46,22 @@ final class WidgetStore {
     /// The widgets the taskbar draws: the placed ones, plus one being dragged
     /// off, which keeps its view (and its drag) until the mouse is let go.
     var shown: [String] {
-        if let dragging, dragFromBar, !placed.contains(dragging) { return placed + [dragging] }
-        return placed
+        if let dragging, dragFromBar, !placed.contains(dragging) { return visible + [dragging] }
+        return visible
+    }
+
+    /// The placed widgets that take room now. A widget may hide itself, but
+    /// never while widgets are being arranged or dragged.
+    var visible: [String] {
+        if arranging || dragging != nil { return placed }
+        return placed.filter { widget($0)?.isHidden != true }
     }
 
     func isLeaving(_ id: String) -> Bool { dragging == id && !placed.contains(id) }
 
     /// The width the widgets take at the right end of the taskbar, with its padding.
     var areaWidth: CGFloat {
-        let widths = placed.compactMap { widget($0)?.width }
+        let widths = visible.compactMap { widget($0)?.width }
         if widths.isEmpty { return arranging ? Win11.dropZone + Win11.widgetPad : 0 }
         return widths.reduce(0, +) + Win11.widgetGap * CGFloat(widths.count - 1) + Win11.widgetPad
     }

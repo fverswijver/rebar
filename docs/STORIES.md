@@ -694,6 +694,19 @@ Acceptance:
 Check: snapshot, unit, and self-test lines pass (2026-12-07); the [manual] lines and real Music, Spotify, and Calendar wait for the user to try.
 Status: built
 
+### S-050 Hide the Media widget when nothing is playing
+As the user, I turn on "Hide Media when nothing is playing" in Taskbar
+settings, and the Media widget takes no room until Music or Spotify plays.
+Screens: settings.png, bar-widgets-hidden.png
+Depends: S-046
+Acceptance:
+- [snap] Taskbar Settings has a Widgets section with the toggle, off by default.
+- [self] With it on and nothing playing, the widget takes no room and the app icons use it; it returns when something plays.
+- [self] The widget still shows while the widget drawer is open, and when a player is open that WindifyBar may not control.
+- [manual] The choice survives a restart.
+Check: snapshot and self-test lines pass (2026-12-07); the [manual] line waits for the user.
+Status: built
+
 ## Dropped
 - Accounts, sync, sharing, analytics, onboarding tour: one user, one Mac.
 - Windows jump list of recent files and tasks: needs per-app integrations.

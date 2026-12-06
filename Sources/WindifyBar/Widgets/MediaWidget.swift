@@ -17,6 +17,11 @@ final class MediaWidget: TaskbarWidget {
     private(set) var artwork: NSImage?
     /// When `state.position` was read.
     private(set) var polledAt = Date()
+    /// The user's choice in Taskbar Settings: take no room on the taskbar while nothing is playing.
+    var hidesWhenIdle: Bool {
+        didSet { TaskbarSettings.shared.defaults.set(hidesWhenIdle, forKey: Self.hideKey) }
+    }
+    private static let hideKey = "widgets.media.hidesWhenIdle"
     @ObservationIgnored let source: any PlayerSource
     @ObservationIgnored private let host: WidgetHost
     @ObservationIgnored private var last: [String: PlayerState] = [:]
@@ -26,6 +31,7 @@ final class MediaWidget: TaskbarWidget {
 
     init(host: WidgetHost, source: (any PlayerSource)? = nil) {
         self.host = host
+        hidesWhenIdle = TaskbarSettings.shared.defaults.bool(forKey: Self.hideKey)
         self.source = source ?? (Store.isOverridden ? SamplePlayers() : ScriptPlayers())
         self.source.onChange = { [weak self] in
             Task { await self?.refresh() }
@@ -35,6 +41,9 @@ final class MediaWidget: TaskbarWidget {
     var width: CGFloat { Win11.mediaWidth(idle: state == nil) }
     var face: AnyView { AnyView(MediaFace(media: self)) }
     var popup: AnyView? { AnyView(MediaPopup(media: self)) }
+    /// A player WindifyBar may not control still shows, so the user sees why.
+    var isHidden: Bool { hidesWhenIdle && state == nil && denied == nil }
+    var settings: AnyView? { AnyView(MediaSettings(media: self)) }
 
     /// Asks the players every two seconds while the widget can be seen, and less often while none is open.
     func setLive(_ live: Bool) {
@@ -134,6 +143,15 @@ final class MediaWidget: TaskbarWidget {
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation") {
             NSWorkspace.shared.open(url)
         }
+    }
+}
+
+private struct MediaSettings: View {
+    @Bindable var media: MediaWidget
+
+    var body: some View {
+        Toggle("Hide Media when nothing is playing", isOn: $media.hidesWhenIdle)
+            .help("The Media widget leaves the taskbar while Music and Spotify play nothing, and comes back when one starts")
     }
 }
 
