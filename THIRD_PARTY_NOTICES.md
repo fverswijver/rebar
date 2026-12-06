@@ -1,6 +1,6 @@
 # Third-party notices
 
-WinBar's app code has no third-party dependencies.
+Rebar's app code has no third-party dependencies.
 
 The repository includes skills for AI coding assistants in `.agents/skills/`
 (linked from `.claude/skills/`). They come from

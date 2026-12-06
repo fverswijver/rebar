@@ -7,7 +7,7 @@ Nothing is `Strong`, so nothing was refactored.
 
 ## Thumbnail picker state inside the taskbar model  [Worth exploring]
 
-Files: Sources/WinBar/Taskbar/TaskbarModel.swift (about 350 lines)
+Files: Sources/Rebar/Taskbar/TaskbarModel.swift (about 350 lines)
 Signal: the type is near 400 lines and holds five jobs: app icons, clicks,
 the picker's hover timing, drag to reorder, and badges.
 Problem: a change to hover timing means reading past pins and drag code,
@@ -31,7 +31,7 @@ Plan: 1. add `Picker` and forward the model's methods to it. 2. point
 
 ## Settings file holds four things  [Worth exploring]
 
-Files: Sources/WinBar/Taskbar/TaskbarSettings.swift (about 260 lines)
+Files: Sources/Rebar/Taskbar/TaskbarSettings.swift (about 260 lines)
 Signal: the settings store, the Settings view, `DockHider`, and
 `AuxWindow` share one file.
 Problem: `DockHider` changes system settings and is hard to find.
@@ -44,7 +44,7 @@ Plan: one commit that only moves code.
 
 ## Window policy inside LiveWindows  [Speculative]
 
-Files: Sources/WinBar/System/LiveWindows.swift (about 270 lines)
+Files: Sources/Rebar/System/LiveWindows.swift (about 270 lines)
 Signal: scanning, keeping windows clear of the taskbar, and quit on last
 window sit in one main-actor type.
 Problem: none yet. The rules themselves (`Nudge`, `QuitRule`) are already

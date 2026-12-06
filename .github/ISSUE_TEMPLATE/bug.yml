@@ -1,12 +1,12 @@
 name: Bug
-description: Something in WinBar does not work as it should.
+description: Something in Rebar does not work as it should.
 labels: [bug]
 body:
   - type: textarea
     id: what
     attributes:
       label: What happened
-      description: What you did, what you expected, and what WinBar did instead.
+      description: What you did, what you expected, and what Rebar did instead.
     validations:
       required: true
   - type: textarea
@@ -30,7 +30,7 @@ body:
   - type: input
     id: commit
     attributes:
-      label: WinBar commit
+      label: Rebar commit
       description: The output of `git rev-parse --short HEAD` in your clone.
     validations:
       required: true
@@ -46,10 +46,10 @@ body:
   - type: textarea
     id: windows
     attributes:
-      label: Output of `WinBar --windows`
+      label: Output of `Rebar --windows`
       description: >
         Only when a window or an app icon is missing or wrong. Run
-        `~/Applications/WinBar.app/Contents/MacOS/WinBar --windows`.
+        `~/Applications/Rebar.app/Contents/MacOS/Rebar --windows`.
         The output has your window titles: remove what you do not want to share.
       render: text
   - type: textarea

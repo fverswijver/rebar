@@ -19,8 +19,8 @@ buttons in Settings and Permissions use Mac title case.
 | Thumbnail picker | The flyout of thumbnails above an app icon | flyout, switcher, popup |
 | Jump menu | The right-click menu of an app icon | context menu, jump list |
 | Keep running list | Apps that are not quit when their last window closes | exception list, whitelist |
-| Permissions | The window that shows what WinBar may do and how to allow it | onboarding, setup |
-| Taskbar settings | WinBar's Settings window ("Taskbar settings" in the menu, "Taskbar Settings" as the window title) | preferences, options |
+| Permissions | The window that shows what Rebar may do and how to allow it | onboarding, setup |
+| Taskbar settings | Rebar's Settings window ("Taskbar settings" in the menu, "Taskbar Settings" as the window title) | preferences, options |
 | Attention | An app icon flashing orange because its badge appeared or changed in the background | alert, notification |
 | Size | How large the taskbar and its app icons are, as a percentage of Windows 11's own size | scale, zoom |
 | Icon size | How large the app icons are inside the taskbar, in points at 100% Size | icon scale |
