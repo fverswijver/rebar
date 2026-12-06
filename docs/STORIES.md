@@ -560,8 +560,8 @@ Acceptance:
 - [snap] While the drawer is open the taskbar shows where widgets can be dropped.
 - [self] Escape, the drawer's Done button, or a click elsewhere closes the drawer and ends arranging.
 - [snap] A widget already on the taskbar is marked "On taskbar" in the drawer.
-Check: snapshot, unit, and self-test lines pass (2026-12-07); the [manual] lines and real Music, Spotify, and Calendar wait for the user to try.
-Status: built
+Check: snapshot, unit, and self-test lines pass (2026-12-07); the user tried the real behavior on 2026-12-07.
+Status: done
 
 ### S-039 Drag a widget from the drawer onto the taskbar
 As the user, I drag a widget's card onto the taskbar and it stays there,
@@ -573,8 +573,8 @@ Acceptance:
 - [unit] The placed widgets and their order survive a restart; a fresh install has none.
 - [self] Secondary taskbars never show widgets.
 - [manual] A double-click on a card adds it too, for people who cannot drag.
-Check: snapshot, unit, and self-test lines pass (2026-12-07); the [manual] lines and real Music, Spotify, and Calendar wait for the user to try.
-Status: built
+Check: snapshot, unit, and self-test lines pass (2026-12-07); the user tried the real behavior on 2026-12-07.
+Status: done
 
 ### S-040 Keep app icons clear of the widgets
 As the user, I never see app icons and widgets overlap, however many of
@@ -585,8 +585,8 @@ Acceptance:
 - [unit] The app icons are centered on the taskbar while they fit beside the widgets, and shift left only as far as needed when they do not.
 - [snap] With 40 apps and both widgets, cells shrink before anything overlaps.
 - [unit] Widget widths follow the Size setting.
-Check: snapshot, unit, and self-test lines pass (2026-12-07); the [manual] lines and real Music, Spotify, and Calendar wait for the user to try.
-Status: built
+Check: snapshot, unit, and self-test lines pass (2026-12-07); the user tried the real behavior on 2026-12-07.
+Status: done
 
 ### S-041 Drag widgets to reorder them
 As the user, I drag a widget sideways within the widget area and the
@@ -596,8 +596,8 @@ Depends: S-039
 Acceptance:
 - [unit] The new order is saved.
 - [manual] Dragging works with and without the drawer open.
-Check: snapshot, unit, and self-test lines pass (2026-12-07); the [manual] lines and real Music, Spotify, and Calendar wait for the user to try.
-Status: built
+Check: snapshot, unit, and self-test lines pass (2026-12-07); the user tried the real behavior on 2026-12-07.
+Status: done
 
 ### S-042 Drag a widget off the taskbar to remove it
 As the user, I drag a widget up and off the taskbar, or right-click it and
@@ -608,8 +608,8 @@ Acceptance:
 - [self] The widget leaves the taskbar and the saved list at once.
 - [snap] With the last widget removed, the taskbar looks exactly as it did before widgets existed.
 - [manual] A widget dropped back on the taskbar mid-drag stays.
-Check: snapshot, unit, and self-test lines pass (2026-12-07); the [manual] lines and real Music, Spotify, and Calendar wait for the user to try.
-Status: built
+Check: snapshot, unit, and self-test lines pass (2026-12-07); the user tried the real behavior on 2026-12-07.
+Status: done
 
 ### S-043 See the time and date on the taskbar
 As the user, I add the Clock widget and see the time over the date, as on
@@ -620,8 +620,8 @@ Acceptance:
 - [snap] Two right-aligned lines: the time, and the date under it, in the Mac's own formats (12 or 24 hour, day and month order).
 - [self] The time changes within a second of the minute changing, and the timer does not fire more than once a minute.
 - [unit] Time and date text for a fixed moment and locale.
-Check: snapshot, unit, and self-test lines pass (2026-12-07); the [manual] lines and real Music, Spotify, and Calendar wait for the user to try.
-Status: built
+Check: snapshot, unit, and self-test lines pass (2026-12-07); the user tried the real behavior on 2026-12-07.
+Status: done
 
 ### S-044 Click the clock to see a calendar
 As the user, I click the Clock widget and a month calendar opens above it.
@@ -631,8 +631,8 @@ Acceptance:
 - [snap] A month grid with today marked, the week starting on the Mac's first weekday, and arrows for the previous and next month.
 - [self] "Today" returns to the current month; Escape or a click elsewhere closes the popup.
 - [unit] The grid for a given month and first weekday, leap February included.
-Check: snapshot, unit, and self-test lines pass (2026-12-07); the [manual] lines and real Music, Spotify, and Calendar wait for the user to try.
-Status: built
+Check: snapshot, unit, and self-test lines pass (2026-12-07); the user tried the real behavior on 2026-12-07.
+Status: done
 
 ### S-045 See a day's events in the calendar
 As the user, I click a day in the calendar and see that day's events from
@@ -644,8 +644,8 @@ Acceptance:
 - [snap] Days with events have a dot in the grid.
 - [snap] Without Calendar access the list says so, with a button that asks for it; the month grid still works.
 - [snap] The Permissions window lists Calendar with its state.
-Check: snapshot, unit, and self-test lines pass (2026-12-07); the [manual] lines and real Music, Spotify, and Calendar wait for the user to try.
-Status: built
+Check: snapshot, unit, and self-test lines pass (2026-12-07); the user tried the real behavior on 2026-12-07.
+Status: done
 
 ### S-046 See what is playing on the taskbar
 As the user, I add the Media widget and see what Music or Spotify is
@@ -658,8 +658,8 @@ Acceptance:
 - [snap] With nothing playing and neither app open, the widget shows "Not Playing" and takes little room.
 - [unit] With both apps open, the one that is playing wins; if both or neither play, the one that changed last.
 - [manual] macOS asks once per app for permission to control it; without it the widget says so and offers to ask again.
-Check: snapshot, unit, and self-test lines pass (2026-12-07); the [manual] lines and real Music, Spotify, and Calendar wait for the user to try.
-Status: built
+Check: snapshot, unit, and self-test lines pass (2026-12-07); the user tried the real behavior on 2026-12-07.
+Status: done
 
 ### S-047 Control playback from the taskbar
 As the user, I use the Media widget's previous, play or pause, and next
@@ -670,8 +670,8 @@ Acceptance:
 - [self] Each button sends its command to the player the widget shows.
 - [snap] The middle button shows pause while playing and play while paused, and switches within a second of the click.
 - [snap] The buttons are dimmed when no player is open.
-Check: snapshot, unit, and self-test lines pass (2026-12-07); the [manual] lines and real Music, Spotify, and Calendar wait for the user to try.
-Status: built
+Check: snapshot, unit, and self-test lines pass (2026-12-07); the user tried the real behavior on 2026-12-07.
+Status: done
 
 ### S-048 Click the media widget for details
 As the user, I click the title in the Media widget and a popup shows the
@@ -681,8 +681,8 @@ Depends: S-047
 Acceptance:
 - [snap] Artwork at the left, text and progress at the right; a plain note icon when there is no artwork.
 - [self] The progress bar moves while playing; Escape or a click elsewhere closes the popup.
-Check: snapshot, unit, and self-test lines pass (2026-12-07); the [manual] lines and real Music, Spotify, and Calendar wait for the user to try.
-Status: built
+Check: snapshot, unit, and self-test lines pass (2026-12-07); the user tried the real behavior on 2026-12-07.
+Status: done
 
 ### S-049 Click the media widget's app icon to open the player
 As the user, I click the player's icon in the Media widget and that app
@@ -691,8 +691,8 @@ Screens: bar-widgets.png
 Depends: S-046
 Acceptance:
 - [self] The player is focused if it has a window, restored if minimized, and opened if closed.
-Check: snapshot, unit, and self-test lines pass (2026-12-07); the [manual] lines and real Music, Spotify, and Calendar wait for the user to try.
-Status: built
+Check: snapshot, unit, and self-test lines pass (2026-12-07); the user tried the real behavior on 2026-12-07.
+Status: done
 
 ### S-050 Hide the Media widget when nothing is playing
 As the user, I turn on "Hide Media when nothing is playing" in Taskbar
@@ -704,8 +704,8 @@ Acceptance:
 - [self] With it on and nothing playing, the widget takes no room and the app icons use it; it returns when something plays.
 - [self] The widget still shows while the widget drawer is open, and when a player is open that WindifyBar may not control.
 - [manual] The choice survives a restart.
-Check: snapshot and self-test lines pass (2026-12-07); the [manual] line waits for the user.
-Status: built
+Check: snapshot and self-test lines pass (2026-12-07); the user tried it on 2026-12-07.
+Status: done
 
 ## Dropped
 - Accounts, sync, sharing, analytics, onboarding tour: one user, one Mac.
