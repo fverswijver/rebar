@@ -21,24 +21,9 @@ struct StartAll: View {
                 .buttonStyle(StartLinkStyle())
                 .help("Choose how All is shown")
                 .accessibilityLabel("View: \(start.view.title)")
+                // The menu itself is drawn by StartView, above everything else in Start.
+                .anchorPreference(key: ViewMenuAnchor.self, value: .bounds) { $0 }
             }
-            .overlay(alignment: .topTrailing) {
-                if start.menu == .view {
-                    StartMenuCard {
-                        ForEach(StartModel.AllView.allCases) { view in
-                            StartMenuRow(title: view.title, symbol: nil, isChecked: start.view == view) {
-                                start.view = view
-                                start.openCategory = nil
-                                start.menu = nil
-                            }
-                        }
-                    }
-                    .padding(.top, Win11.startHeader)
-                    .padding(.trailing, Win11.startCategoryPad)
-                    .accessibilityLabel("View")
-                }
-            }
-            .zIndex(1)
             if start.apps.isEmpty {
                 Text("Looking for apps…")
                     .font(Win11.startRowFont)
@@ -115,6 +100,32 @@ struct StartAll: View {
             .padding(.horizontal, Win11.startCategoryPad)
             .frame(height: Win11.startLetter)
             .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// Where the view button of All sits, so its menu can open under it.
+struct ViewMenuAnchor: PreferenceKey {
+    static let defaultValue: Anchor<CGRect>? = nil
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
+        value = nextValue() ?? value
+    }
+}
+
+/// The menu of the view button: Category, Grid, List.
+struct ViewMenu: View {
+    @Environment(StartModel.self) private var start
+
+    var body: some View {
+        StartMenuCard {
+            ForEach(StartModel.AllView.allCases) { view in
+                StartMenuRow(title: view.title, symbol: nil, isChecked: start.view == view) {
+                    start.view = view
+                    start.openCategory = nil
+                    start.menu = nil
+                }
+            }
+        }
+        .accessibilityLabel("View")
     }
 }
 
