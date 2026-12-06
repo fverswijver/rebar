@@ -255,6 +255,18 @@ checks. The short version:
 The brief is in `docs/BRIEF.md` and the user stories are in
 `docs/STORIES.md`.
 
+## Bugs, wishes, and contributions
+
+- Found a bug? Open an [issue](https://github.com/fverswijver/win-bar/issues/new/choose).
+- Missing a feature? Add it to the
+  [wishlist](https://github.com/fverswijver/win-bar/discussions/categories/ideas),
+  or upvote it when it is already there.
+- Want to change the code? Read [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## License
 
-MIT. See `LICENSE`.
+MIT. See [LICENSE](LICENSE). The AI assistant skills in `.agents/skills/`
+come from another project: see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+WinBar is not made or endorsed by Microsoft. Windows is a trademark of the
+Microsoft group of companies.

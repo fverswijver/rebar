@@ -1,0 +1,47 @@
+# Builds the app and runs every check that needs no person:
+# unit tests, the grid lint, and the app's self-test on a /tmp store.
+name: CI
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", "docs/**", "LICENSE"]
+  pull_request:
+    paths-ignore: ["**.md", "docs/**", "LICENSE"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: build
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Versions
+        run: |
+          sw_vers -productVersion
+          swift --version
+
+      - name: Build and install
+        run: |
+          # The compiled icon is in the repository. Keep build.sh from compiling it again.
+          touch Resources/Assets.car Resources/AppIcon.icns
+          ./build.sh
+
+      - name: Unit tests
+        run: swift test --scratch-path ~/Library/Developer/WinBar/test-build
+
+      - name: Grid lint
+        run: tools/grid-lint.sh
+
+      - name: Self-test
+        timeout-minutes: 5
+        run: tools/selftest.sh

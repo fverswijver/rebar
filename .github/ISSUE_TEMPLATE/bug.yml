@@ -1,0 +1,58 @@
+name: Bug
+description: Something in WinBar does not work as it should.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what WinBar did instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to see it
+      placeholder: |
+        1. Open two Safari windows
+        2. Hover the Safari icon
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version
+      description: The output of `sw_vers -productVersion`.
+      placeholder: "26.2"
+    validations:
+      required: true
+  - type: input
+    id: commit
+    attributes:
+      label: WinBar commit
+      description: The output of `git rev-parse --short HEAD` in your clone.
+    validations:
+      required: true
+  - type: dropdown
+    id: displays
+    attributes:
+      label: Displays
+      options:
+        - One display
+        - Several displays
+    validations:
+      required: true
+  - type: textarea
+    id: windows
+    attributes:
+      label: Output of `WinBar --windows`
+      description: >
+        Only when a window or an app icon is missing or wrong. Run
+        `~/Applications/WinBar.app/Contents/MacOS/WinBar --windows`.
+        The output has your window titles: remove what you do not want to share.
+      render: text
+  - type: textarea
+    id: more
+    attributes:
+      label: Screenshots and anything else
