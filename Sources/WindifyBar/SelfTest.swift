@@ -14,7 +14,8 @@ enum SelfTest {
     private static var count = 0
     private static let restartPins = ["com.apple.Notes", "com.apple.finder", "com.apple.mail"]
 
-    static func runIfRequested(model: TaskbarModel, pins: PinStore, flyout: FlyoutController, taskbar: TaskbarController) {
+    static func runIfRequested(model: TaskbarModel, pins: PinStore, flyout: FlyoutController, taskbar: TaskbarController,
+                               widgets: WidgetStore, popups: WidgetPopups) {
         guard requested else { return }
         // Print each line at once, so a crash keeps the lines before it.
         setvbuf(stdout, nil, _IOLBF, 0)
@@ -31,6 +32,7 @@ enum SelfTest {
             check("the Size is kept after a restart", TaskbarSettings.shared.scale == 1.75, "\(TaskbarSettings.shared.scale)")
             check("the Appearance is kept after a restart", TaskbarSettings.shared.appearance == .dark)
             check("the Icon size is kept after a restart", TaskbarSettings.shared.iconSize == .large && Win11.icon == 36 * 1.75, "\(Win11.icon)")
+            check("the placed widgets and their order survive a restart", widgets.placed == ["media", "clock"], "\(widgets.placed)")
             check("the taskbar starts at the saved Size", panel?.frame.height == 84, "\(panel?.frame.height ?? 0)")
             check("the taskbar starts with the saved Appearance", panel?.appearance?.name == .darkAqua)
             print(failures == 0 ? "SELFTEST PASS \(count) checks" : "SELFTEST FAIL \(failures) of \(count) checks")
@@ -148,6 +150,8 @@ enum SelfTest {
             check("attention ends when the app becomes active", !model.attention.contains(mail))
             model.setBadges([:])
 
+            await testWidgets(model: model, actions: actions, widgets: widgets, popups: popups)
+
             let settings = TaskbarSettings.shared
             check("quitting on the last window is on, and Finder is kept running", settings.quitOnLastWindow && settings.keepRunning == ["com.apple.finder"])
             check("the Size defaults to 125%", settings.scale == 1.25 && panel?.frame.height == 60, "\(panel?.frame.height ?? 0)")
@@ -169,6 +173,132 @@ enum SelfTest {
             print(failures == 0 ? "SELFTEST PASS \(count) checks" : "SELFTEST FAIL \(failures) of \(count) checks")
             finish(code: failures == 0 ? 0 : 1)
         }
+    }
+
+    /// Widgets: the drawer, dragging, the Clock and its calendar, and Media.
+    private static func testWidgets(model: TaskbarModel, actions: RecordingActions, widgets: WidgetStore, popups: WidgetPopups) async {
+        guard let clock = widgets.widget(ClockWidget.self), let media = widgets.widget(MediaWidget.self),
+              let players = media.source as? SamplePlayers else {
+            check("the Clock and Media widgets exist", false)
+            return
+        }
+        let saved = { TaskbarSettings.shared.widgets }
+        check("a fresh install has no widgets", widgets.placed.isEmpty && widgets.areaWidth == 0)
+        check("the widget drawer lists every widget", widgets.all.map(\.id) == ["clock", "media"])
+
+        widgets.open(.drawer)
+        try? await Task.sleep(for: .seconds(0.3))
+        check("\"Widgets…\" opens the widget drawer and starts arranging", widgets.arranging && popups.panel.isVisible)
+        check("an empty taskbar shows where widgets can be dropped", widgets.areaWidth > 0)
+
+        // Drags are given as pointer positions on screen, as the real gesture gives them.
+        let bar = widgets.barFrame()
+        let onBar = CGPoint(x: bar.maxX - 20, y: bar.midY)
+        widgets.drag(clock.id, to: CGPoint(x: bar.midX, y: bar.maxY + 300))
+        check("a widget dragged over the desktop is not on the taskbar yet", widgets.placed.isEmpty)
+        widgets.drag(clock.id, to: onBar)
+        widgets.endDrag()
+        check("dropping a widget on the taskbar adds it and saves it", widgets.placed == [clock.id] && saved() == [clock.id], "\(saved())")
+        widgets.drag(media.id, to: CGPoint(x: bar.maxX - Win11.widgetPad - clock.width - 10, y: bar.midY))
+        check("the other widgets make room during the drag", widgets.placed == [media.id, clock.id])
+        widgets.endDrag()
+        check("a widget dropped left of another lands before it", saved() == [media.id, clock.id], "\(saved())")
+        widgets.drag(clock.id, to: CGPoint(x: bar.minX + 10, y: bar.midY))
+        widgets.endDrag()
+        check("dragging a widget sideways saves the new order", saved() == [clock.id, media.id], "\(saved())")
+        check("widgets take room at the right end of the taskbar", widgets.areaWidth == clock.width + media.width + Win11.widgetGap + Win11.widgetPad)
+        check("secondary taskbars never show widgets", !TaskbarView.showsWidgets(on: SeedData.secondDisplay, main: model.mainDisplay)
+              && TaskbarView.showsWidgets(on: model.mainDisplay, main: model.mainDisplay))
+
+        widgets.close()
+        try? await Task.sleep(for: .seconds(0.3))
+        check("closing the drawer ends arranging", !widgets.arranging && !popups.panel.isVisible)
+
+        widgets.drag(clock.id, to: CGPoint(x: bar.midX, y: bar.maxY + 300))
+        check("a widget dragged off the taskbar leaves the list but keeps its drag", widgets.placed == [media.id] && widgets.shown.contains(clock.id))
+        widgets.drag(clock.id, to: onBar)
+        check("a widget brought back to the taskbar mid-drag stays", widgets.placed == [media.id, clock.id])
+        widgets.drag(clock.id, to: CGPoint(x: bar.midX, y: bar.maxY + 300))
+        widgets.endDrag()
+        check("a widget dropped off the taskbar is removed and the list saved at once", saved() == [media.id] && widgets.shown == [media.id], "\(saved())")
+        widgets.remove(media.id)
+        check("\"Remove from taskbar\" removes a widget; with none left the taskbar is as before", saved().isEmpty && widgets.areaWidth == 0)
+        widgets.place([media.id, clock.id])
+
+        // Clock
+        let before = clock.timeText
+        clock.tick(at: ClockWidget.sampleNow.addingTimeInterval(60))
+        check("the clock's time changes with the minute", clock.timeText != before && clock.ticks == 1, clock.timeText)
+        let wait = ClockText.secondsToNextMinute(Date(), calendar: .current)
+        check("the clock's timer waits for the next minute", wait > 0 && wait <= 60, "\(wait)")
+        clock.tick(at: ClockWidget.sampleNow)
+
+        // Calendar
+        widgets.open(.widget(clock.id))
+        try? await Task.sleep(for: .seconds(0.3))
+        let calendar = clock.calendar
+        check("a click on the Clock opens the calendar on today", widgets.popup == .widget(clock.id) && popups.panel.isVisible && calendar.showsToday)
+        check("today's events show all-day first, then by time", calendar.events.map(\.title).first == "Release day" && calendar.events.count == 3,
+              "\(calendar.events.map(\.title))")
+        check("days with events are marked", calendar.days.filter { calendar.hasEvents($0.date) }.count == 3)
+        calendar.step(1)
+        check("the next month shows", !calendar.showsToday && calendar.days.filter(\.inMonth).count == 31)
+        calendar.goToday()
+        check("\"Today\" returns to the current month", calendar.showsToday)
+        if let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: ClockWidget.sampleNow) { calendar.select(tomorrow) }
+        check("a day without events shows none", calendar.events.isEmpty)
+        (calendar.source as? SampleEvents)?.access = .denied
+        check("without Calendar access the calendar has no events and says so", calendar.access == .denied && !calendar.hasEvents(ClockWidget.sampleNow)
+              && clock.permission?.allowed == false)
+        (calendar.source as? SampleEvents)?.access = .allowed
+        widgets.close()
+        check("closing the calendar leaves no popup", widgets.popup == nil)
+
+        // Media
+        await media.refresh()
+        check("the Media widget shows the player's track", media.state?.title == SamplePlayers.track.title && media.state?.bundleID == ScriptPlayers.music)
+        players.states[0].title = "Another Song"
+        try? await Task.sleep(for: .seconds(2.4))
+        check("a track change shows within two seconds", media.state?.title == "Another Song", media.state?.title ?? "none")
+        media.send(.playPause)
+        check("play or pause switches the button at once", media.state?.isPlaying == false)
+        try? await Task.sleep(for: .seconds(0.6))
+        media.send(.next)
+        try? await Task.sleep(for: .seconds(0.6))
+        media.send(.previous)
+        try? await Task.sleep(for: .seconds(0.6))
+        check("each button sends its command to the player on show",
+              players.log == ["playPause", "next", "previous"].map { "\($0) \(ScriptPlayers.music)" }, "\(players.log)")
+        media.send(.playPause)
+        try? await Task.sleep(for: .seconds(0.6))
+        check("the progress moves while playing", media.elapsed(at: media.polledAt.addingTimeInterval(10)) > media.elapsed(at: media.polledAt))
+        widgets.open(.widget(media.id))
+        try? await Task.sleep(for: .seconds(0.5))
+        check("a click on the title opens the Media popup with its artwork", popups.panel.isVisible && media.artwork != nil)
+        widgets.close()
+
+        media.openPlayer()
+        check("the player's icon opens a closed player", actions.log.last == "open \(ScriptPlayers.music)", actions.log.last ?? "")
+        let music = WindowInfo(id: 91, pid: 9, bundleID: ScriptPlayers.music, title: "Music", frame: CGRect(x: 0, y: 0, width: 800, height: 600), isMinimized: true)
+        model.apply(windows: SeedData.windows + [music], active: nil)
+        media.openPlayer()
+        check("the player's icon restores a minimized player", actions.log.last == "restore 91", actions.log.last ?? "")
+        var open = music
+        open.isMinimized = false
+        model.apply(windows: SeedData.windows + [open], active: nil)
+        media.openPlayer()
+        check("the player's icon focuses an open player", actions.log.last == "focus 91", actions.log.last ?? "")
+        model.apply(windows: SeedData.windows, active: "com.apple.mail")
+
+        players.states = []
+        await media.refresh()
+        check("with no player open the widget is idle and narrower", media.state == nil && !media.hasPlayer && media.width == Win11.mediaWidth(idle: true))
+        players.isDenied = true
+        await media.refresh()
+        check("a player WindifyBar may not control is named", media.denied == ScriptPlayers.music && media.state == nil)
+        players.isDenied = false
+        players.states = [SamplePlayers.track]
+        await media.refresh()
     }
 
     private static func check(_ name: String, _ ok: Bool, _ detail: String = "") {

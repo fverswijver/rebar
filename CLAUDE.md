@@ -8,9 +8,10 @@ hosts SwiftUI views. Local SwiftData database, no server.
 
 - `Sources/WindifyBar/` the app. `App.swift` wires it up and has the database location.
   - `Taskbar/` the panel, its views, and `TaskbarModel` (what shows, what a click does).
+  - `Widgets/` the widgets on the main taskbar's right end. `TaskbarWidget` is the protocol every widget conforms to; `WidgetStore` (placed list, drag, popups), `WidgetArea`, `WidgetDrawer`, and `WidgetPopups` know widgets only through it. To add a widget: one new file with a class conforming to `TaskbarWidget`, and one line in `WidgetRegistry.make`. Nothing else changes.
   - `System/` Accessibility: `WindowScanner` reads and controls other apps' windows on its own queue, `LiveWindows` keeps the model in step, `Permissions` is the Permissions window.
   - `UI/Tokens.swift` every Windows 11 size, color, and timing (`Win11`).
-- `Sources/WindifyBarKit/` rules with no SwiftUI or AppKit: which app icons show (`Taskbar`), what a click does (`Click`), how windows clear the taskbar (`Nudge`). Tests in `Tests/WindifyBarKitTests/`.
+- `Sources/WindifyBarKit/` rules with no SwiftUI or AppKit: which app icons show (`Taskbar`), what a click does (`Click`), how windows clear the taskbar (`Nudge`), widget list, layout, calendar grid, and player rules (`Widgets`). Tests in `Tests/WindifyBarKitTests/`.
 - `Package.swift` a Swift package. There is no Xcode project.
 - `build.sh` builds, signs, and installs `~/Applications/WindifyBar.app`.
 - `Icon/AppIcon.icon` the app icon, an Icon Composer file (JSON plus SVG layers). `build.sh` compiles it with `tools/make_icon.sh`; `tools/icon_review.sh` renders every look into one PNG.
@@ -24,7 +25,7 @@ hosts SwiftUI views. Local SwiftData database, no server.
 - After every UI change, take snapshots with sample data and look at them: `tools/snap.sh`.
   It writes `/tmp/WindifyBar-shots/<page>-light.png` and `-dark.png` for every case of `Snapshot.Page` (taskbar states and the Permissions window), then quits. `APP_SNAPSHOT_PAGES=bar-default,permissions tools/snap.sh` limits the pages.
   For a new state or window, add a case to `Snapshot.Page`.
-- With `APP_STORE` set the app never reads or touches real windows: it shows `SeedData.windows` and records clicks (`RecordingActions`). Real window behavior needs Accessibility and a person; `WindifyBar --windows` prints what the scanner sees.
+- With `APP_STORE` set the app never reads or touches real windows: it shows `SeedData.windows` and records clicks (`RecordingActions`); widgets use a fixed time, `SampleEvents`, and `SamplePlayers`, never EventKit or AppleScript. Real window behavior needs Accessibility and a person; `WindifyBar --windows` prints what the scanner sees.
 - Snapshots, seed data, and the self-test refuse to run without `APP_STORE` in /tmp.
 - Never test against the real database in `~/Library/Application Support/WindifyBar/`.
 - Then check the grid: `tools/grid-lint.sh` and `swift tools/check-layout.swift /tmp/WindifyBar-shots/*-layout.json`. Both print PASS.

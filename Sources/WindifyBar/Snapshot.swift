@@ -32,12 +32,24 @@ enum Snapshot {
         case flyoutOne = "flyout-one"
         case flyoutMany = "flyout-many"
         case flyoutNoPermission = "flyout-no-permission"
+        case barWidgets = "bar-widgets"
+        case barWidgetsIdle = "bar-widgets-idle"
+        case barWidgetsNoAccess = "bar-widgets-no-access"
+        case barWidgetsCrowded = "bar-widgets-crowded"
+        case barWidgetsLarge = "bar-widgets-large"
+        case barArranging = "bar-arranging"
+        case barArrangingPlaced = "bar-arranging-placed"
+        case widgetDrawer = "widget-drawer"
+        case calendarPopup = "calendar-popup"
+        case calendarNoAccess = "calendar-no-access"
+        case mediaPopup = "media-popup"
         case permissions
         case permissionsAllowed = "permissions-allowed"
     }
 
     static func runIfRequested(model: TaskbarModel, permissions: Permissions, taskbar bars: TaskbarController,
-                               permissionsWindow: PermissionsWindow, settingsWindow: AuxWindow<SettingsView>, flyout: FlyoutController) {
+                               permissionsWindow: PermissionsWindow, settingsWindow: AuxWindow<SettingsView>, flyout: FlyoutController,
+                               widgets: WidgetStore, popups: WidgetPopups) {
         let env = ProcessInfo.processInfo.environment
         guard let dir = env["APP_SNAPSHOT"], !dir.isEmpty else { return }
         // Snapshots never run against the real database or real windows.
@@ -69,7 +81,16 @@ enum Snapshot {
                     model.endDrag()
                     model.canSeeWindows = true
                     model.setBadges([:])
-                    try? await Task.sleep(for: .milliseconds(200))
+                    let clock = widgets.widget(ClockWidget.self), media = widgets.widget(MediaWidget.self)
+                    let players = media?.source as? SamplePlayers, events = clock?.calendar.source as? SampleEvents
+                    widgets.close()
+                    widgets.place([])
+                    players?.states = [SamplePlayers.track]
+                    players?.isDenied = false
+                    events?.access = .allowed
+                    let both = [media?.id, clock?.id].compactMap { $0 }
+                    // Longer than the moment after a drag in which clicks are ignored.
+                    try? await Task.sleep(for: .milliseconds(400))
                     model.entries.forEach { model.hover($0, false) }
                     pinned.forEach(model.pin)
                     TaskbarSettings.shared.scale = 1
@@ -123,7 +144,28 @@ enum Snapshot {
                         if let mail = model.entries.first(where: { $0.bundleID == "com.apple.mail" }) {
                             model.drag(mail, translation: -70, pitch: Win11.cell + Win11.cellGap)
                         }
+                    case .barWidgets, .barWidgetsIdle, .barWidgetsNoAccess, .barWidgetsCrowded, .barWidgetsLarge, .barArrangingPlaced:
+                        if page == .barWidgetsIdle { players?.states = [] }
+                        if page == .barWidgetsNoAccess { players?.isDenied = true }
+                        if page == .barWidgetsLarge { TaskbarSettings.shared.scale = 1.5 }
+                        widgets.place(both)
+                        if page == .barArrangingPlaced { widgets.open(.drawer) }
+                        model.apply(windows: page == .barWidgetsCrowded ? crowd : SeedData.windows, active: SeedData.safari)
+                    case .barArranging, .widgetDrawer:
+                        model.apply(windows: SeedData.windows, active: SeedData.safari)
+                        if page == .widgetDrawer { widgets.place([clock?.id].compactMap { $0 }) }
+                        widgets.open(.drawer)
+                        if page == .widgetDrawer { window = popups.panel }
+                    case .calendarPopup, .calendarNoAccess, .mediaPopup:
+                        model.apply(windows: SeedData.windows, active: SeedData.safari)
+                        if page == .calendarNoAccess { events?.access = .denied }
+                        widgets.place(both)
+                        await media?.refresh()
+                        if let id = page == .mediaPopup ? media?.id : clock?.id { widgets.open(.widget(id)) }
+                        window = popups.panel
                     case .barSecondary, .flyoutSecondary:
+                        // Widgets are placed, and still only the main taskbar shows them.
+                        widgets.place(both)
                         bars.showSecondSample()
                         model.apply(windows: SeedData.windows, active: SeedData.safari)
                         window = bars.panels[SeedData.secondDisplay] ?? taskbar
@@ -136,12 +178,15 @@ enum Snapshot {
                         permissionsWindow.show()
                         window = permissionsWindow.window ?? taskbar
                     }
+                    await media?.refresh()
                     try? await Task.sleep(for: .seconds(1))
                     capture(window, to: "\(dir)/\(page.rawValue)-\(mode).png")
                     permissionsWindow.window?.orderOut(nil)
                     settingsWindow.window?.orderOut(nil)
                 }
             }
+            widgets.close()
+            widgets.place([])
             (TaskbarSettings.shared.scale, TaskbarSettings.shared.appearance, TaskbarSettings.shared.iconSize) = saved
             print("SNAPSHOT done \(dir)")
             NSApp.terminate(nil)
