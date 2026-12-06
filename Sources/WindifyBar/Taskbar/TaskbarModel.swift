@@ -9,6 +9,7 @@ final class TaskbarModel {
     private(set) var pinned: [String]
     @ObservationIgnored var actions: WindowActing?
     @ObservationIgnored var showPermissions: () -> Void = {}
+    @ObservationIgnored var showSettings: () -> Void = {}
 
     private let pins: PinStore
     private var windows: [WindowInfo] = []

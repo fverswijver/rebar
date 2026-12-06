@@ -36,7 +36,13 @@ final class LiveWindows: WindowActing {
     private var poll: Task<Void, Never>?
     private var tokens: [NSObjectProtocol] = []
     /// The frame each nudged window was left at, so a window that refuses is not nudged again.
-    private var settled: [UInt32: CGRect] = [:]
+    private var settled: [UInt32: Settled] = [:]
+
+    private struct Settled: Equatable {
+        var frame: CGRect
+        /// The strip's top edge then: a larger taskbar nudges the window again.
+        var limit: CGFloat
+    }
     private var nudging: Set<UInt32> = []
 
     init(model: TaskbarModel) {
@@ -64,7 +70,20 @@ final class LiveWindows: WindowActing {
                 self?.scheduleScan()
             }
         }
+        trackSize()
         scheduleScan()
+    }
+
+    /// A new Size moves the reserved strip, so windows are checked again.
+    private func trackSize() {
+        withObservationTracking {
+            _ = TaskbarSettings.shared.scale
+        } onChange: { [weak self] in
+            Task { @MainActor in
+                self?.scheduleScan()
+                self?.trackSize()
+            }
+        }
     }
 
     /// Several notifications in a row become one scan.
@@ -135,7 +154,7 @@ final class LiveWindows: WindowActing {
         guard let strip = ReservedStrip.main else { return }
         let overlapping = windows.filter { window in
             !window.isMinimized && !window.isFullScreen && !nudging.contains(window.id)
-                && settled[window.id] != window.frame
+                && settled[window.id] != Settled(frame: window.frame, limit: strip.limit)
                 && strip.display.contains(CGPoint(x: window.frame.midX, y: min(window.frame.minY, strip.limit - 1)))
                 && window.frame.maxY > strip.limit + 0.5
         }
@@ -154,7 +173,7 @@ final class LiveWindows: WindowActing {
             scanner.nudge(window.id, shrunk: shrunk, limit: strip.limit, top: strip.top) { [weak self] final in
                 Task { @MainActor in
                     self?.nudging.remove(window.id)
-                    if let final { self?.settled[window.id] = final }
+                    if let final { self?.settled[window.id] = Settled(frame: final, limit: strip.limit) }
                     self?.scheduleScan()
                 }
             }

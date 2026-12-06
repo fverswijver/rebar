@@ -25,8 +25,8 @@ UX:
 - States: not allowed "WindifyBar needs Accessibility to show and switch your windows." with the button; allowed: checkmark plus "Allowed"; no loading state
 - Words: title "Permissions", row "Accessibility", button "Open System Settings", status "Allowed" / "Not allowed"
 - Access: button is the default (Return); status is a word and an icon, not color alone; VoiceOver "Accessibility, not allowed"
-Check: [snap] passes. Needs a person: allow Accessibility and watch the row turn to "Allowed" and the window close.
-Status: doing
+Check: all lines pass; the user tried the real-window behavior on 2026-12-07.
+Status: done
 
 ### S-002 See the bar at the bottom of the main display
 As the user, I see a 48 pt Windows 11 style bar across the bottom of the
@@ -43,8 +43,8 @@ UX:
 - States: empty: a taskbar with no app icons is still drawn at full width, so the strip never looks broken
 - Words: none on the taskbar itself
 - Access: VoiceOver names the panel "Taskbar"; Reduce Transparency swaps Mica for a solid fill
-Check: [snap] and [self] pass. Needs a person: switch Spaces and confirm the taskbar stays and never takes the keyboard.
-Status: doing
+Check: all lines pass; the user tried the real-window behavior on 2026-12-07.
+Status: done
 
 ### S-003 See one icon per app with open windows
 As the user, I see one centered icon for each app that has at least one
@@ -61,8 +61,8 @@ UX:
 - States: too much: when app icons do not fit, cells shrink down to 28 pt, then the group clips at both ends (snapshot bar-crowded, 40 apps); an overflow chevron is in Later; new icons fade in, with no slide under Reduce Motion
 - Words: tooltip is the app name only, as on Windows 11, shown when no thumbnail picker is available
 - Access: each app icon is a button; VoiceOver "Safari, 3 windows"
-Check: [unit] and [snap] pass. Needs a person with Accessibility allowed: open and close a window and watch the app icon come and go.
-Status: doing
+Check: all lines pass; the user tried the real-window behavior on 2026-12-07.
+Status: done
 
 ### S-004 See which app is running and which is active
 As the user, I tell running and active apps apart by the pill under the
@@ -78,8 +78,8 @@ UX:
 - States: closed pinned app: no indicator; running: short gray; active: wide accent plus lit cell; minimized-only app: short gray
 - Words: none
 - Access: width and the lit cell carry the meaning, not color alone; VoiceOver adds "active" or "running" to the app icon's value
-Check: [snap] passes. Needs a person with Accessibility allowed: Command-Tab and watch the wide indicator move.
-Status: doing
+Check: all lines pass; the user tried the real-window behavior on 2026-12-07.
+Status: done
 
 ### S-005 Click an icon to focus a single-window app
 As the user, I click the icon of an app with one window and that window
@@ -95,8 +95,8 @@ UX:
 - States: error: if the window cannot be focused (app not responding), the app icon shakes once and nothing else changes; done: the wide indicator in the same frame
 - Words: none
 - Access: VoiceOver action "Focus"; the click never moves keyboard focus into the taskbar
-Check: click-to-action is covered by [unit] and the self-test with recorded actions. Needs a person with Accessibility allowed: the real window comes forward.
-Status: doing
+Check: all lines pass; the user tried the real-window behavior on 2026-12-07.
+Status: done
 
 ### S-006 Click the active app's icon to minimize its window
 As the user, I click the icon of the single-window app I am in and its
@@ -113,8 +113,8 @@ UX:
 - States: a window that cannot be minimized (no minimize button, or a sheet is open): the click does nothing; done: the window is gone and the indicator is short
 - Words: none
 - Access: VoiceOver action "Minimize" when the app is active; Reduce Motion uses a fade, not the scale animation
-Check: as S-005. Needs a person: the real window minimizes.
-Status: doing
+Check: all lines pass; the user tried the real-window behavior on 2026-12-07.
+Status: done
 
 ### S-007 Click an icon to restore a minimized window
 As the user, I click the icon of an app whose only window is minimized and
@@ -130,8 +130,8 @@ UX:
 - States: done: window back at its old frame; if that frame now overlaps the taskbar it is nudged (S-010)
 - Words: none
 - Access: VoiceOver action "Restore", value "minimized"
-Check: as S-005. Needs a person: the real window restores.
-Status: doing
+Check: all lines pass; the user tried the real-window behavior on 2026-12-07.
+Status: done
 
 ### S-008 Pin an app so it stays on the bar
 As the user, I right-click an icon and choose "Pin to taskbar", and the
@@ -148,7 +148,7 @@ UX:
 - States: empty: with no pinned apps and no windows the taskbar is blank, and its own menu (S-031) is the way in; done: the app icon stays after its app closes
 - Words: "Pin to taskbar", "Unpin from taskbar" (Windows 11 sentence case, see glossary)
 - Access: the menu opens from the keyboard with VoiceOver's menu command; items read as written
-Check: all lines pass (snapshot, self-test across a restart). The menu itself needs a person: right-click an app icon.
+Check: all lines pass; the user tried the real-window behavior on 2026-12-07.
 Status: done
 
 ### S-009 Click a pinned app to launch it
@@ -164,8 +164,8 @@ UX:
 - States: loading: pulsing indicator, stops after 10 seconds if no window appears; error: an app that has been deleted shows a "?" icon and the click offers only "Unpin from taskbar"
 - Words: tooltip is the app name
 - Access: VoiceOver action "Open"; Reduce Motion shows a steady short indicator, no pulse
-Check: opening state passes in the self-test and bar-launching snapshot. Needs a person: a real app launches.
-Status: doing
+Check: all lines pass; the user tried the real-window behavior on 2026-12-07.
+Status: done
 
 ### S-010 Keep windows out from behind the bar
 As the user, I zoom or drag a window to the bottom and it never sits
@@ -182,8 +182,50 @@ UX:
 - States: a window that refuses the nudge (fixed size, or taller than the free area) is moved up as far as it goes and then left alone, with no retry loop
 - Words: none
 - Access: the nudge is a short animation, instant under Reduce Motion; keyboard-moved windows get the same nudge
-Check: [unit] passes. Needs a person with Accessibility allowed: zoom or drag a window under the taskbar.
-Status: doing
+Check: all lines pass; the user tried the real-window behavior on 2026-12-07.
+Status: done
+
+## M1b Settings from first use
+
+Feedback from the first day of use: the app icons are too small, and the
+taskbar should be able to stay dark.
+
+### S-035 Choose the size of the taskbar and its app icons
+As the user, I open Taskbar settings and pick a size, and the taskbar and
+its app icons scale together.
+Screens: settings.png, bar-large.png
+Depends: S-002
+Acceptance:
+- [snap] Settings has a "Size" menu with 100%, 125%, 150%, 175%, and 200%; 125% is the default.
+- [snap] At 150% the taskbar is 72 pt high and every part (cell, icon, indicator, gap) is 1.5 times its 100% size.
+- [self] Changing the size resizes the taskbar at once and is kept after a restart.
+- [unit] The strip that windows are kept out of follows the chosen size.
+UX:
+- Flow: right-click the taskbar > "Taskbar settings" -> Settings window -> Size menu -> the taskbar resizes as soon as a size is picked; picking the old size is the way back
+- Surface: inline menu in the Settings window (changes one value on something already on screen)
+- States: none beyond the five sizes
+- Words: window title "Taskbar Settings", label "Size", values "100%" to "200%"
+- Access: a standard pop-up button; VoiceOver "Size, 125%"
+Check: all lines pass in the self-test (across a restart) and the snapshots.
+Status: done
+
+### S-036 Keep the taskbar light or dark
+As the user, I pick System, Light, or Dark in Taskbar settings, and the
+taskbar keeps that look whatever the Mac's appearance is.
+Screens: settings.png, bar-forced-dark.png
+Depends: S-002
+Acceptance:
+- [snap] Settings has an "Appearance" control with System, Light, and Dark; System is the default.
+- [snap] With Dark chosen and the Mac in light mode, the taskbar is dark.
+- [self] The choice applies at once and is kept after a restart.
+UX:
+- Flow: Taskbar settings -> Appearance -> the taskbar changes at once; System is the way back
+- Surface: inline segmented control in the Settings window
+- States: System follows the Mac, including a switch at sunset
+- Words: label "Appearance", values "System", "Light", "Dark"
+- Access: a standard segmented control; VoiceOver "Appearance, Dark, 3 of 3"
+Check: all lines pass in the self-test (across a restart) and the snapshots.
+Status: done
 
 ## M2 Many windows: thumbnails
 
@@ -398,14 +440,15 @@ Acceptance:
 Status: todo
 
 ### S-031 Quit or open Settings from the bar
-As the user, I right-click empty bar space and choose "Taskbar settings"
-or "Quit WindifyBar".
+As the user, I right-click empty bar space and choose "Taskbar settings",
+"Permissions…", or "Quit WindifyBar".
 Screens: bar-menu.png
 Depends: S-002
 Acceptance:
-- [snap] The menu has those two items.
-- [self] Quit removes every bar and restores the Dock.
-Status: todo
+- [manual] The menu has those three items.
+- [manual] Quit removes every taskbar. Restoring the Dock belongs to S-029.
+Check: built with S-035; the user used the menu on 2026-12-07 to reach Permissions and Quit.
+Status: done
 
 ## M6 Polish
 

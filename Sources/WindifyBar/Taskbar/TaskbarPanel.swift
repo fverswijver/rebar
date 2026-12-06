@@ -38,6 +38,20 @@ final class TaskbarController {
         ) { [weak self] _ in
             MainActor.assumeIsolated { self?.place() }
         }
+        track()
+    }
+
+    /// Follows the Size and Appearance settings.
+    private func track() {
+        withObservationTracking {
+            _ = TaskbarSettings.shared.scale
+            _ = TaskbarSettings.shared.appearance
+        } onChange: { [weak self] in
+            Task { @MainActor in
+                self?.place()
+                self?.track()
+            }
+        }
     }
 
     func show() {
@@ -46,6 +60,7 @@ final class TaskbarController {
     }
 
     private func place() {
+        panel.appearance = TaskbarSettings.shared.appearance.nsAppearance
         guard let screen = NSScreen.screens.first else { return }
         var frame = screen.frame
         frame.size.height = Win11.barHeight
