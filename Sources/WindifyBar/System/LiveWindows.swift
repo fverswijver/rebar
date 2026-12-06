@@ -82,6 +82,24 @@ final class LiveWindows: WindowActing {
         }
         trackSize()
         scheduleScan()
+        // `WindifyBar --windows` from a terminal without Accessibility asks the running copy.
+        tokens.append(DistributedNotificationCenter.default().addObserver(forName: WindowDump.request, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.dump() }
+        })
+    }
+
+    private func dump() {
+        let apps = NSWorkspace.shared.runningApplications.compactMap { app -> AppRef? in
+            guard app.activationPolicy == .regular, let id = app.bundleIdentifier else { return nil }
+            return AppRef(pid: app.processIdentifier, bundleID: id)
+        }
+        let path = WindowDump.path
+        // What the taskbar shows, to compare with what Accessibility reports.
+        let shown = model.entries.map { "\($0.bundleID) \($0.windows.count)\($0.windows.allSatisfy(\.isMinimized) && $0.isRunning ? " minimized" : "")" }
+        scanner.describe(apps: apps) { raw in
+            let text = raw + "\n\napp icons: " + shown.joined(separator: ", ")
+            try? text.write(toFile: path, atomically: true, encoding: .utf8)
+        }
     }
 
     /// A new Size moves the reserved strip, so windows are checked again.

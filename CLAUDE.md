@@ -25,6 +25,7 @@ hosts SwiftUI views. Local SwiftData database, no server.
 - After every UI change, take snapshots with sample data and look at them: `tools/snap.sh`.
   It writes `/tmp/WindifyBar-shots/<page>-light.png` and `-dark.png` for every case of `Snapshot.Page` (taskbar states and the Permissions window), then quits. `APP_SNAPSHOT_PAGES=bar-default,permissions tools/snap.sh` limits the pages.
   For a new state or window, add a case to `Snapshot.Page`.
+- `WindifyBar --windows` lists every window Accessibility reports (role, subrole, minimized) and the app icons the taskbar shows; from a terminal without Accessibility it asks the running copy. Start there when a window is missing.
 - With `APP_STORE` set the app never reads or touches real windows: it shows `SeedData.windows` and records clicks (`RecordingActions`); widgets use a fixed time, `SampleEvents`, and `SamplePlayers`, never EventKit or AppleScript. Real window behavior needs Accessibility and a person; `WindifyBar --windows` prints what the scanner sees.
 - Snapshots, seed data, and the self-test refuse to run without `APP_STORE` in /tmp.
 - Never test against the real database in `~/Library/Application Support/WindifyBar/`.

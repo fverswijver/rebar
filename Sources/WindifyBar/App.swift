@@ -131,11 +131,22 @@ enum Store {
 
 /// `--windows`: prints what the scanner sees, to check Accessibility from a terminal.
 enum WindowDump {
+    static let request = Notification.Name("com.verswfi.windifybar.windows")
+    static let path = "/tmp/WindifyBar-windows.txt"
+
     static func run() {
         setvbuf(stdout, nil, _IOLBF, 0)
         guard AXIsProcessTrusted() else {
-            print("Accessibility is not allowed for this process")
-            exit(2)
+            // This process may not look, but the running WindifyBar may: ask it.
+            try? FileManager.default.removeItem(atPath: path)
+            DistributedNotificationCenter.default().postNotificationName(request, object: nil, userInfo: nil, deliverImmediately: true)
+            for _ in 0..<30 where !FileManager.default.fileExists(atPath: path) { Thread.sleep(forTimeInterval: 0.1) }
+            guard let text = try? String(contentsOfFile: path, encoding: .utf8) else {
+                print("Accessibility is not allowed for this process, and no running WindifyBar answered")
+                exit(2)
+            }
+            print(text)
+            exit(0)
         }
         let apps = NSWorkspace.shared.runningApplications.compactMap { app -> AppRef? in
             guard app.activationPolicy == .regular, let id = app.bundleIdentifier else { return nil }
