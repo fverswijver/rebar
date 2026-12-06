@@ -102,8 +102,7 @@ The steps:
    account works. Explain why this matters: macOS ties the permissions I
    grant to the app's signature. Without a certificate the build is signed
    ad hoc and I must grant every permission again after each build.
-4. Clone the repository and go into its folder. The repository is private:
-   if the clone is refused, help me sign in to GitHub (`gh auth login`).
+4. Clone the repository and go into its folder.
 5. Run `./build.sh --open`. It builds a release, installs
    `~/Applications/WinBar.app`, and opens it. Check that the last line says
    "signed: Apple Development: ..." and that the build shows no errors.
@@ -168,9 +167,6 @@ another one, set `SIGN_IDENTITY` to its name.
 ```bash
 git clone https://github.com/fverswijver/win-bar.git
 ```
-
-The repository is private: you need access to it, and `git` must be signed
-in to GitHub.
 
 ```bash
 cd win-bar
