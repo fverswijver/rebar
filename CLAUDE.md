@@ -16,6 +16,7 @@ hosts SwiftUI views. Local SwiftData database, no server.
 - `Package.swift` a Swift package. There is no Xcode project.
 - `build.sh` builds, signs, and installs `~/Applications/WinBar.app`.
 - `Icon/AppIcon.icon` the app icon, an Icon Composer file (JSON plus SVG layers). `build.sh` compiles it with `tools/make_icon.sh`; `tools/icon_review.sh` renders every look into one PNG.
+- `.github/` CI (`workflows/ci.yml`: build, unit tests, grid lint, self-test on macOS 26), the Bug form, and the rules for main (`rulesets/`). `tools/github-public.sh` applies the rules once the repository is public.
 - `docs/` the brief, the screen index, and the user stories, when they exist.
 
 ## Build and check
