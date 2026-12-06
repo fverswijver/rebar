@@ -31,6 +31,13 @@ buttons in Settings and Permissions use Mac title case.
 | Calendar | The popup above the Clock: a month grid and the selected day's events | date picker, agenda |
 | Media | The widget that shows and controls what Music or Spotify is playing | now playing, player |
 | Player | The app the Media widget is showing: Music or Spotify | source, media app |
+| Start | The panel of pinned apps, recent files, and every app, opened from the Start button | start menu, launcher, launchpad |
+| Start button | The first cell of the app icons on a taskbar; opens and closes Start | start icon, home button, Windows button |
+| Pinned | The section of Start with the apps the user pinned to Start | favorites, pinned apps (those are on the taskbar) |
+| Recommended | The section of Start with recently opened files and recently added apps | recents, suggestions |
+| All | The section of Start with every app on the Mac | all apps, applications, library |
+| Account button | The user's picture and name at the left of Start's bottom bar | profile, user menu |
+| Power button | The button at the right of Start's bottom bar: Sleep, Shut down, Restart | shutdown menu |
 
 ## Actions
 
@@ -47,3 +54,6 @@ buttons in Settings and Permissions use Mac title case.
 | Allow | Grant a permission in System Settings | enable, authorize |
 | Add to taskbar | Place a widget on the taskbar, by dragging or double-clicking its card | install, enable |
 | Remove from taskbar | Take a widget off the taskbar; it stays in the widget drawer | delete, disable |
+| Pin to Start | Add an app to Pinned in Start | add to Start |
+| Unpin from Start | Take an app out of Pinned in Start | remove from Start |
+| Sign out | Log out of the Mac account (Windows' name, as the menu shows it) | log out |
