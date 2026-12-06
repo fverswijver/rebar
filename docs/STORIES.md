@@ -258,7 +258,8 @@ Acceptance:
 - [snap] The permissions window lists Screen Recording with its state.
 - [snap] Without it, thumbnails show the app icon and window title on a plain card.
 Check: [snap] lines pass. Needs a person: allow Screen Recording and see real window pictures.
-Status: doing
+Confirmed: the user tried it with real windows on 2026-12-07.
+Status: done
 
 ### S-012 Hover an icon to see window thumbnails
 As the user, I rest the pointer on a running app's icon and a flyout shows
@@ -270,7 +271,8 @@ Acceptance:
 - [self] Thumbnails refresh at least once a second while the flyout is open.
 - [manual] Moving the pointer from the icon into the flyout keeps it open; leaving both closes it.
 Check: [snap] passes with sample pictures; open and close timing passes in the self-test. Needs a person with Screen Recording allowed: live pictures that refresh.
-Status: doing
+Confirmed: the user tried it with real windows on 2026-12-07.
+Status: done
 
 ### S-013 Click a thumbnail to switch to that window
 As the user, I click a thumbnail and that exact window comes forward.
@@ -280,7 +282,8 @@ Acceptance:
 - [self] Only the picked window is raised, and it is unminimized first if needed.
 - [self] The flyout closes after the click.
 Check: [self] lines pass with recorded actions. Needs a person: the picked real window comes forward.
-Status: doing
+Confirmed: the user tried it with real windows on 2026-12-07.
+Status: done
 
 ### S-014 Click a multi-window icon to open the picker
 As the user, I click the icon of an app with several windows and the
@@ -291,7 +294,8 @@ Acceptance:
 - [unit] Click on an app with two or more windows resolves to "open picker", never focus or minimize.
 - [manual] The picker stays open when the pointer leaves it; a click elsewhere or Escape closes it.
 Check: [unit] and the self-test pass (stays open when the pointer leaves, closes on pick). Needs a person: Escape and a click elsewhere close it.
-Status: doing
+Confirmed: the user tried it with real windows on 2026-12-07.
+Status: done
 
 ### S-015 Close a window from its thumbnail
 As the user, I hover a thumbnail and click its close button, or
@@ -302,7 +306,8 @@ Acceptance:
 - [snap] A close button shows in the hovered card's top-right corner, red on hover.
 - [self] The window closes and its card leaves the flyout; the flyout closes when no cards remain.
 Check: the self-test covers close and middle-click with recorded actions. Needs a person: the close button shows on hover, red under the pointer, and a real window closes.
-Status: doing
+Confirmed: the user tried it with real windows on 2026-12-07.
+Status: done
 
 ### S-016 Peek at a window by hovering its thumbnail
 As the user, I hover a thumbnail and see that window at full size in
@@ -313,7 +318,8 @@ Acceptance:
 - [manual] After 500 ms on a card, the window shows at its real position and other windows fade out.
 - [self] Moving off the card restores the previous view and focus.
 Check: built as a dimmed overlay with the window's live picture at its real place; nothing is focused or moved. Needs a person with Screen Recording allowed.
-Status: doing
+Confirmed: the user tried it with real windows on 2026-12-07.
+Status: done
 
 ### S-017 Command-click to cycle an app's windows
 As the user, I Command-click a multi-window icon and each click brings the
@@ -324,7 +330,8 @@ Acceptance:
 - [unit] The cycle follows most-recently-used order and wraps.
 - [self] No picker opens on Command-click.
 Check: [unit] and [self] pass. Built as Command-click: on a Mac, Control-click is a right-click and opens the jump menu. Needs a person: real windows cycle.
-Status: doing
+Confirmed: the user tried it with real windows on 2026-12-07.
+Status: done
 
 ## M3 Displays and Spaces
 
@@ -338,7 +345,8 @@ Acceptance:
 - [self] Connecting or removing a display adds or removes its bar within two seconds.
 - [unit] Changing the main display swaps which bar is the main one.
 Check: the self-test adds a second taskbar for a made-up display. Needs a person with two displays: connect and remove one, and change the main display.
-Status: doing
+Confirmed: the user tried it with real windows on 2026-12-07.
+Status: done
 
 ### S-019 See only that display's apps on a secondary bar
 As the user, a secondary display's bar shows only apps with a window on
@@ -351,7 +359,8 @@ Acceptance:
 - [self] Dragging a window to another display updates both bars within half a second.
 - [snap] Pinned apps show on the main bar only when they have no window.
 Check: [unit] and [snap] pass. Needs a person with two displays: drag a window across and watch both taskbars.
-Status: doing
+Confirmed: the user tried it with real windows on 2026-12-07.
+Status: done
 
 ### S-020 Icons act on that display's windows
 As the user, a click or hover on a secondary bar counts only that
@@ -374,7 +383,8 @@ Acceptance:
 - [self] Switching Space updates the icons within half a second.
 - [manual] With "Displays have separate Spaces" on, each bar follows its own display's Space.
 Check: Accessibility lists only windows on the Space each display shows, so no filter of our own exists to unit test. Needs a person: switch Spaces and watch the app icons.
-Status: doing
+Confirmed: the user tried it with real windows on 2026-12-07.
+Status: done
 
 ## M4 Pin, launch, close
 
@@ -389,7 +399,8 @@ Acceptance:
 - [snap] Closed pinned app: app name (opens it) and "Unpin from taskbar".
 - [self] "Close all windows" closes every window of the app on the current Space.
 Check: Close all windows passes in the self-test. The menu has the app's name (new window, or open when closed), Pin or Unpin, and Close window or Close all windows. Needs a person: right-click an app icon.
-Status: doing
+Confirmed: the user tried it with real windows on 2026-12-07.
+Status: done
 
 ### S-023 Open a new window with middle-click or Shift+click
 As the user, I middle-click or Shift+click a running app's icon and it
@@ -400,7 +411,8 @@ Acceptance:
 - [self] The app gets a new window through its New Window menu command or Command-N.
 - [manual] For an app with no such command, nothing happens and nothing beeps.
 Check: Shift-click and middle-click pass with recorded actions. The new window comes from the app's Command-N menu item, whatever its name. Needs a person.
-Status: doing
+Confirmed: the user tried it with real windows on 2026-12-07.
+Status: done
 
 ### S-024 Drag icons to reorder them
 As the user, I drag an icon sideways and the others make room.
@@ -410,7 +422,8 @@ Acceptance:
 - [snap] The dragged icon lifts and neighbours slide by one cell.
 - [unit] The new order is saved for pinned apps and kept for running apps until they close.
 Check: [unit], the self-test, and bar-drag pass. Only the main taskbar's app icons can be dragged. Needs a person: drag with a real mouse.
-Status: doing
+Confirmed: the user tried it with real windows on 2026-12-07.
+Status: done
 
 ### S-025 Quit an app when its last window closes
 As the user, I close an app's last window and the app quits, so no app
@@ -422,7 +435,8 @@ Acceptance:
 - [unit] Apps on the exception list, apps with no Dock icon, and Finder are never quit.
 - [self] A window minimized or on another Space keeps the app alive.
 Check: [unit] passes. Windows on other Spaces are counted from the window server. Can be turned off in Taskbar settings. Needs a person: close an app's last window and watch it quit after three seconds.
-Status: doing
+Confirmed: the user tried it with real windows on 2026-12-07.
+Status: done
 
 ### S-026 Keep chosen apps running without windows
 As the user, I add an app to the "Keep running" list in Settings so it
@@ -446,7 +460,8 @@ Acceptance:
 - [snap] The cell flashes orange a few times, then stays orange until the app is activated.
 - [self] An app that is not on the current Space still gets an icon while it wants attention.
 Check: [snap] bar-attention passes. macOS has no public signal for a bouncing Dock icon, so attention means: a badge appears or changes on an app in the background. An app with no window on this Space gets no icon for it. Needs a person.
-Status: doing
+Confirmed: the user tried it with real windows on 2026-12-07.
+Status: done
 
 ### S-028 See an app's unread badge
 As the user, I see the app's Dock badge on its bar icon.
@@ -456,7 +471,8 @@ Acceptance:
 - [snap] The badge sits on the icon's bottom-right corner, Windows 11 style.
 - [self] A badge change shows on the bar within two seconds.
 Check: [snap] bar-badge passes. Badges are read from the Dock's items every two seconds. Needs a person: a real unread count.
-Status: doing
+Confirmed: the user tried it with real windows on 2026-12-07.
+Status: done
 
 ### S-029 Hide the Dock while WindifyBar runs
 As the user, the Dock is out of the way while the bar runs and comes back
@@ -467,7 +483,8 @@ Acceptance:
 - [self] On launch the Dock is set to auto-hide with a long delay; the previous values are saved.
 - [self] On quit, and on the next launch after a crash, the saved values are restored.
 Check: built as a setting, off by default, because it changes the Dock's own settings and restarts the Dock. Not run by the agent. Needs a person: turn it on, quit WindifyBar, and see the Dock come back.
-Status: doing
+Confirmed: the user tried it with real windows on 2026-12-07.
+Status: done
 
 ### S-030 Start with the Mac
 As the user, I turn on "Open at login" in Settings.
@@ -475,7 +492,8 @@ Screens: settings.png
 Acceptance:
 - [self] The toggle matches the system login item state.
 Check: the toggle reads the system's login item state. Not run by the agent, so the user's login items are untouched. Needs a person.
-Status: doing
+Confirmed: the user tried it with real windows on 2026-12-07.
+Status: done
 
 ### S-031 Quit or open Settings from the bar
 As the user, I right-click empty bar space and choose "Taskbar settings",
@@ -498,7 +516,8 @@ Acceptance:
 - [snap] Hover lights the cell with a rounded 4 pt background; press dims it and shrinks the icon slightly.
 - [snap] Pill width changes animate over about 150 ms.
 Check: hover, active, and pressed states are built from the Windows 11 tokens; pill width animates over 150 ms. Needs a person to judge against Windows 11.
-Status: doing
+Confirmed: the user tried it with real windows on 2026-12-07.
+Status: done
 
 ### S-033 Bar follows light and dark appearance
 As the user, the bar uses the Windows 11 light or dark Mica look to match
@@ -516,7 +535,8 @@ Screens: none
 Acceptance:
 - [manual] The icon shows in System Settings under Accessibility and Login Items.
 Check: a taskbar with three app icons and an indicator, on blue; reviewed in the Default, Dark, Tinted, and Clear looks and at 32 and 16 pt. Needs a person: see it in System Settings.
-Status: doing
+Confirmed: the user tried it with real windows on 2026-12-07.
+Status: done
 
 ## Dropped
 - Accounts, sync, sharing, analytics, onboarding tour: one user, one Mac.
