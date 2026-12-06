@@ -37,6 +37,11 @@ final class FlyoutController {
         peekPanel.ignoresMouseEvents = true
         track()
         trackPeek()
+        // Test runs must not react to the real mouse and keyboard of whoever is using the Mac.
+        guard !Store.isOverridden else {
+            panel.ignoresMouseEvents = true
+            return
+        }
         // Clicks in other apps, and Escape, close the picker. Middle-clicks on the taskbar act.
         if let outside = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown], handler: { [weak self] _ in
             MainActor.assumeIsolated { self?.model.closeFlyout() }
