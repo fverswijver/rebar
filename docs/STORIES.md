@@ -538,6 +538,150 @@ Check: a taskbar with three app icons and an indicator, on blue; reviewed in the
 Confirmed: the user tried it with real windows on 2026-12-07.
 Status: done
 
+## M7 Widgets
+
+From the user's idea on 2026-12-07. Widgets are opt-in: a fresh install has
+none. They sit right-aligned on the main taskbar only; the app icons stay
+centered. Ends with: a clock with a calendar and a media player on the
+taskbar, placed and removed by dragging.
+
+Decided with the user: the media widget covers Music and Spotify only,
+through their public scripting interface (macOS gives ordinary apps no
+system-wide "now playing"; tested on this Mac). The calendar shows events
+from the Mac's calendars.
+
+### S-038 Open the widget drawer
+As the user, I right-click the taskbar and choose "Widgets…", and a drawer
+opens above the right end of the taskbar with every available widget.
+Screens: widget-drawer.png, bar-arranging.png
+Depends: S-031
+Acceptance:
+- [snap] The drawer shows one card per widget (Clock, Media) with a live preview, its name, and one line on what it does.
+- [snap] While the drawer is open the taskbar shows where widgets can be dropped.
+- [self] Escape, the drawer's Done button, or a click elsewhere closes the drawer and ends arranging.
+- [snap] A widget already on the taskbar is marked "On taskbar" in the drawer.
+Status: todo
+
+### S-039 Drag a widget from the drawer onto the taskbar
+As the user, I drag a widget's card onto the taskbar and it stays there,
+right-aligned.
+Screens: bar-widgets.png, bar-arranging.png
+Depends: S-038
+Acceptance:
+- [snap] Widgets sit at the right end of the main taskbar; the app icons stay centered.
+- [unit] The placed widgets and their order survive a restart; a fresh install has none.
+- [self] Secondary taskbars never show widgets.
+- [manual] A double-click on a card adds it too, for people who cannot drag.
+Status: todo
+
+### S-040 Keep app icons clear of the widgets
+As the user, I never see app icons and widgets overlap, however many of
+each there are.
+Screens: bar-widgets.png, bar-widgets-crowded.png
+Depends: S-039
+Acceptance:
+- [unit] The app icons are centered on the taskbar while they fit beside the widgets, and shift left only as far as needed when they do not.
+- [snap] With 40 apps and both widgets, cells shrink before anything overlaps.
+- [unit] Widget widths follow the Size setting.
+Status: todo
+
+### S-041 Drag widgets to reorder them
+As the user, I drag a widget sideways within the widget area and the
+others make room.
+Screens: bar-arranging.png
+Depends: S-039
+Acceptance:
+- [unit] The new order is saved.
+- [manual] Dragging works with and without the drawer open.
+Status: todo
+
+### S-042 Drag a widget off the taskbar to remove it
+As the user, I drag a widget up and off the taskbar, or right-click it and
+choose "Remove from taskbar", and it goes back to the drawer.
+Screens: bar-default.png, widget-drawer.png
+Depends: S-039
+Acceptance:
+- [self] The widget leaves the taskbar and the saved list at once.
+- [snap] With the last widget removed, the taskbar looks exactly as it did before widgets existed.
+- [manual] A widget dropped back on the taskbar mid-drag stays.
+Status: todo
+
+### S-043 See the time and date on the taskbar
+As the user, I add the Clock widget and see the time over the date, as on
+Windows 11.
+Screens: bar-widgets.png
+Depends: S-039
+Acceptance:
+- [snap] Two right-aligned lines: the time, and the date under it, in the Mac's own formats (12 or 24 hour, day and month order).
+- [self] The time changes within a second of the minute changing, and the timer does not fire more than once a minute.
+- [unit] Time and date text for a fixed moment and locale.
+Status: todo
+
+### S-044 Click the clock to see a calendar
+As the user, I click the Clock widget and a month calendar opens above it.
+Screens: calendar-popup.png
+Depends: S-043
+Acceptance:
+- [snap] A month grid with today marked, the week starting on the Mac's first weekday, and arrows for the previous and next month.
+- [self] "Today" returns to the current month; Escape or a click elsewhere closes the popup.
+- [unit] The grid for a given month and first weekday, leap February included.
+Status: todo
+
+### S-045 See a day's events in the calendar
+As the user, I click a day in the calendar and see that day's events from
+my Mac's calendars underneath.
+Screens: calendar-popup.png, calendar-no-access.png, permissions.png
+Depends: S-044
+Acceptance:
+- [snap] Events list with time, title, and the calendar's color; all-day events first; "No Events" when the day is empty.
+- [snap] Days with events have a dot in the grid.
+- [snap] Without Calendar access the list says so, with a button that asks for it; the month grid still works.
+- [snap] The Permissions window lists Calendar with its state.
+Status: todo
+
+### S-046 See what is playing on the taskbar
+As the user, I add the Media widget and see what Music or Spotify is
+playing: the player's icon, the title, and the artist.
+Screens: bar-widgets.png, bar-widgets-idle.png
+Depends: S-039
+Acceptance:
+- [snap] The player's app icon, then the title over the artist; long text truncates with the full text in a tooltip.
+- [self] A track change shows within two seconds.
+- [snap] With nothing playing and neither app open, the widget shows "Not Playing" and takes little room.
+- [unit] With both apps open, the one that is playing wins; if both or neither play, the one that changed last.
+- [manual] macOS asks once per app for permission to control it; without it the widget says so and offers to ask again.
+Status: todo
+
+### S-047 Control playback from the taskbar
+As the user, I use the Media widget's previous, play or pause, and next
+buttons.
+Screens: bar-widgets.png
+Depends: S-046
+Acceptance:
+- [self] Each button sends its command to the player the widget shows.
+- [snap] The middle button shows pause while playing and play while paused, and switches within a second of the click.
+- [snap] The buttons are dimmed when no player is open.
+Status: todo
+
+### S-048 Click the media widget for details
+As the user, I click the title in the Media widget and a popup shows the
+artwork, title, artist, album, a progress bar, and the same three buttons.
+Screens: media-popup.png
+Depends: S-047
+Acceptance:
+- [snap] Artwork at the left, text and progress at the right; a plain note icon when there is no artwork.
+- [self] The progress bar moves while playing; Escape or a click elsewhere closes the popup.
+Status: todo
+
+### S-049 Click the media widget's app icon to open the player
+As the user, I click the player's icon in the Media widget and that app
+comes to the front.
+Screens: bar-widgets.png
+Depends: S-046
+Acceptance:
+- [self] The player is focused if it has a window, restored if minimized, and opened if closed.
+Status: todo
+
 ## Dropped
 - Accounts, sync, sharing, analytics, onboarding tour: one user, one Mac.
 - Windows jump list of recent files and tasks: needs per-app integrations.
@@ -545,7 +689,9 @@ Status: done
 ## Later
 - Overflow chevron when app icons do not fit even at the smallest cell size.
 - Start button, launcher, and search.
-- Clock, tray area, and show-desktop corner.
+- Tray area and show-desktop corner.
+- Media widget for apps other than Music and Spotify (browsers, other players): needs a private-framework workaround the user chose not to rely on.
+- Widgets on secondary taskbars; more widgets (weather, battery, system stats).
 - Number shortcuts (Win+1 style).
 - Auto-hide, left alignment, top or side placement.
 - "All Spaces" mode; never-combine and labelled buttons.

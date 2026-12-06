@@ -25,6 +25,12 @@ buttons in Settings and Permissions use Mac title case.
 | Size | How large the taskbar and its app icons are, as a percentage of Windows 11's own size | scale, zoom |
 | Icon size | How large the app icons are inside the taskbar: Small, Medium, or Large | icon scale |
 | Appearance | Whether the taskbar is light, dark, or follows the Mac (System) | theme, mode |
+| Widget | A small live tool on the right end of the main taskbar, such as the clock | gadget, tray item, applet |
+| Widget drawer | The panel that lists every available widget, opened with "Widgets…" | gallery, store, picker |
+| Clock | The widget that shows the time and date and opens the calendar | date widget |
+| Calendar | The popup above the Clock: a month grid and the selected day's events | date picker, agenda |
+| Media | The widget that shows and controls what Music or Spotify is playing | now playing, player |
+| Player | The app the Media widget is showing: Music or Spotify | source, media app |
 
 ## Actions
 
@@ -39,3 +45,5 @@ buttons in Settings and Permissions use Mac title case.
 | Peek | Show a window in place while hovering its thumbnail | preview |
 | Nudge | Move or shrink a window so it clears the taskbar | push, adjust |
 | Allow | Grant a permission in System Settings | enable, authorize |
+| Add to taskbar | Place a widget on the taskbar, by dragging or double-clicking its card | install, enable |
+| Remove from taskbar | Take a widget off the taskbar; it stays in the widget drawer | delete, disable |
