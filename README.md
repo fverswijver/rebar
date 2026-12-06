@@ -1,5 +1,7 @@
 # WinBar
 
+![WinBar with Start open above the taskbar: light appearance at the left, dark at the right](docs/readme-header.png)
+
 A Windows 11 taskbar for the Mac. One icon per app at the bottom of every
 display, with thumbnails, a Start button, and widgets. It replaces the Dock,
 which stays hidden while WinBar runs.
