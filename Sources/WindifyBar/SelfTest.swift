@@ -2,45 +2,72 @@ import AppKit
 import SwiftData
 import WindifyBarKit
 
-/// Self-test for agents: runs the app's real functions on a test store,
-/// prints PASS or FAIL per check, and quits with exit code 0 or 1.
+/// Self-test for agents: runs the taskbar's real model on sample windows and
+/// a test store, prints PASS or FAIL per check, and quits with 0 or 1.
 ///   APP_STORE=/tmp/WindifyBar-self.store ~/Applications/WindifyBar.app/Contents/MacOS/WindifyBar --selftest
-/// (tools/selftest.sh does this.) Add a check for every story with logic.
-@MainActor
+/// (tools/selftest.sh does this.) Clicks are recorded, never sent to real windows.
 enum SelfTest {
     static var requested: Bool { CommandLine.arguments.contains("--selftest") }
     /// Read by AppDelegate.applicationWillTerminate.
     static var exitCode: Int32 = 0
     private static var failures = 0
     private static var count = 0
+    private static let restartPins = ["com.apple.Notes", "com.apple.finder", "com.apple.mail"]
 
-    static func runIfRequested(model: AppModel) {
+    static func runIfRequested(model: TaskbarModel, pins: PinStore) {
         guard requested else { return }
         // Print each line at once, so a crash keeps the lines before it.
         setvbuf(stdout, nil, _IOLBF, 0)
-        guard Store.isOverridden else {
+        guard Store.isOverridden, let actions = model.actions as? RecordingActions else {
             print("SELFTEST refused: set APP_STORE to a file in /tmp")
             finish(code: 1)
             return
         }
+        // Second run of tools/selftest.sh: the pin the first run left must still be there.
+        if CommandLine.arguments.contains("--after-restart") {
+            check("pinned apps and their order survive a restart", model.pinned == restartPins, "\(model.pinned)")
+            check("a pinned app shows after a restart with no windows", model.entries.map(\.bundleID) == restartPins)
+            print(failures == 0 ? "SELFTEST PASS \(count) checks" : "SELFTEST FAIL \(failures) of \(count) checks")
+            finish(code: failures == 0 ? 0 : 1)
+            return
+        }
         Task {
             try? await Task.sleep(for: .seconds(0.5))
-            let context = model.container.mainContext
-            func items() -> [Item] { (try? context.fetch(FetchDescriptor<Item>())) ?? [] }
+            let entry: (String) -> AppEntry? = { id in model.entries.first { $0.bundleID == id } }
+            let finder = "com.apple.finder", mail = "com.apple.mail", notes = "com.apple.Notes"
 
-            let before = items().count
-            model.addItem()
-            check("New Item adds one item", items().count == before + 1)
-            check("the new item is selected", model.selection != nil)
+            check("the app has no Dock icon", NSApp.activationPolicy() == .accessory)
+            check("the taskbar is on screen", NSApp.windows.contains { $0 is TaskbarPanel && $0.isVisible })
+            check("the taskbar cannot take the keyboard", NSApp.windows.first { $0 is TaskbarPanel }?.canBecomeKey == false)
 
-            if let item = items().first(where: { $0.id == model.selection }) {
-                item.isStarred.toggle()
-                check("starring an item marks it starred", item.isStarred)
-                context.delete(item)
-                try? context.save()
-                check("deleting the item removes it", items().count == before)
-            }
-            check("titles are cleaned", ItemTitle.clean("  Buy   milk ") == "Buy milk")
+            model.apply(windows: SeedData.windows, active: mail)
+            check("eight windows of five apps make five app icons", model.entries.count == 5, "\(model.entries.count)")
+            check("three Safari windows share one app icon", entry(SeedData.safari)?.windows.count == 3)
+
+            if let app = entry(finder) { model.click(app) }
+            check("a click on an inactive single-window app focuses it", actions.log.last == "focus 11", actions.log.last ?? "")
+            if let app = entry(mail) { model.click(app) }
+            check("a click on the active app minimizes its window", actions.log.last == "minimize 31", actions.log.last ?? "")
+            if let app = entry(notes) { model.click(app) }
+            check("a click on a minimized window restores it", actions.log.last == "restore 41", actions.log.last ?? "")
+
+            model.pin(mail)
+            check("Pin to taskbar is saved", pins.load() == [mail], "\(pins.load())")
+            model.apply(windows: SeedData.windows.filter { $0.bundleID != mail }, active: nil)
+            check("a pinned app keeps its app icon when closed", entry(mail)?.isRunning == false)
+            if let app = entry(mail) { model.click(app) }
+            check("a click on a closed pinned app opens it", actions.log.last == "open \(mail)", actions.log.last ?? "")
+            check("the app icon shows as opening", entry(mail)?.isLaunching == true)
+            model.apply(windows: SeedData.windows, active: mail)
+            check("opening ends when the first window appears", entry(mail)?.isLaunching == false && entry(mail)?.isActive == true)
+            model.apply(windows: SeedData.windows.filter { $0.bundleID != mail }, active: nil)
+            model.unpin(mail)
+            check("Unpin from taskbar removes a closed app's icon at once", entry(mail) == nil && pins.load().isEmpty)
+
+            model.apply(windows: [], active: nil)
+            check("with no windows and no pins the taskbar is empty", model.entries.isEmpty)
+            // Left in the store for the --after-restart run.
+            restartPins.forEach(model.pin)
 
             print(failures == 0 ? "SELFTEST PASS \(count) checks" : "SELFTEST FAIL \(failures) of \(count) checks")
             finish(code: failures == 0 ? 0 : 1)

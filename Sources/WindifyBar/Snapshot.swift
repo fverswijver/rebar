@@ -1,19 +1,31 @@
 import AppKit
 import IOKit.pwr_mgt
 import SwiftUI
+import WindifyBarKit
 
-/// Screenshot mode for agents.
-///   APP_STORE=/tmp/test.store APP_SNAPSHOT=/tmp/shots ~/Applications/WindifyBar.app/Contents/MacOS/WindifyBar
-/// writes <page>-light.png and <page>-dark.png for every sidebar page, and
-/// settings-<tab>-light.png and settings-<tab>-dark.png for every Settings tab, then quits.
-/// Each PNG gets a <page>-<mode>-layout.json with the grid probes (tools/check-layout.swift).
-/// APP_SNAPSHOT_PAGES=all,starred limits the pages. Add "settings" to include Settings.
-/// Add APP_ACCENT=<id> to see the pages in another accent.
+/// Screenshot mode for agents (tools/snap.sh).
+///   APP_STORE=/tmp/test.store APP_SEED=1 APP_SNAPSHOT=/tmp/shots ~/Applications/WindifyBar.app/Contents/MacOS/WindifyBar
+/// writes <page>-light.png and <page>-dark.png for every page below, then quits.
+/// APP_SNAPSHOT_PAGES=bar-default,permissions limits the pages.
 enum Snapshot {
-    static func runIfRequested(model: AppModel, openSettings: OpenSettingsAction) {
+    static var requested: Bool { !(ProcessInfo.processInfo.environment["APP_SNAPSHOT"] ?? "").isEmpty }
+    /// The taskbar is this wide in snapshots, so the app icons are readable.
+    static let barWidth: CGFloat = 720
+
+    enum Page: String, CaseIterable {
+        case barEmpty = "bar-empty"
+        case barDefault = "bar-default"
+        case barActive = "bar-active"
+        case barLaunching = "bar-launching"
+        case barCrowded = "bar-crowded"
+        case permissions
+        case permissionsAllowed = "permissions-allowed"
+    }
+
+    static func runIfRequested(model: TaskbarModel, permissions: Permissions, taskbar: NSWindow, permissionsWindow: PermissionsWindow) {
         let env = ProcessInfo.processInfo.environment
         guard let dir = env["APP_SNAPSHOT"], !dir.isEmpty else { return }
-        // Snapshots never run against the real database.
+        // Snapshots never run against the real database or real windows.
         guard Store.isOverridden else {
             print("SNAPSHOT refused: set APP_STORE to a file in /tmp")
             NSApp.terminate(nil)
@@ -29,52 +41,57 @@ enum Snapshot {
             IOPMAssertionCreateWithName(kIOPMAssertionTypePreventUserIdleDisplaySleep as CFString,
                                         IOPMAssertionLevel(kIOPMAssertionLevelOn), "Snapshots" as CFString, &awake)
             try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
-            try? await Task.sleep(for: .seconds(1.5))
+            try? await Task.sleep(for: .seconds(1))
+            let pinned = model.pinned
             for mode in ["light", "dark"] {
                 NSApp.appearance = NSAppearance(named: mode == "light" ? .aqua : .darkAqua)
-                for page in SidebarItem.allCases where only?.contains(page.rawValue) ?? true {
-                    model.sidebar = page
-                    try? await Task.sleep(for: .seconds(0.8))
-                    capture(to: "\(dir)/\(page.rawValue)-\(mode).png")
-                }
-            }
-            if only == nil || only?.contains("settings") == true {
-                let main = NSApp.windows.first { $0.canBecomeMain && !$0.isSheet }
-                openSettings()
-                try? await Task.sleep(for: .seconds(1))
-                for mode in ["light", "dark"] {
-                    NSApp.appearance = NSAppearance(named: mode == "light" ? .aqua : .darkAqua)
-                    for tab in SettingsTab.allCases {
-                        model.settingsTab = tab
-                        try? await Task.sleep(for: .seconds(0.8))
-                        let settings = NSApp.windows.first { $0.isVisible && $0 !== main && !$0.isSheet }
-                        capture(to: "\(dir)/settings-\(tab.rawValue)-\(mode).png", window: settings)
+                for page in Page.allCases where only?.contains(page.rawValue) ?? true {
+                    var window = taskbar
+                    pinned.forEach(model.pin)
+                    switch page {
+                    case .barEmpty:
+                        pinned.forEach(model.unpin)
+                        model.apply(windows: [], active: nil)
+                    case .barDefault:
+                        model.apply(windows: SeedData.windows, active: nil)
+                    case .barActive:
+                        model.apply(windows: SeedData.windows, active: SeedData.safari)
+                    case .barLaunching:
+                        model.apply(windows: SeedData.windows.filter { $0.bundleID != SeedData.safari }, active: nil)
+                        if let safari = model.entries.first(where: { $0.bundleID == SeedData.safari }) { model.click(safari) }
+                    case .barCrowded:
+                        model.apply(windows: crowd, active: SeedData.safari)
+                    case .permissions, .permissionsAllowed:
+                        permissions.override = page == .permissionsAllowed
+                        permissionsWindow.show()
+                        window = permissionsWindow.window ?? taskbar
                     }
+                    try? await Task.sleep(for: .seconds(0.8))
+                    capture(window, to: "\(dir)/\(page.rawValue)-\(mode).png")
+                    permissionsWindow.window?.orderOut(nil)
                 }
             }
             print("SNAPSHOT done \(dir)")
-            // An open sheet refuses terminate, and the run would wait forever.
-            for window in NSApp.windows { if let sheet = window.attachedSheet { window.endSheet(sheet) } }
             NSApp.terminate(nil)
         }
     }
 
-    /// Captures the real window with screencapture, so glass, sidebars, and
-    /// materials look exactly as on screen. That needs Screen Recording
-    /// permission for the app that started this one (your terminal, or Claude).
-    /// Without it, falls back to drawing the view hierarchy, which leaves
-    /// sidebars and glass blank.
-    private static func capture(to path: String, window: NSWindow? = nil) {
-        // Another app can hide this one while snapshots run (computer use hides
-        // apps it does not control). Hidden windows cannot be captured.
-        if NSApp.isHidden { NSApp.unhideWithoutActivation() }
-        guard let window = window ?? NSApp.windows.first(where: { $0.canBecomeMain && !$0.isSheet }) else {
-            print("SNAPSHOT no window")
-            return
+    /// Forty apps, to show how the cells shrink.
+    private static var crowd: [WindowInfo] {
+        let apps = ["com.apple.finder", "com.apple.Safari", "com.apple.mail", "com.apple.Notes", "com.apple.Terminal",
+                    "com.apple.iCal", "com.apple.Music", "com.apple.Maps", "com.apple.Photos", "com.apple.TextEdit"]
+        return (0..<40).map { index in
+            WindowInfo(id: UInt32(1000 + index), pid: Int32(index), bundleID: index < apps.count ? apps[index] : "\(apps[index % apps.count]).copy\(index)")
         }
-        // Active, like a window someone is using: real accent colors and focus rings.
-        NSApp.activate()
-        window.makeKeyAndOrderFront(nil)
+    }
+
+    /// Captures the real window with screencapture, so blur and materials
+    /// look as on screen. That needs Screen Recording permission for the app
+    /// that started this one (your terminal, or Claude). Without it, falls
+    /// back to drawing the view hierarchy, which leaves the blur blank.
+    private static func capture(_ window: NSWindow, to path: String) {
+        if NSApp.isHidden { NSApp.unhideWithoutActivation() }
+        window.orderFrontRegardless()
         let size = window.contentView?.bounds.size ?? .zero
         GridProbes.shared.write(to: path.replacingOccurrences(of: ".png", with: "-layout.json"), window: size)
         try? FileManager.default.removeItem(atPath: path)
@@ -96,7 +113,7 @@ enum Snapshot {
         view.cacheDisplay(in: view.bounds, to: rep)
         if let data = rep.representation(using: .png, properties: [:]) {
             try? data.write(to: URL(fileURLWithPath: path))
-            print("SNAPSHOT \(path) (fallback: no Screen Recording permission, sidebars and glass are blank)")
+            print("SNAPSHOT \(path) (fallback: no Screen Recording permission, the blur is blank)")
         }
     }
 }

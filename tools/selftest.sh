@@ -4,4 +4,7 @@ set -u
 rm -rf ~/Library/Saved\ Application\ State/com.verswfi.windifybar.savedState
 store=/tmp/WindifyBar-self.store
 rm -f $store $store-shm $store-wal
-APP_STORE=$store ~/Applications/WindifyBar.app/Contents/MacOS/WindifyBar --selftest
+app=~/Applications/WindifyBar.app/Contents/MacOS/WindifyBar
+APP_STORE=$store $app --selftest || exit 1
+# The same store again: what the first run pinned must have survived the restart.
+APP_STORE=$store $app --selftest --after-restart

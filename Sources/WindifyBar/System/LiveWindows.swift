@@ -1,0 +1,163 @@
+import AppKit
+import ApplicationServices
+import WindifyBarKit
+
+/// What the taskbar can do to other apps. The self-test swaps in a recorder.
+protocol WindowActing: AnyObject {
+    func focus(_ window: WindowInfo)
+    func minimize(_ window: WindowInfo)
+    func restore(_ window: WindowInfo)
+    func open(bundleID: String)
+}
+
+/// The strip of the main display the taskbar reserves, in Accessibility
+/// coordinates (origin top left of the main display).
+struct ReservedStrip {
+    var display: CGRect
+    /// The y of the taskbar's top edge.
+    var limit: CGFloat
+    /// The y of the menu bar's bottom edge.
+    var top: CGFloat
+
+    static var main: ReservedStrip? {
+        guard let screen = NSScreen.screens.first else { return nil }
+        let frame = screen.frame
+        return ReservedStrip(display: CGRect(origin: .zero, size: frame.size),
+                             limit: frame.height - Win11.barHeight,
+                             top: frame.maxY - screen.visibleFrame.maxY)
+    }
+}
+
+/// Keeps the model in step with the real windows, and acts on them.
+final class LiveWindows: WindowActing {
+    private let scanner = WindowScanner()
+    private let model: TaskbarModel
+    private var scanScheduled = false
+    private var poll: Task<Void, Never>?
+    private var tokens: [NSObjectProtocol] = []
+    /// The frame each nudged window was left at, so a window that refuses is not nudged again.
+    private var settled: [UInt32: CGRect] = [:]
+    private var nudging: Set<UInt32> = []
+
+    init(model: TaskbarModel) {
+        self.model = model
+    }
+
+    func start() {
+        AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 1.0)
+        WindowEvents.handler = { [weak self] _ in self?.scheduleScan() }
+        let center = NSWorkspace.shared.notificationCenter
+        let names: [NSNotification.Name] = [
+            NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification,
+            NSWorkspace.didActivateApplicationNotification, NSWorkspace.didHideApplicationNotification,
+            NSWorkspace.didUnhideApplicationNotification, NSWorkspace.activeSpaceDidChangeNotification,
+        ]
+        for name in names {
+            tokens.append(center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.scheduleScan() }
+            })
+        }
+        // A safety net for changes no notification reports (a window that changes Space).
+        poll = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(2), tolerance: .seconds(0.5))
+                self?.scheduleScan()
+            }
+        }
+        scheduleScan()
+    }
+
+    /// Several notifications in a row become one scan.
+    func scheduleScan() {
+        guard !scanScheduled else { return }
+        scanScheduled = true
+        Task {
+            try? await Task.sleep(for: .milliseconds(60))
+            scanScheduled = false
+            scan()
+        }
+    }
+
+    private func scan() {
+        guard AXIsProcessTrusted() else {
+            model.apply(windows: [], active: nil)
+            return
+        }
+        let own = ProcessInfo.processInfo.processIdentifier
+        let apps = NSWorkspace.shared.runningApplications.compactMap { app -> AppRef? in
+            guard app.activationPolicy == .regular, app.processIdentifier != own,
+                  let id = app.bundleIdentifier else { return nil }
+            return AppRef(pid: app.processIdentifier, bundleID: id)
+        }
+        let active = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+        scanner.scan(apps: apps) { [weak self] windows in
+            Task { @MainActor in
+                self?.model.apply(windows: windows, active: active)
+                self?.keepClear(windows)
+            }
+        }
+    }
+
+    // MARK: - Actions
+
+    func focus(_ window: WindowInfo) {
+        let app = NSRunningApplication(processIdentifier: window.pid)
+        if app?.isHidden == true { app?.unhide() }
+        scanner.focus(window.id, pid: window.pid) { [weak self] _ in
+            Task { @MainActor in
+                app?.activate()
+                self?.scheduleScan()
+            }
+        }
+    }
+
+    func minimize(_ window: WindowInfo) {
+        scanner.setMinimized(window.id, true) { [weak self] _ in
+            Task { @MainActor in self?.scheduleScan() }
+        }
+    }
+
+    func restore(_ window: WindowInfo) {
+        focus(window)
+    }
+
+    func open(bundleID: String) {
+        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else { return }
+        NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
+    }
+
+    // MARK: - Reserved strip
+
+    /// Shrinks or moves windows that reach under the taskbar, once the mouse is up.
+    private func keepClear(_ windows: [WindowInfo]) {
+        let ids = Set(windows.map(\.id))
+        settled = settled.filter { ids.contains($0.key) }
+        guard let strip = ReservedStrip.main else { return }
+        let overlapping = windows.filter { window in
+            !window.isMinimized && !window.isFullScreen && !nudging.contains(window.id)
+                && settled[window.id] != window.frame
+                && strip.display.contains(CGPoint(x: window.frame.midX, y: min(window.frame.minY, strip.limit - 1)))
+                && window.frame.maxY > strip.limit + 0.5
+        }
+        guard !overlapping.isEmpty else { return }
+        // Never fight a drag or a resize in progress: look again once the button is up.
+        guard NSEvent.pressedMouseButtons == 0 else {
+            Task {
+                try? await Task.sleep(for: .milliseconds(150))
+                scheduleScan()
+            }
+            return
+        }
+        for window in overlapping {
+            nudging.insert(window.id)
+            let shrunk = Nudge.shrunk(window.frame, limit: strip.limit)
+            scanner.nudge(window.id, shrunk: shrunk, limit: strip.limit, top: strip.top) { [weak self] final in
+                Task { @MainActor in
+                    self?.nudging.remove(window.id)
+                    if let final { self?.settled[window.id] = final }
+                    self?.scheduleScan()
+                }
+            }
+        }
+    }
+}

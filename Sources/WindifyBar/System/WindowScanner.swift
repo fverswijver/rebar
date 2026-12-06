@@ -1,0 +1,158 @@
+import AppKit
+import ApplicationServices
+import WindifyBarKit
+
+/// The CGWindowID behind an Accessibility window. Private, but the only way
+/// to get a stable id for a window, and used by every window switcher.
+@_silgen_name("_AXUIElementGetWindow")
+nonisolated func _AXUIElementGetWindow(_ element: AXUIElement, _ id: UnsafeMutablePointer<CGWindowID>) -> AXError
+
+nonisolated struct AppRef: Sendable {
+    let pid: pid_t
+    let bundleID: String
+}
+
+/// Where Accessibility notifications land, back on the main actor.
+enum WindowEvents {
+    static var handler: ((String) -> Void)?
+}
+
+/// Reads and controls other apps' windows through Accessibility.
+///
+/// `@unchecked Sendable`: AXUIElement and AXObserver are not Sendable, and an
+/// Accessibility call can block for as long as the other app hangs. So every
+/// element lives on one serial queue, off the main thread, and nothing else
+/// touches the stored properties.
+nonisolated final class WindowScanner: @unchecked Sendable {
+    private let queue = DispatchQueue(label: "com.verswfi.windifybar.windows", qos: .userInitiated)
+    private var elements: [CGWindowID: AXUIElement] = [:]
+    private var observers: [pid_t: AXObserver] = [:]
+    private var watched: Set<CGWindowID> = []
+
+    private static let appNotifications = [
+        kAXWindowCreatedNotification, kAXFocusedWindowChangedNotification, kAXMainWindowChangedNotification,
+        kAXWindowMiniaturizedNotification, kAXWindowDeminiaturizedNotification,
+        kAXWindowMovedNotification, kAXWindowResizedNotification,
+    ]
+
+    /// Lists the standard windows of `apps` that are on the current Space
+    /// (minimized ones included), front to back per app.
+    func scan(apps: [AppRef], completion: @escaping @Sendable ([WindowInfo]) -> Void) {
+        queue.async { [self] in
+            var found: [WindowInfo] = []
+            var live: [CGWindowID: AXUIElement] = [:]
+            for app in apps {
+                let element = AXUIElementCreateApplication(app.pid)
+                AXUIElementSetMessagingTimeout(element, 0.5)
+                let observer = observe(app.pid, element)
+                guard let windows: [AXUIElement] = value(element, kAXWindowsAttribute) else { continue }
+                for window in windows {
+                    guard let subrole: String = value(window, kAXSubroleAttribute), subrole == kAXStandardWindowSubrole else { continue }
+                    var id: CGWindowID = 0
+                    guard _AXUIElementGetWindow(window, &id) == .success, id != 0 else { continue }
+                    live[id] = window
+                    if let observer, watched.insert(id).inserted {
+                        AXObserverAddNotification(observer, window, kAXUIElementDestroyedNotification as CFString, nil)
+                    }
+                    found.append(WindowInfo(
+                        id: id, pid: app.pid, bundleID: app.bundleID,
+                        title: value(window, kAXTitleAttribute) ?? "",
+                        frame: frame(window) ?? .zero,
+                        isMinimized: value(window, kAXMinimizedAttribute) ?? false,
+                        isFullScreen: value(window, "AXFullScreen") ?? false))
+                }
+            }
+            elements = live
+            watched.formIntersection(live.keys)
+            let pids = Set(apps.map(\.pid))
+            for (pid, observer) in observers where !pids.contains(pid) {
+                CFRunLoopRemoveSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(observer), .defaultMode)
+                observers[pid] = nil
+            }
+            completion(found)
+        }
+    }
+
+    /// Brings one window to the front and makes its app the active one.
+    func focus(_ id: CGWindowID, pid: pid_t, completion: @escaping @Sendable (Bool) -> Void) {
+        queue.async { [self] in
+            guard let window = elements[id] else { return completion(false) }
+            if value(window, kAXMinimizedAttribute) == true {
+                AXUIElementSetAttributeValue(window, kAXMinimizedAttribute as CFString, kCFBooleanFalse)
+            }
+            let raised = AXUIElementPerformAction(window, kAXRaiseAction as CFString) == .success
+            AXUIElementSetAttributeValue(window, kAXMainAttribute as CFString, kCFBooleanTrue)
+            let app = AXUIElementCreateApplication(pid)
+            AXUIElementSetAttributeValue(app, kAXFrontmostAttribute as CFString, kCFBooleanTrue)
+            completion(raised)
+        }
+    }
+
+    func setMinimized(_ id: CGWindowID, _ minimized: Bool, completion: @escaping @Sendable (Bool) -> Void) {
+        queue.async { [self] in
+            guard let window = elements[id] else { return completion(false) }
+            let value: CFBoolean = minimized ? kCFBooleanTrue : kCFBooleanFalse
+            completion(AXUIElementSetAttributeValue(window, kAXMinimizedAttribute as CFString, value) == .success)
+        }
+    }
+
+    /// Shrinks a window to `shrunk`. If the app refuses and the window still
+    /// reaches below `limit`, moves it up instead, not above `top`. Reports
+    /// the frame the window ended with.
+    func nudge(_ id: CGWindowID, shrunk: CGRect?, limit: CGFloat, top: CGFloat, completion: @escaping @Sendable (CGRect?) -> Void) {
+        queue.async { [self] in
+            guard let window = elements[id] else { return completion(nil) }
+            if let shrunk {
+                var size = shrunk.size
+                if let value = AXValueCreate(.cgSize, &size) {
+                    AXUIElementSetAttributeValue(window, kAXSizeAttribute as CFString, value)
+                }
+            }
+            if let now = frame(window), let moved = Nudge.moved(now, limit: limit, top: top) {
+                var origin = moved.origin
+                if let value = AXValueCreate(.cgPoint, &origin) {
+                    AXUIElementSetAttributeValue(window, kAXPositionAttribute as CFString, value)
+                }
+            }
+            completion(frame(window))
+        }
+    }
+
+    // MARK: - Queue only
+
+    private func observe(_ pid: pid_t, _ app: AXUIElement) -> AXObserver? {
+        if let observer = observers[pid] { return observer }
+        var created: AXObserver?
+        let status = AXObserverCreate(pid, { _, _, notification, _ in
+            let name = notification as String
+            Task { @MainActor in WindowEvents.handler?(name) }
+        }, &created)
+        guard status == .success, let observer = created else { return nil }
+        for name in Self.appNotifications {
+            AXObserverAddNotification(observer, app, name as CFString, nil)
+        }
+        CFRunLoopAddSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(observer), .defaultMode)
+        observers[pid] = observer
+        return observer
+    }
+
+    private func value<T>(_ element: AXUIElement, _ attribute: String) -> T? {
+        var raw: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(element, attribute as CFString, &raw) == .success else { return nil }
+        return raw as? T
+    }
+
+    private func frame(_ window: AXUIElement) -> CGRect? {
+        var position: CFTypeRef?
+        var size: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(window, kAXPositionAttribute as CFString, &position) == .success,
+              AXUIElementCopyAttributeValue(window, kAXSizeAttribute as CFString, &size) == .success,
+              let position, let size,
+              CFGetTypeID(position) == AXValueGetTypeID(), CFGetTypeID(size) == AXValueGetTypeID() else { return nil }
+        var origin = CGPoint.zero
+        var extent = CGSize.zero
+        AXValueGetValue(position as! AXValue, .cgPoint, &origin)
+        AXValueGetValue(size as! AXValue, .cgSize, &extent)
+        return CGRect(origin: origin, size: extent)
+    }
+}

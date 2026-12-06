@@ -1,12 +1,16 @@
 # WindifyBar
 
-A native macOS app in SwiftUI. It runs on this Mac only, with a local
-SwiftData database and no server.
+A Windows 11 style taskbar for the Mac (see `docs/BRIEF.md`). It has no
+Dock icon and no main window: an AppKit panel at the bottom of the display
+hosts SwiftUI views. Local SwiftData database, no server.
 
 ## Layout
 
-- `Sources/WindifyBar/` the app. `App.swift` has the window, menus, and the database location.
-- `Sources/WindifyBarKit/` rules and data logic with no SwiftUI. Tests in `Tests/WindifyBarKitTests/`.
+- `Sources/WindifyBar/` the app. `App.swift` wires it up and has the database location.
+  - `Taskbar/` the panel, its views, and `TaskbarModel` (what shows, what a click does).
+  - `System/` Accessibility: `WindowScanner` reads and controls other apps' windows on its own queue, `LiveWindows` keeps the model in step, `Permissions` is the Permissions window.
+  - `UI/Tokens.swift` every Windows 11 size, color, and timing (`Win11`).
+- `Sources/WindifyBarKit/` rules with no SwiftUI or AppKit: which app icons show (`Taskbar`), what a click does (`Click`), how windows clear the taskbar (`Nudge`). Tests in `Tests/WindifyBarKitTests/`.
 - `Package.swift` a Swift package. There is no Xcode project.
 - `build.sh` builds, signs, and installs `~/Applications/WindifyBar.app`.
 - `Icon/AppIcon.icon` the app icon, an Icon Composer file (JSON plus SVG layers). `build.sh` compiles it with `tools/make_icon.sh`; `tools/icon_review.sh` renders every look into one PNG.
@@ -18,8 +22,9 @@ SwiftData database and no server.
 - Unit tests: `swift test --scratch-path ~/Library/Developer/WindifyBar/test-build`.
 - Self-test (the app's real functions on a /tmp store): `tools/selftest.sh`. Exit 0 when every check passes. Add a check for every story with logic in `SelfTest.swift`.
 - After every UI change, take snapshots with sample data and look at them: `tools/snap.sh`.
-  It writes `/tmp/WindifyBar-shots/<page>-light.png` and `-dark.png` for every sidebar page, and `settings-<tab>-light.png` and `-dark.png` for every Settings tab, then quits. `APP_SNAPSHOT_PAGES=all,settings tools/snap.sh` limits the pages.
-  For a panel, sheet, or popover, add a capture to `Snapshot.swift` like the Settings loop.
+  It writes `/tmp/WindifyBar-shots/<page>-light.png` and `-dark.png` for every case of `Snapshot.Page` (taskbar states and the Permissions window), then quits. `APP_SNAPSHOT_PAGES=bar-default,permissions tools/snap.sh` limits the pages.
+  For a new state or window, add a case to `Snapshot.Page`.
+- With `APP_STORE` set the app never reads or touches real windows: it shows `SeedData.windows` and records clicks (`RecordingActions`). Real window behavior needs Accessibility and a person; `WindifyBar --windows` prints what the scanner sees.
 - Snapshots, seed data, and the self-test refuse to run without `APP_STORE` in /tmp.
 - Never test against the real database in `~/Library/Application Support/WindifyBar/`.
 - Then check the grid: `tools/grid-lint.sh` and `swift tools/check-layout.swift /tmp/WindifyBar-shots/*-layout.json`. Both print PASS.
@@ -27,15 +32,16 @@ SwiftData database and no server.
 
 ## Design rules
 
-- Use Apple's controls and system styles. Only the accent color is custom: `UI/Theme.swift` (`ThemeStore.defaultID`). People change it, and light or dark mode, in Settings > Appearance.
-- Views use `.tint`, `Palette.accent`, `Palette.accentText` (accent-colored text), and `Palette.onAccent` (text on an accent fill). Never hard-code colors, radii, or durations in views.
+- The taskbar looks like Windows 11, built from its own parts. Every size, color, radius, and duration comes from `Win11` in `UI/Tokens.swift`; never hard-code one in a view. The indicator uses the Mac's accent color.
+- Ordinary windows (Permissions, later Settings) use Apple's controls and system styles.
+- Words on screen come from `docs/GLOSSARY.md`.
 - Compare accents: add `APP_ACCENT=<id>` to the snapshot command.
 - Spacing comes from `Space` in `UI/Grid.swift`, on a 4 pt grid. Mark custom pages and cards with `.gridArea` and `.gridProbe`.
 - Windows open calm: `.noInitialFocus()` on every window and sheet (no focus ring or selected text on open), `.fitsContent()` on sheets and Settings tabs (no scroll bar with nothing to scroll). System scroll bars. Both in `UI/WindowBehavior.swift`.
-- Settings: one tab per topic in `SettingsView.swift`, one grouped Form per tab. Add a case to `SettingsTab` for a new tab.
+- Settings does not exist yet (story S-026 adds it): one tab per topic, one grouped Form per tab.
 - Window chrome (title bar, toolbar, sidebar, menus, sheets) stays system. Buttons use system styles, like `.borderedProminent`.
 - Colors: `.primary`, `.secondary`, `.tint`, and system colors. Never fixed grays or white for text.
-- Every action has a menu bar item and a keyboard shortcut.
+- The app has no menu bar. Actions live in the app icon's jump menu and the taskbar's own right-click menu.
 - `Label` for icon and text pairs. SF Symbols for icons.
 - `ContentUnavailableView` for empty states.
 - Liquid Glass belongs to floating controls only, never to content.

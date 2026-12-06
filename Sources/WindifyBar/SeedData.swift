@@ -1,36 +1,43 @@
+import CoreGraphics
 import Foundation
-import SwiftData
+import WindifyBarKit
 
-/// Sample data for snapshots: APP_SEED=1 with APP_STORE in /tmp fills an empty
-/// store with realistic items (short and long titles, starred and not).
-/// Replace these with your app's own types. Seed only what a person can
-/// create in the app, or the snapshots show features no one can use.
-@MainActor
+/// Sample windows and pins for snapshots and the self-test, so both run
+/// without Accessibility and without touching real windows. The bundle ids
+/// are apps every Mac has, so real icons show.
 enum SeedData {
-    static func insertIfRequested(into model: AppModel) {
-        guard ProcessInfo.processInfo.environment["APP_SEED"] == "1" else { return }
-        guard Store.isOverridden else {
-            print("APP_SEED ignored: APP_STORE must be a file in /tmp")
-            return
+    static let pinned = ["com.apple.finder", "com.apple.Safari", "com.apple.iCal"]
+    static let safari = "com.apple.Safari"
+
+    /// Finder (1 window), Safari (3), Mail (1), Notes (1, minimized), Terminal (2).
+    static var windows: [WindowInfo] {
+        let frame = CGRect(x: 80, y: 80, width: 900, height: 600)
+        func window(_ id: UInt32, _ app: String, _ title: String, minimized: Bool = false) -> WindowInfo {
+            WindowInfo(id: id, pid: Int32(id / 10), bundleID: app, title: title, frame: frame, isMinimized: minimized)
         }
-        let context = model.container.mainContext
-        guard ((try? context.fetchCount(FetchDescriptor<Item>())) ?? 0) == 0 else { return }
-        let samples: [(String, Bool)] = [
-            ("Book the dentist", false),
-            ("Read the article about local-first software and write down three ideas worth trying", true),
-            ("Renew passport", false),
-            ("Plan the weekend trip", true),
-            ("Call Anna", false),
-            ("Back up the photo library to the external drive before the trip", false),
-            ("Groceries", false),
-            ("Draft the quarterly review", true),
+        return [
+            window(11, "com.apple.finder", "Documents"),
+            window(21, safari, "Apple"),
+            window(22, safari, "Swift.org"),
+            window(23, safari, "A very long page title that goes on well past the width of any thumbnail"),
+            window(31, "com.apple.mail", "Inbox"),
+            window(41, "com.apple.Notes", "Notes", minimized: true),
+            window(51, "com.apple.Terminal", "zsh"),
+            window(52, "com.apple.Terminal", "ssh"),
         ]
-        for (index, sample) in samples.enumerated() {
-            let item = Item(title: sample.0)
-            item.isStarred = sample.1
-            item.createdAt = Date.now.addingTimeInterval(Double(-index) * 3_600)
-            context.insert(item)
-        }
-        try? context.save()
     }
+
+    static var isRequested: Bool {
+        ProcessInfo.processInfo.environment["APP_SEED"] == "1"
+    }
+}
+
+/// Records what the taskbar asked for, in place of acting on real windows.
+final class RecordingActions: WindowActing {
+    private(set) var log: [String] = []
+
+    func focus(_ window: WindowInfo) { log.append("focus \(window.id)") }
+    func minimize(_ window: WindowInfo) { log.append("minimize \(window.id)") }
+    func restore(_ window: WindowInfo) { log.append("restore \(window.id)") }
+    func open(bundleID: String) { log.append("open \(bundleID)") }
 }
