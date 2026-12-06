@@ -8,6 +8,7 @@ import SwiftUI
 @Observable
 final class Permissions {
     private(set) var accessibility: Bool
+    private(set) var screenRecording: Bool
     @ObservationIgnored var onChange: () -> Void = {}
     /// Snapshots show both states without touching System Settings.
     @ObservationIgnored var override: Bool? { didSet { check() } }
@@ -15,14 +16,15 @@ final class Permissions {
 
     init() {
         accessibility = AXIsProcessTrusted()
+        screenRecording = CGPreflightScreenCaptureAccess()
     }
 
-    var allAllowed: Bool { accessibility }
+    var allAllowed: Bool { accessibility && screenRecording }
 
     func startWatching() {
         watcher = Task { [weak self] in
             while !Task.isCancelled {
-                let allowed = self?.accessibility ?? true
+                let allowed = self?.allAllowed ?? true
                 try? await Task.sleep(for: .seconds(allowed ? 20 : 1.5), tolerance: .seconds(allowed ? 5 : 0.3))
                 self?.check()
             }
@@ -30,9 +32,11 @@ final class Permissions {
     }
 
     func check() {
-        let now = override ?? AXIsProcessTrusted()
-        guard now != accessibility else { return }
-        accessibility = now
+        let access = override ?? AXIsProcessTrusted()
+        let recording = override ?? CGPreflightScreenCaptureAccess()
+        guard access != accessibility || recording != screenRecording else { return }
+        accessibility = access
+        screenRecording = recording
         onChange()
     }
 
@@ -46,6 +50,16 @@ final class Permissions {
     }
 }
 
+extension Permissions {
+    /// Asks macOS for Screen Recording, which adds WindifyBar to the list, and opens that pane.
+    func openScreenRecordingSettings() {
+        CGRequestScreenCaptureAccess()
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture") {
+            NSWorkspace.shared.open(url)
+        }
+    }
+}
+
 /// The Permissions window: one row per permission, with its state and the
 /// button that opens the right pane of System Settings.
 struct PermissionsView: View {
@@ -54,28 +68,17 @@ struct PermissionsView: View {
     var body: some View {
         Form {
             Section {
-                LabeledContent {
-                    if permissions.accessibility {
-                        Label("Allowed", systemImage: "checkmark.circle.fill")
-                            .foregroundStyle(.secondary)
-                    } else {
-                        Button("Open System Settings") { permissions.openAccessibilitySettings() }
-                            .keyboardShortcut(.defaultAction)
-                    }
-                } label: {
-                    Label {
-                        Text("Accessibility")
-                        Text(permissions.accessibility
-                             ? "WindifyBar can show and switch your windows."
-                             : "Not allowed. WindifyBar needs Accessibility to show and switch your windows.")
-                    } icon: {
-                        Image(systemName: "accessibility")
-                    }
-                }
-                .accessibilityElement(children: .combine)
+                row("Accessibility", symbol: "accessibility", allowed: permissions.accessibility,
+                    yes: "WindifyBar can show and switch your windows.",
+                    no: "Not allowed. WindifyBar needs Accessibility to show and switch your windows.",
+                    isDefault: true) { permissions.openAccessibilitySettings() }
+                row("Screen Recording", symbol: "rectangle.dashed.badge.record", allowed: permissions.screenRecording,
+                    yes: "Thumbnails show what is in each window.",
+                    no: "Not allowed. Without it, thumbnails show the app's icon in place of the window.",
+                    isDefault: permissions.accessibility) { permissions.openScreenRecordingSettings() }
             } footer: {
-                if !permissions.accessibility {
-                    Text("In System Settings, turn on WindifyBar under Privacy & Security > Accessibility. This window updates by itself.")
+                if !permissions.allAllowed {
+                    Text("In System Settings, turn on WindifyBar under Privacy & Security. This window updates by itself; macOS may ask to reopen WindifyBar for Screen Recording.")
                 }
             }
         }
@@ -83,6 +86,30 @@ struct PermissionsView: View {
         .frame(width: 520)
         .fixedSize(horizontal: false, vertical: true)
         .noInitialFocus()
+    }
+}
+
+extension PermissionsView {
+    private func row(_ title: String, symbol: String, allowed: Bool, yes: String, no: String,
+                     isDefault: Bool, open: @escaping () -> Void) -> some View {
+        LabeledContent {
+            if allowed {
+                Label("Allowed", systemImage: "checkmark.circle.fill")
+                    .foregroundStyle(.secondary)
+            } else if isDefault {
+                Button("Open System Settings", action: open).keyboardShortcut(.defaultAction)
+            } else {
+                Button("Open System Settings", action: open)
+            }
+        } label: {
+            Label {
+                Text(title)
+                Text(allowed ? yes : no)
+            } icon: {
+                Image(systemName: symbol)
+            }
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 

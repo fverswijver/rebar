@@ -71,3 +71,18 @@ func movesWindow() {
     #expect(Nudge.moved(tall, limit: 1032, top: 25) == CGRect(x: 0, y: 25, width: 800, height: 1100))
     #expect(Nudge.moved(CGRect(x: 0, y: 25, width: 800, height: 1100), limit: 1032, top: 25) == nil)
 }
+
+@Test("Command-click walks through an app's windows and wraps")
+func cyclesWindows() {
+    var order: [UInt32] = [1, 2, 3]
+    var visited: [UInt32] = []
+    for _ in 0..<4 {
+        let entry = AppEntry(bundleID: "a", isActive: true, windows: order.map { window($0, "a") })
+        guard let next = Click.cycleTarget(entry) else { break }
+        visited.append(next)
+        order.removeAll { $0 == next }
+        order.insert(next, at: 0)
+    }
+    #expect(visited == [3, 2, 1, 3])
+    #expect(Click.cycleTarget(AppEntry(bundleID: "a", windows: [window(1, "a"), window(2, "a")])) == 1)
+}

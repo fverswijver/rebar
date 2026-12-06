@@ -92,6 +92,14 @@ public enum ClickAction: Equatable, Sendable {
 }
 
 public enum Click {
+    /// Command-click: the window to bring forward so that repeated clicks
+    /// walk through all of an app's windows. Windows are front to back, so
+    /// taking the last one each time visits every window and wraps.
+    public static func cycleTarget(_ entry: AppEntry) -> UInt32? {
+        guard entry.isActive, entry.windows.count > 1 else { return entry.windows.first?.id }
+        return entry.windows.last?.id
+    }
+
     public static func resolve(_ entry: AppEntry) -> ClickAction {
         guard let first = entry.windows.first else { return .open }
         guard entry.windows.count == 1 else { return .openPicker }

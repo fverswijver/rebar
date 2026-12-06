@@ -1,0 +1,160 @@
+import AppKit
+import SwiftUI
+import WindifyBarKit
+
+/// A borderless panel that floats above the taskbar and never takes focus.
+final class OverlayPanel: NSPanel {
+    init(level: NSWindow.Level, shadow: Bool) {
+        super.init(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        isFloatingPanel = true
+        self.level = level
+        hidesOnDeactivate = false
+        collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
+        isOpaque = false
+        backgroundColor = .clear
+        hasShadow = shadow
+    }
+
+    override var canBecomeKey: Bool { false }
+    override var canBecomeMain: Bool { false }
+}
+
+/// Shows the thumbnail picker above its app icon, keeps its pictures fresh,
+/// closes it on Escape or a click elsewhere, and runs Peek.
+final class FlyoutController {
+    let panel = OverlayPanel(level: NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 1), shadow: true)
+    private let peekPanel = OverlayPanel(level: NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue - 1), shadow: false)
+    private let model: TaskbarModel
+    let thumbnails = Thumbnails()
+    private let barFrame: () -> CGRect
+    private var monitors: [Any] = []
+    private var peekTask: Task<Void, Never>?
+    private var shownIDs: [UInt32] = []
+
+    init(model: TaskbarModel, barFrame: @escaping () -> CGRect) {
+        self.model = model
+        self.barFrame = barFrame
+        peekPanel.ignoresMouseEvents = true
+        track()
+        trackPeek()
+        // Clicks in other apps, and Escape, close the picker. Middle-clicks on the taskbar act.
+        if let outside = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown], handler: { [weak self] _ in
+            MainActor.assumeIsolated { self?.model.closeFlyout() }
+        }) { monitors.append(outside) }
+        if let escape = NSEvent.addGlobalMonitorForEvents(matching: .keyDown, handler: { [weak self] event in
+            let code = event.keyCode
+            MainActor.assumeIsolated { if code == 53 { self?.model.closeFlyout() } }
+        }) { monitors.append(escape) }
+        if let middle = NSEvent.addLocalMonitorForEvents(matching: .otherMouseUp, handler: { [weak self] event in
+            if event.buttonNumber == 2 { self?.model.middleClick() }
+            return event
+        }) { monitors.append(middle) }
+    }
+
+    private func track() {
+        withObservationTracking {
+            _ = model.flyout
+            _ = model.flyoutWindows
+        } onChange: { [weak self] in
+            Task { @MainActor in
+                self?.update()
+                self?.track()
+            }
+        }
+    }
+
+    private func update() {
+        let windows = model.flyoutWindows
+        guard let flyout = model.flyout, !windows.isEmpty else {
+            panel.orderOut(nil)
+            panel.contentView = nil
+            thumbnails.stop()
+            shownIDs = []
+            return
+        }
+        let bar = barFrame()
+        let screen = NSScreen.screens.first { $0.frame.intersects(bar) }?.frame ?? bar
+        let layout = FlyoutView.layout(count: windows.count, maxWidth: screen.width - 2 * Win11.flyoutGap)
+        let x = min(max(bar.minX + flyout.anchor - layout.size.width / 2, screen.minX + Win11.flyoutGap),
+                    screen.maxX - Win11.flyoutGap - layout.size.width)
+        let frame = CGRect(x: x, y: bar.maxY + Win11.flyoutGap, width: layout.size.width, height: layout.size.height)
+        let ids = windows.map(\.id)
+        if ids != shownIDs || panel.contentView == nil {
+            shownIDs = ids
+            let host = NSHostingView(rootView: FlyoutView(cardWidth: layout.cardWidth).environment(model).environment(thumbnails))
+            host.sizingOptions = []
+            panel.contentView = host
+            thumbnails.show(windows)
+        }
+        panel.appearance = TaskbarSettings.shared.appearance.nsAppearance
+        panel.setFrame(frame, display: true)
+        panel.orderFrontRegardless()
+    }
+
+    // MARK: - Peek
+
+    private func trackPeek() {
+        withObservationTracking {
+            _ = model.hoveredWindow
+        } onChange: { [weak self] in
+            Task { @MainActor in
+                self?.updatePeek()
+                self?.trackPeek()
+            }
+        }
+    }
+
+    /// After a moment on a thumbnail, shows that window at full size where it
+    /// really is and dims everything else. Nothing is focused or moved, so
+    /// leaving the thumbnail puts everything back.
+    private func updatePeek() {
+        peekTask?.cancel()
+        guard let id = model.hoveredWindow, let window = model.flyoutWindows.first(where: { $0.id == id }),
+              !window.isMinimized, !thumbnails.samples else {
+            peekPanel.orderOut(nil)
+            return
+        }
+        peekTask = Task { [weak self] in
+            try? await Task.sleep(for: Win11.peekDelay)
+            guard !Task.isCancelled, let image = await Thumbnails.fullSize(id) else { return }
+            guard !Task.isCancelled, let self, self.model.hoveredWindow == id,
+                  let main = NSScreen.screens.first else { return }
+            // Accessibility frames have a top-left origin on the main display.
+            let frame = CGRect(x: window.frame.minX, y: main.frame.height - window.frame.maxY,
+                               width: window.frame.width, height: window.frame.height)
+            let screen = NSScreen.screens.first { $0.frame.intersects(frame) } ?? main
+            let host = NSHostingView(rootView: PeekView(image: image, frame: frame.offsetBy(dx: -screen.frame.minX, dy: -screen.frame.minY), screen: screen.frame.size))
+            host.sizingOptions = []
+            self.peekPanel.contentView = host
+            self.peekPanel.setFrame(screen.frame, display: true)
+            self.peekPanel.alphaValue = 0
+            self.peekPanel.orderFrontRegardless()
+            if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+                self.peekPanel.alphaValue = 1
+            } else {
+                self.peekPanel.animator().alphaValue = 1
+            }
+        }
+    }
+}
+
+/// The dimmed display with one window shown at full size.
+struct PeekView: View {
+    let image: CGImage
+    /// The window's frame on its display, origin bottom left.
+    let frame: CGRect
+    let screen: CGSize
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            Color.black.opacity(Win11.peekDim)
+            Image(decorative: image, scale: 1)
+                .resizable()
+                .frame(width: frame.width, height: frame.height)
+                .shadow(radius: Win11.flyoutGap)
+                .padding(.leading, frame.minX) // grid: ok the real window's position
+                .padding(.top, screen.height - frame.maxY) // grid: ok the real window's position
+        }
+        .frame(width: screen.width, height: screen.height, alignment: .topLeading)
+    }
+}

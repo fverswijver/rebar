@@ -29,6 +29,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var permissionsWindow: PermissionsWindow!
     private let settingsWindow = AuxWindow(title: "Taskbar Settings") { SettingsView() }
     private var live: LiveWindows?
+    private var flyout: FlyoutController!
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         if CommandLine.arguments.contains("--windows") { return WindowDump.run() }
@@ -40,6 +41,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model.showPermissions = { [weak self] in self?.permissionsWindow.show() }
         model.showSettings = { [weak self] in self?.settingsWindow.show() }
         taskbar = TaskbarController(model: model)
+        flyout = FlyoutController(model: model) { [weak self] in self?.taskbar.panel.frame ?? .zero }
+        flyout.thumbnails.samples = Store.isOverridden
 
         if Store.isOverridden {
             // Test runs: sample windows, and clicks are only recorded.
@@ -55,13 +58,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 self?.permissionsWindow.closeIfDone()
             }
             permissions.startWatching()
-            if !permissions.allAllowed { permissionsWindow.show() }
+            // Screen Recording only improves thumbnails, so only Accessibility opens the window by itself.
+            if !permissions.accessibility { permissionsWindow.show() }
         }
         taskbar.show()
 
         Snapshot.runIfRequested(model: model, permissions: permissions, taskbar: taskbar.panel,
-                                permissionsWindow: permissionsWindow, settingsWindow: settingsWindow)
-        SelfTest.runIfRequested(model: model, pins: pins)
+                                permissionsWindow: permissionsWindow, settingsWindow: settingsWindow, flyout: flyout)
+        SelfTest.runIfRequested(model: model, pins: pins, flyout: flyout)
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }

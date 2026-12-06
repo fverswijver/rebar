@@ -21,12 +21,15 @@ enum Snapshot {
         case barLarge = "bar-large"
         case barForcedDark = "bar-forced-dark"
         case settings
+        case flyoutOne = "flyout-one"
+        case flyoutMany = "flyout-many"
+        case flyoutNoPermission = "flyout-no-permission"
         case permissions
         case permissionsAllowed = "permissions-allowed"
     }
 
     static func runIfRequested(model: TaskbarModel, permissions: Permissions, taskbar: NSWindow,
-                               permissionsWindow: PermissionsWindow, settingsWindow: AuxWindow<SettingsView>) {
+                               permissionsWindow: PermissionsWindow, settingsWindow: AuxWindow<SettingsView>, flyout: FlyoutController) {
         let env = ProcessInfo.processInfo.environment
         guard let dir = env["APP_SNAPSHOT"], !dir.isEmpty else { return }
         // Snapshots never run against the real database or real windows.
@@ -52,6 +55,9 @@ enum Snapshot {
                 NSApp.appearance = NSAppearance(named: mode == "light" ? .aqua : .darkAqua)
                 for page in Page.allCases where only?.contains(page.rawValue) ?? true {
                     var window = taskbar
+                    model.closeFlyout()
+                    try? await Task.sleep(for: .milliseconds(200))
+                    model.entries.forEach { model.hover($0, false) }
                     pinned.forEach(model.pin)
                     TaskbarSettings.shared.scale = 1
                     TaskbarSettings.shared.appearance = .system
@@ -78,12 +84,21 @@ enum Snapshot {
                         TaskbarSettings.shared.scale = TaskbarSettings.defaultSize
                         settingsWindow.show()
                         window = settingsWindow.window ?? taskbar
+                    case .flyoutOne, .flyoutMany, .flyoutNoPermission:
+                        flyout.thumbnails.samples = page != .flyoutNoPermission
+                        model.apply(windows: SeedData.windows, active: SeedData.safari)
+                        let id = page == .flyoutOne ? "com.apple.finder" : SeedData.safari
+                        if let entry = model.entries.first(where: { $0.bundleID == id }) {
+                            // A click pins the picker for Safari; for one window, hover opens it.
+                            if page == .flyoutOne { model.hover(entry, true) } else { model.click(entry) }
+                        }
+                        window = flyout.panel
                     case .permissions, .permissionsAllowed:
                         permissions.override = page == .permissionsAllowed
                         permissionsWindow.show()
                         window = permissionsWindow.window ?? taskbar
                     }
-                    try? await Task.sleep(for: .seconds(0.8))
+                    try? await Task.sleep(for: .seconds(1))
                     capture(window, to: "\(dir)/\(page.rawValue)-\(mode).png")
                     permissionsWindow.window?.orderOut(nil)
                     settingsWindow.window?.orderOut(nil)
