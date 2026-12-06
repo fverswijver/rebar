@@ -1,11 +1,11 @@
 blank_issues_enabled: false
 contact_links:
   - name: Wishlist
-    url: https://github.com/fverswijver/win-bar/discussions/categories/ideas
+    url: https://github.com/fverswijver/rebar/discussions/categories/ideas
     about: Ask for a feature, or upvote one that is already there.
   - name: Question
-    url: https://github.com/fverswijver/win-bar/discussions/categories/q-a
-    about: Help with building or running WinBar.
+    url: https://github.com/fverswijver/rebar/discussions/categories/q-a
+    about: Help with building or running Rebar.
   - name: Security problem
-    url: https://github.com/fverswijver/win-bar/security/advisories/new
+    url: https://github.com/fverswijver/rebar/security/advisories/new
     about: Report it in private, not as an issue.

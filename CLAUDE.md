@@ -1,4 +1,4 @@
-# WinBar
+# Rebar
 
 A Windows 11 style taskbar for the Mac (see `docs/BRIEF.md`). It has no
 Dock icon and no main window: an AppKit panel at the bottom of the display
@@ -6,15 +6,15 @@ hosts SwiftUI views. Local SwiftData database, no server.
 
 ## Layout
 
-- `Sources/WinBar/` the app. `App.swift` wires it up and has the database location.
+- `Sources/Rebar/` the app. `App.swift` wires it up and has the database location.
   - `Taskbar/` the panel, its views, and `TaskbarModel` (what shows, what a click does).
   - `Widgets/` the widgets on the main taskbar's right end. `TaskbarWidget` is the protocol every widget conforms to; `WidgetStore` (placed list, drag, popups), `WidgetArea`, `WidgetDrawer`, and `WidgetPopups` know widgets only through it. To add a widget: one new file with a class conforming to `TaskbarWidget`, and one line in `WidgetRegistry.make`. Nothing else changes.
   - `Start/` the Start button and Start: `StartModel` (open, pins, Recommended, All), `StartController` (the panel), `StartSource` (apps, recent files, account; `SampleStartSource` in test runs), and `SystemActing` (lock, sleep, restart; recorded in test runs).
   - `System/` Accessibility: `WindowScanner` reads and controls other apps' windows on its own queue, `LiveWindows` keeps the model in step, `Permissions` is the Permissions window.
   - `UI/Tokens.swift` every Windows 11 size, color, and timing (`Win11`).
-- `Sources/WinBarKit/` rules with no SwiftUI or AppKit: which app icons show (`Taskbar`), what a click does (`Click`), how windows clear the taskbar (`Nudge`), widget list, layout, calendar grid, and player rules (`Widgets`), Start's pins, Recommended, and app categories (`Start`). Tests in `Tests/WinBarKitTests/`.
+- `Sources/RebarKit/` rules with no SwiftUI or AppKit: which app icons show (`Taskbar`), what a click does (`Click`), how windows clear the taskbar (`Nudge`), widget list, layout, calendar grid, and player rules (`Widgets`), Start's pins, Recommended, and app categories (`Start`). Tests in `Tests/RebarKitTests/`.
 - `Package.swift` a Swift package. There is no Xcode project.
-- `build.sh` builds, signs, and installs `~/Applications/WinBar.app`.
+- `build.sh` builds, signs, and installs `~/Applications/Rebar.app`.
 - `Icon/AppIcon.icon` the app icon, an Icon Composer file (JSON plus SVG layers). `build.sh` compiles it with `tools/make_icon.sh`; `tools/icon_review.sh` renders every look into one PNG.
 - `.github/` CI (`workflows/ci.yml`: build, unit tests, grid lint, self-test on macOS 26), the Bug form, and the rules for main (`rulesets/`). `tools/github-public.sh` applies the rules once the repository is public.
 - `site/` the launch page: plain HTML, CSS, and JavaScript, with a working copy of the taskbar. No build step. Preview it with `python3 -m http.server --directory site`. Its sizes and colors follow `Tokens.swift`, its words `docs/GLOSSARY.md`; when the app's behavior changes, change the copy too.
@@ -23,18 +23,18 @@ hosts SwiftUI views. Local SwiftData database, no server.
 ## Build and check
 
 - Build and install: `./build.sh`. Add `--open` to restart the app with the new build. The build shows warnings; fix them.
-- Unit tests: `swift test --scratch-path ~/Library/Developer/WinBar/test-build`.
+- Unit tests: `swift test --scratch-path ~/Library/Developer/Rebar/test-build`.
 - Self-test (the app's real functions on a /tmp store): `tools/selftest.sh`. Exit 0 when every check passes. Add a check for every story with logic in `SelfTest.swift`.
 - After every UI change, take snapshots with sample data and look at them: `tools/snap.sh`.
-  It writes `/tmp/WinBar-shots/<page>-light.png` and `-dark.png` for every case of `Snapshot.Page` (taskbar states and the Permissions window), then quits. `APP_SNAPSHOT_PAGES=bar-default,permissions tools/snap.sh` limits the pages.
+  It writes `/tmp/Rebar-shots/<page>-light.png` and `-dark.png` for every case of `Snapshot.Page` (taskbar states and the Permissions window), then quits. `APP_SNAPSHOT_PAGES=bar-default,permissions tools/snap.sh` limits the pages.
   For a new state or window, add a case to `Snapshot.Page`.
-- `WinBar --windows` lists every window Accessibility reports (role, subrole, minimized) and the app icons the taskbar shows; from a terminal without Accessibility it asks the running copy. Start there when a window is missing.
-- `WinBar --perf` asks the running copy to time its live thumbnails (first pictures, Peek, an open picker's CPU, the longest main-thread block). Run it before and after any change to `Flyout/Thumbnails.swift` and put both in the commit message.
-- `WinBar --perf start` times Start only (first frame after a click, each view of All, a category, scrolling; "blocks" is the longest the main thread was kept). Run it before and after any change to `Start/` views and put both in the commit message. Icons in Start come from `IconPictures` (`UI/IconPictures.swift`), drawn once per size and look, never `Image(nsImage:)` on an NSWorkspace icon.
-- With `APP_STORE` set the app never reads or touches real windows: it shows `SeedData.windows` and records clicks (`RecordingActions`); widgets use a fixed time, `SampleEvents`, and `SamplePlayers`, never EventKit or AppleScript. Real window behavior needs Accessibility and a person; `WinBar --windows` prints what the scanner sees.
+- `Rebar --windows` lists every window Accessibility reports (role, subrole, minimized) and the app icons the taskbar shows; from a terminal without Accessibility it asks the running copy. Start there when a window is missing.
+- `Rebar --perf` asks the running copy to time its live thumbnails (first pictures, Peek, an open picker's CPU, the longest main-thread block). Run it before and after any change to `Flyout/Thumbnails.swift` and put both in the commit message.
+- `Rebar --perf start` times Start only (first frame after a click, each view of All, a category, scrolling; "blocks" is the longest the main thread was kept). Run it before and after any change to `Start/` views and put both in the commit message. Icons in Start come from `IconPictures` (`UI/IconPictures.swift`), drawn once per size and look, never `Image(nsImage:)` on an NSWorkspace icon.
+- With `APP_STORE` set the app never reads or touches real windows: it shows `SeedData.windows` and records clicks (`RecordingActions`); widgets use a fixed time, `SampleEvents`, and `SamplePlayers`, never EventKit or AppleScript. Real window behavior needs Accessibility and a person; `Rebar --windows` prints what the scanner sees.
 - Snapshots, seed data, and the self-test refuse to run without `APP_STORE` in /tmp.
-- Never test against the real database in `~/Library/Application Support/WinBar/`.
-- Then check the grid: `tools/grid-lint.sh` and `swift tools/check-layout.swift /tmp/WinBar-shots/*-layout.json`. Both print PASS.
+- Never test against the real database in `~/Library/Application Support/Rebar/`.
+- Then check the grid: `tools/grid-lint.sh` and `swift tools/check-layout.swift /tmp/Rebar-shots/*-layout.json`. Both print PASS.
 - A change is done when the build has no errors, the grid checks pass, and you looked at the light and dark snapshots.
 
 ## Design rules

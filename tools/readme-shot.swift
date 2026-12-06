@@ -4,7 +4,7 @@
 //        swift tools/readme-shot.swift [shots folder] [output.png]
 import AppKit
 
-let shots = CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : "/tmp/WinBar-shots"
+let shots = CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : "/tmp/Rebar-shots"
 let output = CommandLine.arguments.count > 2 ? CommandLine.arguments[2] : "docs/readme-header.png"
 
 func load(_ name: String) -> CGImage {

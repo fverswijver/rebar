@@ -35,7 +35,7 @@ that is a moment away; keep the last good content on screen until then.
 Minimizing WhatsApp with its own yellow button removed it from the taskbar.
 Cause: the scanner kept only windows whose Accessibility subrole is
 AXStandardWindow, and WhatsApp reports its main window as AXDialog once it is
-minimized. Found with `WinBar --windows`, which now lists every window
+minimized. Found with `Rebar --windows`, which now lists every window
 with its role, subrole, and minimized state, asking the running copy when the
 terminal has no Accessibility.
 Fix: `WindowRule.counts` also keeps a minimized dialog and any window that

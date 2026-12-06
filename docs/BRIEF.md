@@ -1,9 +1,9 @@
-# WinBar
+# Rebar
 
 A Windows 11 taskbar for the Mac: one merged icon per app, on every display,
 behaving and looking as close to Windows 11 as macOS allows. For one user.
 
-Bundle id `com.verswfi.winbar`. Project folder: `win-bar`.
+Bundle id `com.verswfi.rebar`. Project folder: `rebar`.
 
 ## Replaces
 Sidebar (the Dock replacement in use today). The macOS Dock stays hidden.

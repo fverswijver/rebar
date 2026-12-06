@@ -2,17 +2,17 @@
 import PackageDescription
 
 let package = Package(
-    name: "WinBar",
+    name: "Rebar",
     platforms: [.macOS(.v26)],
     targets: [
         // Rules and data logic with no SwiftUI, so tests run without the app.
-        .target(name: "WinBarKit"),
+        .target(name: "RebarKit"),
         .executableTarget(
-            name: "WinBar",
-            dependencies: ["WinBarKit"],
+            name: "Rebar",
+            dependencies: ["RebarKit"],
             // App code runs on the main thread unless you say otherwise.
             swiftSettings: [.defaultIsolation(MainActor.self)]
         ),
-        .testTarget(name: "WinBarKitTests", dependencies: ["WinBarKit"]),
+        .testTarget(name: "RebarKitTests", dependencies: ["RebarKit"]),
     ]
 )

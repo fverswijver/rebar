@@ -1,21 +1,21 @@
-# Contributing to WinBar
+# Contributing to Rebar
 
-WinBar is a personal project. Bug reports, wishes, and pull requests are
+Rebar is a personal project. Bug reports, wishes, and pull requests are
 welcome, and I answer when I have time.
 
 ## Bugs
 
-Open an [issue](https://github.com/fverswijver/win-bar/issues/new/choose)
+Open an [issue](https://github.com/fverswijver/rebar/issues/new/choose)
 with the Bug form. When a window or an app icon is missing, add the output
-of `WinBar --windows`.
+of `Rebar --windows`.
 
 ## Wishlist
 
 Feature wishes live in
-[Discussions > Ideas](https://github.com/fverswijver/win-bar/discussions/categories/ideas).
+[Discussions > Ideas](https://github.com/fverswijver/rebar/discussions/categories/ideas).
 Search first. If the wish is there, upvote it with the arrow instead of
 adding a comment that says the same. The list sorted by votes is what I read
-when I pick what to build next. `docs/BRIEF.md` says what WinBar is for and
+when I pick what to build next. `docs/BRIEF.md` says what Rebar is for and
 what it leaves out on purpose.
 
 ## Security problems
@@ -36,7 +36,7 @@ first, so we agree on the change before you build it.
    | Command | Must |
    | --- | --- |
    | `./build.sh` | show no errors and no warnings |
-   | `swift test --scratch-path ~/Library/Developer/WinBar/test-build` | pass |
+   | `swift test --scratch-path ~/Library/Developer/Rebar/test-build` | pass |
    | `tools/selftest.sh` | exit 0 |
    | `tools/grid-lint.sh` | print PASS |
    | `tools/snap.sh` | write snapshots: look at light and dark after every UI change |
@@ -54,5 +54,5 @@ it. Say in the pull request what you tried by hand.
 
 ## License
 
-WinBar is under the [MIT license](LICENSE). By opening a pull request you
+Rebar is under the [MIT license](LICENSE). By opening a pull request you
 agree that your contribution is under the same license.

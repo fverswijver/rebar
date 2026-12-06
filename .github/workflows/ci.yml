@@ -37,7 +37,7 @@ jobs:
           ./build.sh
 
       - name: Unit tests
-        run: swift test --scratch-path ~/Library/Developer/WinBar/test-build
+        run: swift test --scratch-path ~/Library/Developer/Rebar/test-build
 
       - name: Grid lint
         run: tools/grid-lint.sh

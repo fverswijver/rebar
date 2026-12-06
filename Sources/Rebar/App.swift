@@ -1,0 +1,214 @@
+import AppKit
+import SwiftData
+import SwiftUI
+import RebarKit
+
+// Rebar
+//   Rebar                      the taskbar
+//   APP_STORE=<file> Rebar     use another database; no real windows are read or touched
+//   APP_SNAPSHOT=<dir> Rebar   save PNGs of the taskbar and the Permissions window in light and dark, then quit
+//   APP_SEED=1 Rebar           sample pins and windows on a /tmp store (tools/snap.sh)
+//   Rebar --selftest           run the self-test on a /tmp store and quit with 0 or 1 (tools/selftest.sh)
+//   Rebar --windows            print the windows Accessibility reports, then quit
+//   Rebar --perf               ask the running copy to time Start and its live thumbnails, print the numbers
+//   Rebar --perf start         the same, Start only
+
+@main
+struct RebarApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
+
+    var body: some Scene {
+        // The taskbar and the Permissions window are AppKit windows. A SwiftUI
+        // app needs one scene; this one opens nothing until Settings exists.
+        Settings { EmptyView() }
+    }
+}
+
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    private(set) var model: TaskbarModel!
+    private(set) var permissions = Permissions()
+    private var taskbar: TaskbarController!
+    private var permissionsWindow: PermissionsWindow!
+    private var settingsWindow: AuxWindow<SettingsView>!
+    private var live: LiveWindows?
+    private var flyout: FlyoutController!
+    private var widgets: WidgetStore!
+    private var popups: WidgetPopups!
+    private var start: StartController!
+    private var perfToken: NSObjectProtocol?
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        if CommandLine.arguments.contains("--windows") { return WindowDump.run() }
+        if CommandLine.arguments.contains("--perf") { return PerfProbe.run() }
+        let container = Store.makeContainer()
+        let pins = PinStore(container: container)
+        if SeedData.isRequested, Store.isOverridden, pins.load().isEmpty { pins.save(SeedData.pinned) }
+        model = TaskbarModel(pins: pins)
+        widgets = WidgetStore(widgets: WidgetRegistry.make(host: WidgetHost(bringForward: { [weak self] id in
+            self?.model.bringForward(id)
+        })))
+        settingsWindow = AuxWindow(title: "Taskbar Settings") { [widgets] in SettingsView(widgets: widgets) }
+        permissionsWindow = PermissionsWindow(permissions: permissions, widgets: widgets)
+        model.showPermissions = { [weak self] in self?.permissionsWindow.show() }
+        model.showSettings = { [weak self] in self?.settingsWindow.show() }
+        let isTest = Store.isOverridden
+        let startModel = StartModel(source: isTest ? SampleStartSource() : LiveStartSource(),
+                                    system: isTest ? RecordingSystemActions() : LiveSystemActions(), taskbarPins: model.pinned)
+        taskbar = TaskbarController(model: model, widgets: widgets, start: startModel)
+        widgets.barFrame = { [weak self] in self?.taskbar.mainPanel?.frame ?? .zero }
+        widgets.willOpenPopup = { [weak self] in self?.model.closeFlyout() }
+        popups = WidgetPopups(store: widgets)
+        flyout = FlyoutController(model: model) { [weak self] display in self?.taskbar.frame(on: display) ?? .zero }
+        flyout.thumbnails.samples = Store.isOverridden
+        start = StartController(start: startModel, model: model, widgets: widgets) { [weak self] display in
+            self?.taskbar.frame(on: display) ?? .zero
+        }
+
+        if Store.isOverridden {
+            // Test runs: sample windows, and clicks are only recorded.
+            model.actions = RecordingActions()
+            model.displays = SeedData.displays
+            if SeedData.isRequested { model.apply(windows: SeedData.windows, active: nil) }
+        } else {
+            let live = LiveWindows(model: model)
+            model.actions = live
+            live.start()
+            self.live = live
+            model.canSeeWindows = permissions.accessibility
+            permissions.onChange = { [weak self] in
+                self?.model.canSeeWindows = self?.permissions.accessibility ?? true
+                self?.live?.scheduleScan()
+                self?.permissionsWindow.closeIfDone()
+            }
+            permissions.startWatching()
+            DockHider.sync()
+            trackDock()
+            perfToken = DistributedNotificationCenter.default().addObserver(forName: PerfProbe.request, object: nil, queue: .main) { [weak self] note in
+                let startOnly = note.object as? String == PerfProbe.startOnly
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    Task { await PerfProbe.measure(model: self.model, thumbnails: self.flyout.thumbnails, start: self.start, startOnly: startOnly) }
+                }
+            }
+            // Screen Recording only improves thumbnails, so only Accessibility opens the window by itself.
+            if !permissions.accessibility { permissionsWindow.show() }
+        }
+        taskbar.show()
+
+        Snapshot.runIfRequested(model: model, permissions: permissions, taskbar: taskbar,
+                                permissionsWindow: permissionsWindow, settingsWindow: settingsWindow, flyout: flyout,
+                                widgets: widgets, popups: popups, start: start)
+        SelfTest.runIfRequested(model: model, pins: pins, flyout: flyout, taskbar: taskbar, widgets: widgets, popups: popups, start: start)
+    }
+
+    /// Hides or shows the Dock when the setting changes.
+    private func trackDock() {
+        withObservationTracking {
+            _ = TaskbarSettings.shared.hideDock
+        } onChange: { [weak self] in
+            Task { @MainActor in
+                DockHider.sync()
+                self?.trackDock()
+            }
+        }
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+
+    /// The self-test's result becomes the exit code, after a normal quit.
+    func applicationWillTerminate(_ notification: Notification) {
+        DockHider.restore()
+        if SelfTest.requested { exit(SelfTest.exitCode) }
+    }
+}
+
+/// Rebar was called WinBar. On the first run under the new name, the pins
+/// and settings saved under the old one move over. Never in test runs.
+enum FormerName {
+    static let carryOver: Void = {
+        guard !Store.isOverridden else { return }
+        let files = FileManager.default
+        let support = URL.applicationSupportDirectory
+        let old = support.appending(path: "WinBar", directoryHint: .isDirectory)
+        let new = support.appending(path: "Rebar", directoryHint: .isDirectory)
+        if files.fileExists(atPath: old.path), !files.fileExists(atPath: new.path),
+           (try? files.moveItem(at: old, to: new)) != nil {
+            // The database is three files: .store, .store-shm, .store-wal.
+            for file in (try? files.contentsOfDirectory(atPath: new.path)) ?? [] where file.hasPrefix("WinBar.store") {
+                let renamed = "Rebar.store" + file.dropFirst("WinBar.store".count)
+                try? files.moveItem(at: new.appending(path: file), to: new.appending(path: renamed))
+            }
+        }
+        let defaults = UserDefaults.standard
+        if !defaults.bool(forKey: "formerName.carriedOver") {
+            for (key, value) in defaults.persistentDomain(forName: "com.verswfi.winbar") ?? [:]
+            where defaults.object(forKey: key) == nil && !key.hasPrefix("NS") {
+                defaults.set(value, forKey: key)
+            }
+            defaults.set(true, forKey: "formerName.carriedOver")
+        }
+    }()
+}
+
+/// Where the data lives: ~/Library/Application Support/Rebar/Rebar.store
+enum Store {
+    /// True when APP_STORE points somewhere else (tests, snapshots, seed data).
+    static var isOverridden: Bool {
+        !(ProcessInfo.processInfo.environment["APP_STORE"] ?? "").isEmpty
+    }
+
+    static var url: URL {
+        if let path = ProcessInfo.processInfo.environment["APP_STORE"], !path.isEmpty {
+            return URL(fileURLWithPath: path)
+        }
+        let dir = URL.applicationSupportDirectory.appending(path: "Rebar", directoryHint: .isDirectory)
+        FormerName.carryOver
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir.appending(path: "Rebar.store")
+    }
+
+    static func makeContainer() -> ModelContainer {
+        do {
+            return try ModelContainer(for: PinnedApp.self, configurations: ModelConfiguration(url: url))
+        } catch {
+            fatalError("Could not open the database at \(url.path): \(error)")
+        }
+    }
+}
+
+/// `--windows`: prints what the scanner sees, to check Accessibility from a terminal.
+enum WindowDump {
+    static let request = Notification.Name("com.verswfi.rebar.windows")
+    static let path = "/tmp/Rebar-windows.txt"
+
+    static func run() {
+        setvbuf(stdout, nil, _IOLBF, 0)
+        guard AXIsProcessTrusted() else {
+            // This process may not look, but the running Rebar may: ask it.
+            try? FileManager.default.removeItem(atPath: path)
+            DistributedNotificationCenter.default().postNotificationName(request, object: nil, userInfo: nil, deliverImmediately: true)
+            for _ in 0..<30 where !FileManager.default.fileExists(atPath: path) { Thread.sleep(forTimeInterval: 0.1) }
+            guard let text = try? String(contentsOfFile: path, encoding: .utf8) else {
+                print("Accessibility is not allowed for this process, and no running Rebar answered")
+                exit(2)
+            }
+            print(text)
+            exit(0)
+        }
+        let apps = NSWorkspace.shared.runningApplications.compactMap { app -> AppRef? in
+            guard app.activationPolicy == .regular, let id = app.bundleIdentifier else { return nil }
+            return AppRef(pid: app.processIdentifier, bundleID: id)
+        }
+        let active = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+        WindowScanner().scan(apps: apps) { windows in
+            for window in windows {
+                let state = window.isMinimized ? "minimized" : window.isFullScreen ? "full screen" : "open"
+                print("\(window.bundleID)\t\(window.id)\t\(state)\t\(Int(window.frame.width))x\(Int(window.frame.height))")
+            }
+            let entries = Taskbar.entries(pinned: [], firstSeen: Taskbar.firstSeen(previous: [], windows: windows),
+                                          windows: windows, activeBundleID: active)
+            print("\(windows.count) windows, \(entries.count) app icons, active: \(active ?? "none")")
+            exit(0)
+        }
+    }
+}
