@@ -108,7 +108,8 @@ enum Win11 {
     static let startLogoLight = Color(red: 0.25, green: 0.70, blue: 0.98)
     /// Eight tiles of 96 pt and a 32 pt margin each side, as on a large Windows 11 display.
     static let startWidth: CGFloat = 832
-    static let startHeight: CGFloat = 720
+    /// Tall enough for two rows of pinned apps, Recommended, and two rows of categories.
+    static let startHeight: CGFloat = 960
     static let startMargin: CGFloat = 32
     static let startRadius: CGFloat = 8
     static let startTile = CGSize(width: 96, height: 84)
