@@ -46,11 +46,28 @@ enum Snapshot {
         case mediaPopup = "media-popup"
         case permissions
         case permissionsAllowed = "permissions-allowed"
+        case barStartOpen = "bar-start-open"
+        case barStartWindows = "bar-start-windows"
+        case barNoStart = "bar-no-start"
+        case startDefault = "start-default"
+        case startPinnedEmpty = "start-pinned-empty"
+        case startPinnedAll = "start-pinned-all"
+        case startPinnedDrag = "start-pinned-drag"
+        case startRecommendedEmpty = "start-recommended-empty"
+        case startRecommendedAsk = "start-recommended-ask"
+        case startNoRecommended = "start-no-recommended"
+        case startAllCategory = "start-all-category"
+        case startCategoryOpen = "start-category-open"
+        case startAllGrid = "start-all-grid"
+        case startAllList = "start-all-list"
+        case startViewMenu = "start-all-view-menu"
+        case startAccountMenu = "start-account-menu"
+        case startPowerMenu = "start-power-menu"
     }
 
     static func runIfRequested(model: TaskbarModel, permissions: Permissions, taskbar bars: TaskbarController,
                                permissionsWindow: PermissionsWindow, settingsWindow: AuxWindow<SettingsView>, flyout: FlyoutController,
-                               widgets: WidgetStore, popups: WidgetPopups) {
+                               widgets: WidgetStore, popups: WidgetPopups, start startPanel: StartController) {
         let env = ProcessInfo.processInfo.environment
         guard let dir = env["APP_SNAPSHOT"], !dir.isEmpty else { return }
         // Snapshots never run against the real database or real windows.
@@ -91,6 +108,18 @@ enum Snapshot {
                     events?.access = .allowed
                     media?.hidesWhenIdle = false
                     let both = [media?.id, clock?.id].compactMap { $0 }
+                    let start = startPanel.start, samples = start.source as? SampleStartSource
+                    start.close()
+                    TaskbarSettings.shared.showStartButton = true
+                    TaskbarSettings.shared.useWindowsLogo = false
+                    TaskbarSettings.shared.showRecommended = true
+                    samples?.files = SampleStartSource.sampleFiles
+                    samples?.library = SampleStartSource.sampleApps
+                    samples?.needsFolderAccess = false
+                    start.shownPinned.forEach(start.unpin)
+                    SampleStartSource.pinned.forEach(start.pin)
+                    start.showsAllPinned = false
+                    start.view = .category
                     // Longer than the moment after a drag in which clicks are ignored.
                     try? await Task.sleep(for: .milliseconds(400))
                     model.entries.forEach { model.hover($0, false) }
@@ -176,6 +205,38 @@ enum Snapshot {
                             model.click(entry, on: SeedData.secondDisplay)
                             window = flyout.panel
                         }
+                    case .barStartOpen, .barStartWindows, .barNoStart:
+                        TaskbarSettings.shared.useWindowsLogo = page == .barStartWindows
+                        TaskbarSettings.shared.showStartButton = page != .barNoStart
+                        model.apply(windows: SeedData.windows, active: SeedData.safari)
+                        if page == .barStartOpen { start.open(on: model.mainDisplay) }
+                    case .startDefault, .startPinnedEmpty, .startPinnedAll, .startPinnedDrag, .startRecommendedEmpty, .startRecommendedAsk,
+                         .startNoRecommended, .startAllCategory, .startCategoryOpen, .startAllGrid, .startAllList, .startViewMenu, .startAccountMenu, .startPowerMenu:
+                        model.apply(windows: SeedData.windows, active: SeedData.safari)
+                        if page == .startPinnedEmpty { start.shownPinned.forEach(start.unpin) }
+                        if page == .startPinnedAll {
+                            samples?.library.map(\.bundleID).forEach(start.pin)
+                            start.showsAllPinned = true
+                        }
+                        if page == .startRecommendedAsk { samples?.needsFolderAccess = true }
+                        if page == .startRecommendedEmpty || page == .startRecommendedAsk {
+                            samples?.files = []
+                            samples?.library = SampleStartSource.sampleApps.filter { $0.added == nil }
+                        }
+                        if page == .startNoRecommended { TaskbarSettings.shared.showRecommended = false }
+                        if page == .startAllGrid { start.view = .grid }
+                        if page == .startAllList { start.view = .list }
+                        start.open(on: model.mainDisplay)
+                        await start.refresh()
+                        if page == .startPinnedDrag, let mail = start.shownPinned.dropFirst().first {
+                            start.drag(mail, translation: CGSize(width: 250, height: 20), inside: true, columns: 8, count: start.shownPinned.count) // grid: ok a pointer movement
+                        }
+                        if page == .startCategoryOpen { start.openCategory = start.groups.first?.name }
+                        if [.startAllCategory, .startCategoryOpen, .startAllGrid, .startAllList, .startViewMenu].contains(page) { start.scroll(to: .all) }
+                        if page == .startViewMenu { start.menu = .view }
+                        if page == .startAccountMenu { start.menu = .account }
+                        if page == .startPowerMenu { start.menu = .power }
+                        window = startPanel.panel
                     case .permissions, .permissionsAllowed:
                         permissions.override = page == .permissionsAllowed
                         permissionsWindow.show()
@@ -190,6 +251,7 @@ enum Snapshot {
             }
             widgets.close()
             widgets.place([])
+            startPanel.start.close()
             widgets.widget(MediaWidget.self)?.hidesWhenIdle = false
             (TaskbarSettings.shared.scale, TaskbarSettings.shared.appearance, TaskbarSettings.shared.iconPoints) = saved
             print("SNAPSHOT done \(dir)")

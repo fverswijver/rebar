@@ -26,9 +26,10 @@ enum PerfProbe {
     }
 
     /// The app side.
-    static func measure(model: TaskbarModel, thumbnails: Thumbnails) async {
+    static func measure(model: TaskbarModel, thumbnails: Thumbnails, start: StartController) async {
         var lines: [String] = []
         func finish() { try? lines.joined(separator: "\n").write(toFile: path, atomically: true, encoding: .utf8) }
+        await measureStart(start, into: &lines)
         guard Thumbnails.isAllowed else {
             lines.append("Screen Recording is not allowed: no thumbnails are captured")
             return finish()
@@ -96,6 +97,37 @@ enum PerfProbe {
         let worst = stalls.stop()
         lines.append(String(format: "main thread: longest block %.0f ms, %d over 50 ms", worst.longest, worst.over))
         finish()
+    }
+
+    /// Start: how long its two sources take, what they found, and how long opening blocks the main thread.
+    private static func measureStart(_ controller: StartController, into lines: inout [String]) async {
+        let start = controller.start
+        var began = CACurrentMediaTime()
+        let apps = await start.source.apps()
+        lines.append(String(format: "Start, every app: %d apps in %d categories, %.0f ms", apps.count, AppLibrary.groups(apps).count,
+                            (CACurrentMediaTime() - began) * 1000))
+        began = CACurrentMediaTime()
+        let files = await start.source.recentFiles()
+        let kinds = Dictionary(grouping: files) { ($0.path as NSString).pathExtension.lowercased() }.mapValues(\.count)
+        lines.append(String(format: "Start, recent files: %d listed of \(RecentQuery.lastCount) from Spotlight, %.0f ms, kinds %@", files.count, (CACurrentMediaTime() - began) * 1000,
+                            kinds.map { "\($0.key.isEmpty ? "none" : $0.key) \($0.value)" }.sorted().joined(separator: ", ")))
+        guard !start.isOpen, let display = NSScreen.screens.first?.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber else { return }
+        // Opens Start for a moment, as a click on the Start button does.
+        var opened: [Double] = []
+        for _ in 0..<3 {
+            began = CACurrentMediaTime()
+            start.open(on: display.uint32Value)
+            await Task.yield()
+            await withCheckedContinuation { continuation in
+                // The next turn of the run loop comes after Core Animation's commit: the first frame.
+                DispatchQueue.main.async { continuation.resume() }
+            }
+            opened.append((CACurrentMediaTime() - began) * 1000)
+            try? await Task.sleep(for: .milliseconds(400))
+            start.close()
+            try? await Task.sleep(for: .milliseconds(300))
+        }
+        lines.append("Start, click to first frame: \(describe(opened)) ms")
     }
 
     /// Window handles are kept between captures. This checks that a kept

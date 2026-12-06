@@ -80,6 +80,21 @@ final class TaskbarSettings {
         didSet { defaults.set(widgets, forKey: "widgets.placed") }
     }
 
+    /// The Start button on every taskbar.
+    var showStartButton: Bool {
+        didSet { defaults.set(showStartButton, forKey: "start.showButton") }
+    }
+
+    /// The Start button shows the Windows 11 logo, not WindifyBar's icon.
+    var useWindowsLogo: Bool {
+        didSet { defaults.set(useWindowsLogo, forKey: "start.windowsLogo") }
+    }
+
+    /// Recent files and recently added apps in Start.
+    var showRecommended: Bool {
+        didSet { defaults.set(showRecommended, forKey: "start.showRecommended") }
+    }
+
     /// What the Dock's own settings were before WindifyBar hid it.
     @ObservationIgnored var savedDock: [String: Any]? {
         get { defaults.dictionary(forKey: "system.savedDock") }
@@ -99,6 +114,9 @@ final class TaskbarSettings {
         keepRunning = defaults.stringArray(forKey: "apps.keepRunning") ?? ["com.apple.finder"]
         hideDock = defaults.bool(forKey: "system.hideDock")
         widgets = defaults.stringArray(forKey: "widgets.placed") ?? []
+        showStartButton = defaults.object(forKey: "start.showButton") as? Bool ?? true
+        useWindowsLogo = defaults.bool(forKey: "start.windowsLogo")
+        showRecommended = defaults.object(forKey: "start.showRecommended") as? Bool ?? true
     }
 }
 
@@ -149,6 +167,15 @@ struct SettingsView: View {
                 if settings.quitOnLastWindow {
                     Text("Apps on this Keep running list stay open with no windows. Apps without a Dock icon are never quit.")
                 }
+            }
+            Section("Start") {
+                Toggle("Show Start button", isOn: $settings.showStartButton)
+                Toggle("Use the Windows logo", isOn: $settings.useWindowsLogo)
+                    .disabled(!settings.showStartButton)
+                    .help("The Start button shows the Windows 11 logo in place of WindifyBar's icon")
+                Toggle("Show Recommended", isOn: $settings.showRecommended)
+                    .disabled(!settings.showStartButton)
+                    .help("Recently opened files and recently added apps in Start")
             }
             if let widgets, widgets.all.contains(where: { $0.settings != nil }) {
                 Section("Widgets") {

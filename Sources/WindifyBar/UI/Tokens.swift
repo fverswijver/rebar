@@ -100,6 +100,63 @@ enum Win11 {
     static let flyoutOut: TimeInterval = 0.1
     static let closeHover = Color(red: 0.77, green: 0.17, blue: 0.11)
 
+    // Start. Its panel does not follow the Size setting; the Start button does.
+    /// The Windows logo on the Start button: four squares with a gap between them.
+    static var startLogo: CGFloat { 22 * scale }
+    static var startLogoGap: CGFloat { 2 * scale }
+    static let startLogoColor = Color(red: 0.0, green: 0.47, blue: 0.83)
+    static let startLogoLight = Color(red: 0.25, green: 0.70, blue: 0.98)
+    /// Eight tiles of 96 pt and a 32 pt margin each side, as on a large Windows 11 display.
+    static let startWidth: CGFloat = 832
+    static let startHeight: CGFloat = 720
+    static let startMargin: CGFloat = 32
+    static let startRadius: CGFloat = 8
+    static let startTile = CGSize(width: 96, height: 84)
+    static let startTileIcon: CGFloat = 36
+    static let startTileLabel: CGFloat = 32
+    static let startHeader: CGFloat = 32
+    static let startSection: CGFloat = 24
+    static let startRow: CGFloat = 56
+    static let startRowIcon: CGFloat = 32
+    static let startListRow: CGFloat = 40
+    static let startListIcon: CGFloat = 24
+    static let startLetter: CGFloat = 32
+    static let startFooter: CGFloat = 64
+    static let startAvatar: CGFloat = 32
+    static let startFooterButton: CGFloat = 40
+    static let startCategory: CGFloat = 176
+    static let startCategoryIcon: CGFloat = 40
+    static let startCategoryMini: CGFloat = 16
+    static let startCategoryPad: CGFloat = 12
+    static let startMenuWidth: CGFloat = 220
+    static let startMenuRow: CGFloat = 36
+    static let startMenuPad: CGFloat = 4
+    static let startMenuGap: CGFloat = 8
+    static let startRise: CGFloat = 24
+    static let startIn: TimeInterval = 0.18
+    static let startOut: TimeInterval = 0.12
+    static let startHeaderFont = Font.system(size: 14, weight: .semibold)
+    static let startLabelFont = Font.system(size: 12)
+    static let startRowFont = Font.system(size: 13)
+    static let startSubFont = Font.system(size: 12)
+    static let startLinkFont = Font.system(size: 12)
+    static let startSymbol = Font.system(size: 14)
+    static let startChevron = Font.system(size: 9, weight: .semibold)
+
+    /// The bottom bar of Start is a shade darker than the rest.
+    static func startFooterTint(_ scheme: ColorScheme) -> Color {
+        scheme == .dark ? Color.black.opacity(0.20) : Color.black.opacity(0.04)
+    }
+
+    /// Cards and small buttons inside Start.
+    static func startCard(_ scheme: ColorScheme) -> Color {
+        scheme == .dark ? Color.white.opacity(0.05) : Color.white.opacity(0.60)
+    }
+
+    static func startMenuFill(_ scheme: ColorScheme) -> Color {
+        scheme == .dark ? Color(white: 0.17) : Color(white: 0.98)
+    }
+
     static func thumbFill(_ scheme: ColorScheme) -> Color {
         scheme == .dark ? Color.white.opacity(0.05) : Color.black.opacity(0.05)
     }

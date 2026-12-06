@@ -18,10 +18,11 @@ struct TaskbarView: View {
             let bar = proxy.size.width
             let widgetWidth = showsWidgets ? widgets.areaWidth : 0
             let size = cellSize(for: WidgetLayout.roomForIcons(bar: bar, widgets: widgetWidth, gap: Win11.widgetPad))
-            let icons = max(CGFloat(entries.count) * (size + Win11.cellGap) - Win11.cellGap, 0)
+            let icons = StartLayout.groupWidth(apps: entries.count, startButton: showsStart, cell: size, gap: Win11.cellGap)
             let limit = widgetWidth > 0 ? max(bar - widgetWidth - Win11.widgetPad, 0) : bar
             let left = WidgetLayout.iconsLeft(bar: bar, icons: icons, widgets: widgetWidth, gap: Win11.widgetPad)
             HStack(spacing: Win11.cellGap) {
+                if showsStart { StartButton(display: display, size: size) }
                 ForEach(entries) { entry in
                     AppIconCell(entry: entry, display: display, size: size)
                         .transition(.opacity)
@@ -34,6 +35,7 @@ struct TaskbarView: View {
             .padding(.leading, left)
             .frame(maxWidth: .infinity, alignment: .leading)
             .animation(Win11.motion, value: entries.map(\.id))
+            .animation(Win11.motion, value: showsStart)
             .animation(Win11.motion, value: left)
         }
         .frame(height: Win11.barHeight)
@@ -43,6 +45,9 @@ struct TaskbarView: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Taskbar")
     }
+
+    /// The Start button is the first cell of the centered group, on every taskbar.
+    private var showsStart: Bool { TaskbarSettings.shared.showStartButton }
 
     /// Only the main taskbar has widgets.
     private var showsWidgets: Bool { Self.showsWidgets(on: display, main: model.mainDisplay) }
@@ -66,7 +71,7 @@ struct TaskbarView: View {
 
     /// Cells shrink when the app icons no longer fit at full size.
     private func cellSize(for width: CGFloat) -> CGFloat {
-        let count = CGFloat(max(entries.count, 1))
+        let count = CGFloat(max(entries.count + (showsStart ? 1 : 0), 1))
         let pitch = (width - Win11.cellGap) / count
         return min(Win11.cell, max(Win11.cellMin, pitch - Win11.cellGap))
     }
@@ -96,6 +101,7 @@ struct TaskbarView: View {
 /// One app icon: the icon, its indicator, and its jump menu.
 struct AppIconCell: View {
     @Environment(TaskbarModel.self) private var model
+    @Environment(StartModel.self) private var start
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let entry: AppEntry
@@ -139,6 +145,13 @@ struct AppIconCell: View {
                 Button("Unpin from taskbar") { model.unpin(entry.bundleID) }
             } else {
                 Button("Pin to taskbar") { model.pin(entry.bundleID) }
+            }
+            if TaskbarSettings.shared.showStartButton {
+                if start.isPinned(entry.bundleID) {
+                    Button("Unpin from Start") { start.unpin(entry.bundleID) }
+                } else {
+                    Button("Pin to Start") { start.pin(entry.bundleID) }
+                }
             }
             if entry.isRunning {
                 Button(entry.windows.count == 1 ? "Close window" : "Close all windows") { model.closeAll(entry.bundleID) }

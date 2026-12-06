@@ -32,6 +32,7 @@ final class TaskbarPanel: NSPanel {
 final class TaskbarController {
     private let model: TaskbarModel
     private let widgets: WidgetStore
+    private let start: StartModel
     private(set) var panels: [UInt32: TaskbarPanel] = [:]
     private var screens: [UInt32: NSScreen] = [:]
     private var token: NSObjectProtocol?
@@ -40,9 +41,10 @@ final class TaskbarController {
 
     var mainPanel: TaskbarPanel? { panels[model.mainDisplay] }
 
-    init(model: TaskbarModel, widgets: WidgetStore) {
+    init(model: TaskbarModel, widgets: WidgetStore, start: StartModel) {
         self.model = model
         self.widgets = widgets
+        self.start = start
         token = NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
         ) { [weak self] _ in
@@ -97,7 +99,7 @@ final class TaskbarController {
             panels[id] = nil
         }
         for (id, screen) in screens {
-            let panel = panels[id] ?? TaskbarPanel(content: TaskbarView(display: id).environment(model).environment(widgets))
+            let panel = panels[id] ?? TaskbarPanel(content: TaskbarView(display: id).environment(model).environment(widgets).environment(start))
             panels[id] = panel
             panel.appearance = TaskbarSettings.shared.appearance.nsAppearance
             var frame = screen.frame
@@ -118,7 +120,7 @@ final class TaskbarController {
     func showSecondSample() {
         guard isTest, let main = NSScreen.screens.first else { return }
         screens[SeedData.secondDisplay] = main
-        panels[SeedData.secondDisplay] = TaskbarPanel(content: TaskbarView(display: SeedData.secondDisplay).environment(model).environment(widgets))
+        panels[SeedData.secondDisplay] = TaskbarPanel(content: TaskbarView(display: SeedData.secondDisplay).environment(model).environment(widgets).environment(start))
         sync()
     }
 }

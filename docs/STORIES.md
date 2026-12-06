@@ -736,7 +736,8 @@ Acceptance:
 - [snap] Each secondary taskbar has its own Start button.
 - [unit] The centered group stays centered with the Start button counted in, and still clears the widgets.
 - [snap] VoiceOver and the tooltip call it "Start".
-Status: todo
+Check: snapshot, unit, and self-test lines pass (2026-12-07).
+Status: done
 
 ### S-052 Click the Start button to open and close Start
 As the user, I click the Start button and Start opens above it. A second
@@ -752,7 +753,8 @@ Acceptance:
 - [self] Start opens on the display whose Start button was clicked.
 - [manual] Start slides up and fades in, and closes the same way in reverse; with Reduce Motion it appears at once. The first frame shows within 100 ms of the click.
 - [manual] Start never takes focus from the app in front.
-Status: todo
+Check: snapshot, unit, and self-test lines pass (2026-12-07); the manual lines wait for the user to try them.
+Status: doing
 
 ### S-053 Open a pinned app from Start
 As the user, I click an app under Pinned and it opens, or comes to the
@@ -765,7 +767,8 @@ Acceptance:
 - [self] A click opens the app, or focuses it when it is running, and closes Start.
 - [snap] With nothing pinned, Pinned says how to pin an app.
 - [unit] On a fresh install, Pinned starts with the apps pinned to the taskbar.
-Status: todo
+Check: snapshot, unit, and self-test lines pass (2026-12-07).
+Status: done
 
 ### S-054 Pin an app to Start
 As the user, I right-click an app on the taskbar or in All and choose
@@ -778,7 +781,8 @@ Acceptance:
 - [unit] Pins to Start are their own list: pinning to Start does not pin to the taskbar.
 - [unit] A new pin goes to the end, and an app is never pinned twice.
 - [manual] The pins survive a restart.
-Status: todo
+Check: snapshot, unit, and self-test lines pass (2026-12-07); the manual lines wait for the user to try them.
+Status: doing
 
 ### S-055 Unpin an app from Start
 As the user, I right-click a pinned app in Start and choose "Unpin from
@@ -786,10 +790,11 @@ Start".
 Screens: start-app-menu.png
 Depends: S-054
 Acceptance:
-- [snap] The menu of a pinned app has "Unpin from Start", then "Pin to taskbar" or "Unpin from taskbar".
+- [manual] The menu of a pinned app has "Unpin from Start", then "Pin to taskbar" or "Unpin from taskbar". (A system menu: snapshots cannot show it.)
 - [self] The app leaves Pinned at once, and the cells after it move up.
 - [unit] A pinned app that is no longer installed is left out of Pinned.
-Status: todo
+Check: snapshot, unit, and self-test lines pass (2026-12-07); the manual lines wait for the user to try them.
+Status: doing
 
 ### S-056 Drag pinned apps to reorder them
 As the user, I drag an app in Pinned to another place.
@@ -800,7 +805,8 @@ Acceptance:
 - [unit] Dropping inserts the app at that place and keeps the order of the others.
 - [self] A drag that ends outside Pinned puts the app back.
 - [manual] The order survives a restart.
-Status: todo
+Check: snapshot, unit, and self-test lines pass (2026-12-07); the manual lines wait for the user to try them.
+Status: doing
 
 ### S-057 Show all pinned apps
 As the user, with more pinned apps than fit in two rows, I click "Show
@@ -812,12 +818,13 @@ Acceptance:
 - [self] "Show all" grows Pinned to every row and turns into "Show less".
 - [unit] The number of apps in two rows follows the width of Start.
 - [manual] The choice survives closing and reopening Start.
-Status: todo
+Check: snapshot, unit, and self-test lines pass (2026-12-07); the manual lines wait for the user to try them.
+Status: doing
 
 ### S-058 Open a recent file from Recommended
 As the user, I see the files I opened last under Recommended, and click
 one to open it.
-Screens: start-default.png, start-recommended-empty.png
+Screens: start-default.png, start-recommended-empty.png, start-recommended-ask.png
 Depends: S-052
 Acceptance:
 - [snap] Recommended is two columns of three rows: the file's icon, its name, and when it was last opened ("2h ago", "Yesterday at 14:10").
@@ -826,8 +833,11 @@ Acceptance:
 - [self] Right-clicking a file offers "Open file location", which shows it in the Finder, and "Remove from list".
 - [unit] A file removed from the list stays out until it is opened again.
 - [snap] With no recent files, Recommended says so in one line and takes one row.
-- [manual] The list on the real Mac matches the files the user opened last, and is up to date each time Start opens.
-Status: todo
+- [snap] Until the user has been asked, Recommended has an "Allow…" button and says that macOS hides files in Desktop, Documents, and Downloads from WindifyBar.
+- [self] "Allow…" makes macOS ask once per folder, then the list is read again.
+- [manual] After allowing, the list on the real Mac matches the files the user opened last, and is up to date each time Start opens.
+Check: snapshot, unit, and self-test lines pass (2026-12-07); the manual lines wait for the user to try them.
+Status: doing
 
 ### S-059 See recently added apps in Recommended
 As the user, I see an app I installed in the last week in Recommended,
@@ -838,12 +848,13 @@ Acceptance:
 - [snap] A recently added app shows its icon, its name, and "Recently added" where a file shows its time.
 - [unit] Apps added to the Applications folders in the last seven days count, two at most, newest first, ahead of the files.
 - [self] A click opens the app and closes Start.
-Status: todo
+Check: snapshot, unit, and self-test lines pass (2026-12-07).
+Status: done
 
 ### S-060 Browse every app under All
 As the user, I scroll down in Start to All and see every app on the Mac,
 grouped by category. I click an app to open it.
-Screens: start-all-category.png
+Screens: start-all-category.png, start-category-open.png
 Depends: S-052
 Acceptance:
 - [snap] All shows one card per category (such as Productivity, Developer Tools, Utilities), each with the icons of its first apps.
@@ -852,7 +863,8 @@ Acceptance:
 - [unit] Categories with fewer than three apps go under Other.
 - [self] Start scrolls as one page: Pinned and Recommended scroll away above All. Reopening Start starts at the top.
 - [manual] An app installed or removed while WindifyBar runs shows up or goes without a restart.
-Status: todo
+Check: snapshot, unit, and self-test lines pass (2026-12-07); the manual lines wait for the user to try them.
+Status: doing
 
 ### S-061 Switch All between Category, Grid, and List
 As the user, I choose how All is shown from the view menu in its header.
@@ -864,7 +876,8 @@ Acceptance:
 - [snap] List shows one app per row, A to Z, under letter headers.
 - [unit] Names sort the way the Finder sorts them, and apps starting with a digit or symbol go under "#".
 - [manual] The view survives a restart.
-Status: todo
+Check: snapshot, unit, and self-test lines pass (2026-12-07); the manual lines wait for the user to try them.
+Status: doing
 
 ### S-062 Lock the Mac or log out from the account button
 As the user, I click my name at the left of Start's bottom bar and choose
@@ -876,7 +889,8 @@ Acceptance:
 - [snap] The menu has "Lock", "Sign out", and "Change account settings".
 - [self] Each item sends its command and closes Start. In test runs the command is only recorded.
 - [manual] "Lock" shows the lock screen. "Sign out" shows the Mac's own confirmation. "Change account settings" opens Users & Groups in System Settings.
-Status: todo
+Check: snapshot, unit, and self-test lines pass (2026-12-07); the manual lines wait for the user to try them.
+Status: doing
 
 ### S-063 Sleep, restart, or shut down from the power button
 As the user, I click the power button at the right of Start's bottom bar
@@ -888,7 +902,8 @@ Acceptance:
 - [self] Each item sends its command and closes Start. In test runs the command is only recorded.
 - [manual] "Restart" and "Shut down" show the Mac's own confirmation, so open documents are never lost.
 - [manual] If macOS asks for permission to send these commands and the user refuses, the menu says so.
-Status: todo
+Check: snapshot, unit, and self-test lines pass (2026-12-07); the manual lines wait for the user to try them.
+Status: doing
 
 ### S-064 Turn the Start button off
 As the user, I turn off "Show Start button" in Taskbar settings and the
@@ -900,7 +915,8 @@ Acceptance:
 - [self] With it off, no taskbar has a Start button, the app icons re-center, and an open Start closes.
 - [self] With it off, the jump menu has no "Pin to Start".
 - [manual] The choice survives a restart.
-Status: todo
+Check: snapshot, unit, and self-test lines pass (2026-12-07); the manual lines wait for the user to try them.
+Status: doing
 
 ### S-065 Use the Windows logo as the Start button
 As the user, I turn on "Use the Windows logo" in Taskbar settings, and the
@@ -912,7 +928,8 @@ Acceptance:
 - [snap] With it on, the Start button shows the four blue squares of Windows 11 at Windows 11's size, in light and dark.
 - [self] The Start button changes at once on every taskbar.
 - [manual] The choice survives a restart.
-Status: todo
+Check: snapshot, unit, and self-test lines pass (2026-12-07); the manual lines wait for the user to try them.
+Status: doing
 
 ### S-066 Hide Recommended
 As the user, I turn off "Show Recommended" in Taskbar settings, and Start
@@ -923,7 +940,8 @@ Acceptance:
 - [snap] The Start section has "Show Recommended", on by default.
 - [snap] With it off, Start has no Recommended section and All moves up.
 - [self] With it off, WindifyBar does not look for recent files.
-Status: todo
+Check: snapshot, unit, and self-test lines pass (2026-12-07).
+Status: done
 
 ## Dropped
 - Accounts, sync, sharing, analytics, onboarding tour: one user, one Mac.
