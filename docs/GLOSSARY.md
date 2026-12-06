@@ -1,0 +1,37 @@
+# Glossary
+
+One name per thing. Menu items keep Windows 11's sentence case ("Pin to
+taskbar") because the look is pixel-close to Windows; window titles and
+buttons in Settings and Permissions use Mac title case.
+
+## Things
+
+| Term | Means | Not |
+| --- | --- | --- |
+| Taskbar | The bar at the bottom of a display | dock, bar, panel, shelf |
+| Main taskbar | The taskbar on the main display; shows every app | primary bar |
+| Secondary taskbar | A taskbar on any other display; shows only that display's apps | extra bar |
+| App icon | One cell on the taskbar standing for one app and all its windows | button, tile, item |
+| Indicator | The pill under an app icon: short gray when running, wide accent when active | dot, underline, badge |
+| Badge | The app's unread count on its app icon | counter, bubble |
+| Pinned app | An app whose icon stays on the taskbar when it is closed | favorite, kept app |
+| Thumbnail | A live preview card of one window | preview, tile |
+| Thumbnail picker | The flyout of thumbnails above an app icon | flyout, switcher, popup |
+| Jump menu | The right-click menu of an app icon | context menu, jump list |
+| Keep running list | Apps that are not quit when their last window closes | exception list, whitelist |
+| Permissions | The window that shows what WindifyBar may do and how to allow it | onboarding, setup |
+| Taskbar settings | WindifyBar's Settings window | preferences, options |
+
+## Actions
+
+| Term | Means | Not |
+| --- | --- | --- |
+| Focus | Bring a window to the front and make it key | activate, raise, show |
+| Minimize | Send a window off screen; its app icon stays | hide, collapse |
+| Restore | Bring a minimized window back and focus it | unminimize, reopen |
+| Pin to taskbar | Make an app a pinned app | keep, add |
+| Unpin from taskbar | Stop an app being a pinned app | remove |
+| Open | Launch an app that is not running | start, run |
+| Peek | Show a window in place while hovering its thumbnail | preview |
+| Nudge | Move or shrink a window so it clears the taskbar | push, adjust |
+| Allow | Grant a permission in System Settings | enable, authorize |
