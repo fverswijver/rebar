@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WinBar: a Windows 11 taskbar for the Mac</title>
+<meta name="description" content="WinBar puts a Windows 11 style taskbar on your Mac: one icon per app, live thumbnails, a Start button, and widgets. Try the working demo on this page.">
+<meta property="og:title" content="WinBar: a Windows 11 taskbar for the Mac">
+<meta property="og:description" content="One icon per app, live thumbnails, a Start button, and widgets. This page is a working demo.">
+<meta property="og:type" content="website">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="winbar.css">
+<script>
+  // Set the appearance before the first paint, so the page does not flash.
+  (function () {
+    var saved = null;
+    try { saved = localStorage.getItem('winbar-appearance'); } catch (e) {}
+    var dark = saved === 'dark' || (saved !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    document.documentElement.classList.add('js');
+  })();
+</script>
+</head>
+<body>
+
+<header id="strip">
+  <a class="brand" href="#top"><img src="icon.svg" alt="" width="18" height="18">WinBar</a>
+  <nav aria-label="Sections">
+    <a href="#doc-features" data-open="features">Features</a>
+    <a href="#doc-install" data-open="install">Install</a>
+    <a href="#doc-tour" data-open="tour" class="js-only">Tour</a>
+  </nav>
+  <span class="spacer"></span>
+  <a href="https://github.com/fverswijver/win-bar">GitHub</a>
+  <button id="theme" class="js-only" role="switch" aria-checked="false" aria-label="Dark appearance">
+    <span class="theme-label">Dark</span><span class="track"><span class="knob"></span></span>
+  </button>
+</header>
+
+<main id="desk">
+  <section id="hero">
+    <h1 id="top">A Windows 11 taskbar<br>for your Mac</h1>
+    <p class="lede">One icon per app, live thumbnails, a Start button, and widgets.
+      <span class="js-only">This page is the demo: use the taskbar at the bottom.</span></p>
+    <p class="actions">
+      <a class="button primary" href="https://github.com/fverswijver/win-bar">Get WinBar on GitHub</a>
+      <a class="button js-only" href="#doc-tour" data-open="tour">Take the tour</a>
+    </p>
+    <p class="fine">Free and open source. Needs macOS 26 or later.</p>
+  </section>
+
+  <article class="doc" id="doc-features" data-title="Features">
+    <h2>What WinBar does</h2>
+    <h3>Taskbar</h3>
+    <ul>
+      <li>One icon per app, centered, with an indicator under running apps.</li>
+      <li>Click an icon to focus its window. Click the active app to minimize it. Click again to restore it.</li>
+      <li>Pin apps so they stay when closed. Drag icons to reorder them.</li>
+      <li>Right-click an icon for its jump menu: pin, new window, close all windows, quit.</li>
+      <li>An icon flashes when its app asks for attention, and shows the app's unread badge.</li>
+      <li>Windows that would sit behind the taskbar are moved up.</li>
+    </ul>
+    <h3>Thumbnails</h3>
+    <ul>
+      <li>Hover an icon to see live thumbnails of its windows.</li>
+      <li>Hover a thumbnail to peek at the window. Click it to switch.</li>
+    </ul>
+    <h3>Start</h3>
+    <ul>
+      <li>Pinned apps, Recommended files and apps, and All: every app by Category, as a Grid, or as a List.</li>
+      <li>An account button to lock or sign out, and a power button to sleep, restart, or shut down.</li>
+    </ul>
+    <h3>Widgets</h3>
+    <ul>
+      <li>Clock: time and date, with a calendar that shows a day's events.</li>
+      <li>Media: what is playing, with play, pause, next, and previous.</li>
+    </ul>
+    <h3>Displays</h3>
+    <ul>
+      <li>A taskbar on every display. The Dock stays hidden while WinBar runs.</li>
+    </ul>
+    <p class="fine">WinBar is not made or endorsed by Microsoft. Windows is a trademark of the Microsoft group of companies.</p>
+  </article>
+
+  <article class="doc terminal" id="doc-install" data-title="Install">
+    <h2>Install</h2>
+    <p>There is no download: you build WinBar from its source. You need macOS 26 or later and Xcode 26 or later.</p>
+    <pre><code><span class="prompt">$</span> git clone https://github.com/fverswijver/win-bar.git
+<span class="prompt">$</span> cd win-bar
+<span class="prompt">$</span> ./build.sh --open</code></pre>
+    <p>Then allow Accessibility and Screen Recording when WinBar asks.
+      The <a href="https://github.com/fverswijver/win-bar#run-it-on-your-mac">README</a> has every step, and a prompt that lets an AI assistant guide you.</p>
+  </article>
+
+  <article class="doc" id="doc-bugs" data-title="Bugs and wishes">
+    <h2>Bugs and wishes</h2>
+    <p>WinBar is a personal project, shared as it is.</p>
+    <ul>
+      <li><a href="https://github.com/fverswijver/win-bar/issues/new/choose">Report a bug</a></li>
+      <li><a href="https://github.com/fverswijver/win-bar/discussions/categories/ideas">Add a wish, or upvote one</a></li>
+      <li><a href="https://github.com/fverswijver/win-bar/blob/main/CONTRIBUTING.md">Contribute code</a></li>
+    </ul>
+    <p class="fine">MIT license.</p>
+  </article>
+</main>
+
+<script src="winbar.js"></script>
+</body>
+</html>

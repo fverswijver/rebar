@@ -1,6 +1,6 @@
 #!/bin/zsh
 # Turns on what GitHub only offers a public repository on a free account:
-# the rules that protect main, secret scanning, and private security reports.
+# the rules that protect main, secret scanning, private security reports, and the launch page.
 # Run it once, right after you make the repository public. Running it again is safe.
 #
 # Usage: tools/github-public.sh
@@ -43,5 +43,10 @@ echo "private security reports: on"
 
 gh api -X PUT "repos/$repo/vulnerability-alerts" > /dev/null
 echo "Dependabot alerts: on"
+
+# The launch page: GitHub Pages, built by .github/workflows/pages.yml from site/.
+gh api "repos/$repo/pages" > /dev/null 2>&1 || gh api -X POST "repos/$repo/pages" -f build_type=workflow > /dev/null
+gh workflow run pages.yml --repo "$repo" > /dev/null
+echo "launch page: publishing, see $(gh api "repos/$repo/pages" --jq .html_url)"
 
 echo "done. Check https://github.com/$repo/settings/rules"
