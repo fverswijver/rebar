@@ -27,38 +27,18 @@ enum BarAppearance: String, CaseIterable, Identifiable {
     }
 }
 
-/// How large the app icons are inside the taskbar.
-enum IconSize: String, CaseIterable, Identifiable {
-    case small, medium, large
-
-    var id: String { rawValue }
-
-    var title: String {
-        switch self {
-        case .small: "Small"
-        case .medium: "Medium"
-        case .large: "Large"
-        }
-    }
-
-    /// The icon's side at 100% Size, in a 40 pt cell.
-    var points: CGFloat {
-        switch self {
-        case .small: 28
-        case .medium: 32
-        case .large: 36
-        }
-    }
-}
-
 /// What the user chose in Taskbar settings. Test runs (APP_STORE set) keep
 /// their choices in a separate defaults domain, never the real one.
 @Observable
 final class TaskbarSettings {
     static let shared = TaskbarSettings()
     static let testDomain = "com.verswfi.windifybar.test"
-    static let sizes: [Double] = [1, 1.25, 1.5, 1.75, 2]
+    /// Size goes from Windows 11's own size to twice that, in steps of 1%.
+    static let sizeRange = 1.0...2.0
     static let defaultSize = 1.25
+    /// Icon size in points at 100% Size, inside the 40 pt cell.
+    static let iconRange = 24.0...38.0
+    static let defaultIcon = 32.0
 
     /// Where settings are kept. Widgets keep their own settings here too.
     @ObservationIgnored let defaults: UserDefaults
@@ -68,9 +48,14 @@ final class TaskbarSettings {
         didSet { defaults.set(scale, forKey: "taskbar.scale") }
     }
 
-    var iconSize: IconSize {
-        didSet { defaults.set(iconSize.rawValue, forKey: "taskbar.iconSize") }
+    /// How large the app icons are inside the taskbar: their side in points at 100% Size.
+    var iconPoints: Double {
+        didSet { defaults.set(iconPoints, forKey: "taskbar.iconPoints") }
     }
+
+    /// True while a slider is being dragged. The taskbar follows the slider
+    /// at once; windows are moved clear of it only when the drag ends.
+    var isAdjusting = false
 
     var appearance: BarAppearance {
         didSet { defaults.set(appearance.rawValue, forKey: "taskbar.appearance") }
@@ -104,8 +89,11 @@ final class TaskbarSettings {
     private init() {
         defaults = Store.isOverridden ? (UserDefaults(suiteName: Self.testDomain) ?? .standard) : .standard
         let saved = defaults.double(forKey: "taskbar.scale")
-        scale = Self.sizes.contains(saved) ? saved : Self.defaultSize
-        iconSize = IconSize(rawValue: defaults.string(forKey: "taskbar.iconSize") ?? "") ?? .medium
+        scale = Self.sizeRange.contains(saved) ? saved : Self.defaultSize
+        // Before the slider, Icon size was Small, Medium, or Large.
+        let old = ["small": 28.0, "medium": 32.0, "large": 36.0][defaults.string(forKey: "taskbar.iconSize") ?? ""]
+        let points = defaults.object(forKey: "taskbar.iconPoints") as? Double ?? old ?? Self.defaultIcon
+        iconPoints = Self.iconRange.contains(points) ? points : Self.defaultIcon
         appearance = BarAppearance(rawValue: defaults.string(forKey: "taskbar.appearance") ?? "") ?? .system
         quitOnLastWindow = defaults.object(forKey: "apps.quitOnLastWindow") as? Bool ?? true
         keepRunning = defaults.stringArray(forKey: "apps.keepRunning") ?? ["com.apple.finder"]
@@ -125,16 +113,12 @@ struct SettingsView: View {
     var body: some View {
         Form {
             Section("Taskbar") {
-                Picker("Size", selection: $settings.scale) {
-                    ForEach(TaskbarSettings.sizes, id: \.self) { size in
-                        Text("\(Int(size * 100))%").tag(size)
-                    }
-                }
-                Picker("Icon size", selection: $settings.iconSize) {
-                    ForEach(IconSize.allCases) { choice in
-                        Text(choice.title).tag(choice)
-                    }
-                }
+                slider("Size", value: $settings.scale, in: TaskbarSettings.sizeRange, step: nil,
+                       shows: "\(Int((settings.scale * 100).rounded()))%",
+                       help: "How large the taskbar is: 100% is Windows 11's own size")
+                slider("Icon size", value: $settings.iconPoints, in: TaskbarSettings.iconRange, step: 1,
+                       shows: "\(Int(settings.iconPoints.rounded())) pt",
+                       help: "How large the app icons are inside the taskbar")
                 Picker("Appearance", selection: $settings.appearance) {
                     ForEach(BarAppearance.allCases) { choice in
                         Text(choice.title).tag(choice)
@@ -187,6 +171,35 @@ struct SettingsView: View {
         .fixedSize(horizontal: false, vertical: true)
         .noInitialFocus()
     }
+
+    /// A slider with its value beside it. The taskbar follows while it is dragged.
+    private func slider(_ title: String, value: Binding<Double>, in range: ClosedRange<Double>, step: Double?,
+                        shows text: String, help: String) -> some View {
+        LabeledContent(title) {
+            HStack(spacing: Space.sm) {
+                Group {
+                    if let step {
+                        Slider(value: value, in: range, step: step) { editing in settings.isAdjusting = editing }
+                    } else {
+                        // No tick marks: the slider moves freely and the value is kept to whole percents.
+                        Slider(value: Binding { value.wrappedValue } set: { value.wrappedValue = ($0 * 100).rounded() / 100 },
+                               in: range) { editing in settings.isAdjusting = editing }
+                    }
+                }
+                    .frame(width: Self.sliderWidth)
+                    .accessibilityLabel(title)
+                    .accessibilityValue(text)
+                Text(text)
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+                    .frame(width: Self.valueWidth, alignment: .trailing)
+            }
+        }
+        .help(help)
+    }
+
+    private static let sliderWidth: CGFloat = 200
+    private static let valueWidth: CGFloat = 44
 
     private func addKeptApp() {
         let panel = NSOpenPanel()

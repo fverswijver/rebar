@@ -88,9 +88,11 @@ final class LiveWindows: WindowActing {
     private func trackSize() {
         withObservationTracking {
             _ = TaskbarSettings.shared.scale
+            _ = TaskbarSettings.shared.isAdjusting
         } onChange: { [weak self] in
             Task { @MainActor in
-                self?.scheduleScan()
+                // While the Size slider is dragged, windows stay where they are.
+                if !TaskbarSettings.shared.isAdjusting { self?.scheduleScan() }
                 self?.trackSize()
             }
         }

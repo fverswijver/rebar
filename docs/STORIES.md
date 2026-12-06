@@ -196,7 +196,9 @@ its app icons scale together.
 Screens: settings.png, bar-large.png
 Depends: S-002
 Acceptance:
-- [snap] Settings has a "Size" menu with 100%, 125%, 150%, 175%, and 200%; 125% is the default.
+- [snap] Settings has a "Size" slider from 100% to 200% in steps of 1%, with the value beside it; 125% is the default. (A menu of five sizes until 2026-12-07.)
+- [self] A size between the old steps, such as 137%, works; the taskbar's height is whole points.
+- [manual] The taskbar follows the slider while it is dragged; windows are moved clear of it only when the drag ends.
 - [snap] At 150% the taskbar is 72 pt high and every part (cell, icon, indicator, gap) is 1.5 times its 100% size.
 - [self] Changing the size resizes the taskbar at once and is kept after a restart.
 - [unit] The strip that windows are kept out of follows the chosen size.
@@ -233,8 +235,8 @@ fill more of the taskbar without making the taskbar itself taller.
 Screens: settings.png, bar-icons-small.png, bar-default.png, bar-icons-large.png
 Depends: S-035
 Acceptance:
-- [snap] Settings has an "Icon size" menu with Small, Medium, and Large; Medium is the default.
-- [snap] At 100% Size the icons are 28, 32, and 36 pt in the same 40 pt cell; the taskbar's height does not change.
+- [snap] Settings has an "Icon size" slider from 24 to 38 pt in steps of 1 pt, with the value beside it; 32 pt is the default. (A menu of Small, Medium, and Large until 2026-12-07; an old choice becomes 28, 32, or 36 pt.)
+- [snap] The icons change size in the same 40 pt cell; the taskbar's height does not change.
 - [self] The choice applies at once, scales with Size, and is kept after a restart.
 UX:
 - Flow: Taskbar settings -> Icon size -> the app icons resize at once; the old value is the way back
