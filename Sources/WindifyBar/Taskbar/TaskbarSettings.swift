@@ -27,6 +27,30 @@ enum BarAppearance: String, CaseIterable, Identifiable {
     }
 }
 
+/// How large the app icons are inside the taskbar.
+enum IconSize: String, CaseIterable, Identifiable {
+    case small, medium, large
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .small: "Small"
+        case .medium: "Medium"
+        case .large: "Large"
+        }
+    }
+
+    /// The icon's side at 100% Size, in a 40 pt cell.
+    var points: CGFloat {
+        switch self {
+        case .small: 28
+        case .medium: 32
+        case .large: 36
+        }
+    }
+}
+
 /// What the user chose in Taskbar settings. Test runs (APP_STORE set) keep
 /// their choices in a separate defaults domain, never the real one.
 @Observable
@@ -41,6 +65,10 @@ final class TaskbarSettings {
     /// 1 is Windows 11's own size.
     var scale: Double {
         didSet { defaults.set(scale, forKey: "taskbar.scale") }
+    }
+
+    var iconSize: IconSize {
+        didSet { defaults.set(iconSize.rawValue, forKey: "taskbar.iconSize") }
     }
 
     var appearance: BarAppearance {
@@ -71,6 +99,7 @@ final class TaskbarSettings {
         defaults = Store.isOverridden ? (UserDefaults(suiteName: Self.testDomain) ?? .standard) : .standard
         let saved = defaults.double(forKey: "taskbar.scale")
         scale = Self.sizes.contains(saved) ? saved : Self.defaultSize
+        iconSize = IconSize(rawValue: defaults.string(forKey: "taskbar.iconSize") ?? "") ?? .medium
         appearance = BarAppearance(rawValue: defaults.string(forKey: "taskbar.appearance") ?? "") ?? .system
         quitOnLastWindow = defaults.object(forKey: "apps.quitOnLastWindow") as? Bool ?? true
         keepRunning = defaults.stringArray(forKey: "apps.keepRunning") ?? ["com.apple.finder"]
@@ -90,6 +119,11 @@ struct SettingsView: View {
                 Picker("Size", selection: $settings.scale) {
                     ForEach(TaskbarSettings.sizes, id: \.self) { size in
                         Text("\(Int(size * 100))%").tag(size)
+                    }
+                }
+                Picker("Icon size", selection: $settings.iconSize) {
+                    ForEach(IconSize.allCases) { choice in
+                        Text(choice.title).tag(choice)
                     }
                 }
                 Picker("Appearance", selection: $settings.appearance) {

@@ -53,7 +53,7 @@ Screens: bar-default.png
 Depends: S-002
 Acceptance:
 - [unit] Three windows of one app produce one icon; apps with no standard windows produce none.
-- [snap] Icons are 28 pt (Mac icons carry a margin, so about 24 pt of art) in 40 pt cells on a 44 pt pitch, centered as a group: pinned apps first, then launch order.
+- [snap] Icons are 32 pt by default (see S-037; Mac icons carry a margin) in 40 pt cells on a 44 pt pitch, centered as a group: pinned apps first, then launch order.
 - [self] Opening or closing an app's only window adds or removes its icon within half a second.
 UX:
 - Flow: a window opens -> its app icon appears at the right end of the group -> last window closes -> app icon leaves and the group re-centers
@@ -225,6 +225,24 @@ UX:
 - Words: label "Appearance", values "System", "Light", "Dark"
 - Access: a standard segmented control; VoiceOver "Appearance, Dark, 3 of 3"
 Check: all lines pass in the self-test (across a restart) and the snapshots.
+Status: done
+
+### S-037 Choose how large the app icons are inside the taskbar
+As the user, I pick an icon size in Taskbar settings, so the app icons
+fill more of the taskbar without making the taskbar itself taller.
+Screens: settings.png, bar-icons-small.png, bar-default.png, bar-icons-large.png
+Depends: S-035
+Acceptance:
+- [snap] Settings has an "Icon size" menu with Small, Medium, and Large; Medium is the default.
+- [snap] At 100% Size the icons are 28, 32, and 36 pt in the same 40 pt cell; the taskbar's height does not change.
+- [self] The choice applies at once, scales with Size, and is kept after a restart.
+UX:
+- Flow: Taskbar settings -> Icon size -> the app icons resize at once; the old value is the way back
+- Surface: inline menu in the Settings window, under Size
+- States: none beyond the three sizes
+- Words: label "Icon size", values "Small", "Medium", "Large"
+- Access: a standard pop-up button; VoiceOver "Icon size, Medium"
+Check: all lines pass in the self-test (across a restart) and the snapshots. From the user's comment on 2026-12-07 that the icons were a little small for the taskbar; Medium is larger than the first build's 28 pt.
 Status: done
 
 ## M2 Many windows: thumbnails
