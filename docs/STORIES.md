@@ -319,7 +319,8 @@ Depends: S-002
 Acceptance:
 - [self] Connecting or removing a display adds or removes its bar within two seconds.
 - [unit] Changing the main display swaps which bar is the main one.
-Status: todo
+Check: the self-test adds a second taskbar for a made-up display. Needs a person with two displays: connect and remove one, and change the main display.
+Status: doing
 
 ### S-019 See only that display's apps on a secondary bar
 As the user, a secondary display's bar shows only apps with a window on
@@ -331,7 +332,8 @@ Acceptance:
 - [unit] A window belongs to the display that holds most of its area.
 - [self] Dragging a window to another display updates both bars within half a second.
 - [snap] Pinned apps show on the main bar only when they have no window.
-Status: todo
+Check: [unit] and [snap] pass. Needs a person with two displays: drag a window across and watch both taskbars.
+Status: doing
 
 ### S-020 Icons act on that display's windows
 As the user, a click or hover on a secondary bar counts only that
@@ -341,7 +343,8 @@ Depends: S-019, S-014
 Acceptance:
 - [unit] An app with one window on the secondary display and two on the main one is single-window on the secondary bar and multi-window on the main bar.
 - [snap] The secondary bar's flyout lists only that display's windows.
-Status: todo
+Check: [unit], the self-test, and flyout-secondary pass.
+Status: done
 
 ### S-021 See only the current Space's windows
 As the user, each bar shows the apps with windows on the Space that
@@ -352,7 +355,8 @@ Acceptance:
 - [unit] A window on another Space does not create an icon or a thumbnail.
 - [self] Switching Space updates the icons within half a second.
 - [manual] With "Displays have separate Spaces" on, each bar follows its own display's Space.
-Status: todo
+Check: Accessibility lists only windows on the Space each display shows, so no filter of our own exists to unit test. Needs a person: switch Spaces and watch the app icons.
+Status: doing
 
 ## M4 Pin, launch, close
 

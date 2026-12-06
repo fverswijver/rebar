@@ -86,3 +86,31 @@ func cyclesWindows() {
     #expect(visited == [3, 2, 1, 3])
     #expect(Click.cycleTarget(AppEntry(bundleID: "a", windows: [window(1, "a"), window(2, "a")])) == 1)
 }
+
+private let twoDisplays = [CGRect(x: 0, y: 0, width: 1000, height: 800), CGRect(x: 1000, y: 0, width: 1000, height: 800)]
+
+private func window(_ id: UInt32, _ app: String, x: CGFloat) -> WindowInfo {
+    WindowInfo(id: id, pid: 1, bundleID: app, frame: CGRect(x: x, y: 100, width: 400, height: 300))
+}
+
+@Test("A window belongs to the display that holds most of its area")
+func findsOwner() {
+    #expect(Taskbar.owner(of: CGRect(x: 100, y: 0, width: 400, height: 300), displays: twoDisplays) == 0)
+    #expect(Taskbar.owner(of: CGRect(x: 900, y: 0, width: 400, height: 300), displays: twoDisplays) == 1)
+    #expect(Taskbar.owner(of: CGRect(x: 700, y: 0, width: 400, height: 300), displays: twoDisplays) == 0)
+    #expect(Taskbar.owner(of: CGRect(x: 5000, y: 0, width: 400, height: 300), displays: twoDisplays) == nil)
+}
+
+@Test("A secondary taskbar shows only apps with a window on its display")
+func filtersSecondary() {
+    let windows = [window(1, "a", x: 100), window(2, "a", x: 1200), window(3, "b", x: 100), window(4, "c", x: 1300), window(5, "a", x: 300)]
+    let seen = Taskbar.firstSeen(previous: [], windows: windows)
+    let main = Taskbar.entries(pinned: ["p", "c"], firstSeen: seen, windows: windows, activeBundleID: "a")
+    #expect(main.map(\.bundleID) == ["p", "c", "a", "b"])
+    let second = Taskbar.secondaryEntries(display: 1, displays: twoDisplays, pinned: ["p", "c"], firstSeen: seen, windows: windows, activeBundleID: "a")
+    #expect(second.map(\.bundleID) == ["c", "a"])
+    // Two windows on the main display, one on the secondary: a picker there, a plain click here.
+    #expect(Click.resolve(main[2]) == .openPicker)
+    #expect(second[1].windows.map(\.id) == [2])
+    #expect(Click.resolve(second[1]) == .minimize(2))
+}

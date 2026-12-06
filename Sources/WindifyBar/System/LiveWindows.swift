@@ -12,7 +12,7 @@ protocol WindowActing: AnyObject {
     func newWindow(of entry: AppEntry)
 }
 
-/// The strip of the main display the taskbar reserves, in Accessibility
+/// The strip of a display its taskbar reserves, in Accessibility
 /// coordinates (origin top left of the main display).
 struct ReservedStrip {
     var display: CGRect
@@ -21,13 +21,18 @@ struct ReservedStrip {
     /// The y of the menu bar's bottom edge.
     var top: CGFloat
 
-    static var main: ReservedStrip? {
-        guard let screen = NSScreen.screens.first else { return nil }
-        let frame = screen.frame
-        return ReservedStrip(display: CGRect(origin: .zero, size: frame.size),
-                             limit: frame.height - Win11.barHeight,
-                             top: frame.maxY - screen.visibleFrame.maxY)
+    /// One strip per display, in the order of `NSScreen.screens`.
+    static var all: [ReservedStrip] {
+        guard let main = NSScreen.screens.first else { return [] }
+        return NSScreen.screens.map { screen in
+            let frame = CGRect(x: screen.frame.minX, y: main.frame.height - screen.frame.maxY,
+                               width: screen.frame.width, height: screen.frame.height)
+            return ReservedStrip(display: frame, limit: frame.maxY - Win11.barHeight,
+                                 top: frame.minY + (screen.frame.maxY - screen.visibleFrame.maxY))
+        }
     }
+
+    static var main: ReservedStrip? { all.first }
 }
 
 /// Keeps the model in step with the real windows, and acts on them.
@@ -167,12 +172,15 @@ final class LiveWindows: WindowActing {
     private func keepClear(_ windows: [WindowInfo]) {
         let ids = Set(windows.map(\.id))
         settled = settled.filter { ids.contains($0.key) }
-        guard let strip = ReservedStrip.main else { return }
-        let overlapping = windows.filter { window in
-            !window.isMinimized && !window.isFullScreen && !nudging.contains(window.id)
-                && settled[window.id] != Settled(frame: window.frame, limit: strip.limit)
-                && strip.display.contains(CGPoint(x: window.frame.midX, y: min(window.frame.minY, strip.limit - 1)))
-                && window.frame.maxY > strip.limit + 0.5
+        let strips = ReservedStrip.all
+        let frames = strips.map(\.display)
+        let overlapping = windows.compactMap { window -> (WindowInfo, ReservedStrip)? in
+            guard !window.isMinimized, !window.isFullScreen, !nudging.contains(window.id),
+                  let index = Taskbar.owner(of: window.frame, displays: frames) else { return nil }
+            let strip = strips[index]
+            guard window.frame.maxY > strip.limit + 0.5,
+                  settled[window.id] != Settled(frame: window.frame, limit: strip.limit) else { return nil }
+            return (window, strip)
         }
         guard !overlapping.isEmpty else { return }
         // Never fight a drag or a resize in progress: look again once the button is up.
@@ -183,7 +191,7 @@ final class LiveWindows: WindowActing {
             }
             return
         }
-        for window in overlapping {
+        for (window, strip) in overlapping {
             nudging.insert(window.id)
             let shrunk = Nudge.shrunk(window.frame, limit: strip.limit)
             scanner.nudge(window.id, shrunk: shrunk, limit: strip.limit, top: strip.top) { [weak self] final in

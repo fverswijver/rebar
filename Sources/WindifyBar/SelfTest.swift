@@ -14,7 +14,7 @@ enum SelfTest {
     private static var count = 0
     private static let restartPins = ["com.apple.Notes", "com.apple.finder", "com.apple.mail"]
 
-    static func runIfRequested(model: TaskbarModel, pins: PinStore, flyout: FlyoutController) {
+    static func runIfRequested(model: TaskbarModel, pins: PinStore, flyout: FlyoutController, taskbar: TaskbarController) {
         guard requested else { return }
         // Print each line at once, so a crash keeps the lines before it.
         setvbuf(stdout, nil, _IOLBF, 0)
@@ -23,7 +23,7 @@ enum SelfTest {
             finish(code: 1)
             return
         }
-        let panel = NSApp.windows.first { $0 is TaskbarPanel }
+        let panel = taskbar.mainPanel
         // Second run of tools/selftest.sh: the pin the first run left must still be there.
         if CommandLine.arguments.contains("--after-restart") {
             check("pinned apps and their order survive a restart", model.pinned == restartPins, "\(model.pinned)")
@@ -71,6 +71,21 @@ enum SelfTest {
 
             model.apply(windows: [], active: nil)
             check("with no windows and no pins the taskbar is empty", model.entries.isEmpty)
+            // Displays
+            let second = SeedData.secondDisplay
+            model.apply(windows: SeedData.windows, active: SeedData.safari)
+            let there = model.entries(on: second)
+            check("a secondary taskbar shows only apps with a window on its display",
+                  there.map(\.bundleID) == [SeedData.safari, notes, "com.apple.Terminal"], "\(there.map(\.bundleID))")
+            check("its app icons count only that display's windows", there.first?.windows.map(\.id) == [22, 23])
+            if let terminal = there.last { model.click(terminal, on: second) }
+            check("one window there means a plain click, not the picker", actions.log.last == "focus 52" && model.flyout == nil, actions.log.last ?? "")
+            if let safari = there.first { model.click(safari, on: second) }
+            check("a secondary taskbar's picker lists only that display's windows", model.flyoutWindows.map(\.id) == [22, 23])
+            model.closeFlyout()
+            taskbar.showSecondSample()
+            check("a second display gets its own taskbar", taskbar.panels.count == 2 && taskbar.panels[second]?.isVisible == true)
+
             // Thumbnail picker
             model.apply(windows: SeedData.windows, active: SeedData.safari)
             let before = actions.log.count

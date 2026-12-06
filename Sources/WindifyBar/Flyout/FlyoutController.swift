@@ -26,12 +26,12 @@ final class FlyoutController {
     private let peekPanel = OverlayPanel(level: NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue - 1), shadow: false)
     private let model: TaskbarModel
     let thumbnails = Thumbnails()
-    private let barFrame: () -> CGRect
+    private let barFrame: (UInt32) -> CGRect
     private var monitors: [Any] = []
     private var peekTask: Task<Void, Never>?
     private var shownIDs: [UInt32] = []
 
-    init(model: TaskbarModel, barFrame: @escaping () -> CGRect) {
+    init(model: TaskbarModel, barFrame: @escaping (UInt32) -> CGRect) {
         self.model = model
         self.barFrame = barFrame
         peekPanel.ignoresMouseEvents = true
@@ -72,7 +72,7 @@ final class FlyoutController {
             shownIDs = []
             return
         }
-        let bar = barFrame()
+        let bar = barFrame(flyout.display)
         let screen = NSScreen.screens.first { $0.frame.intersects(bar) }?.frame ?? bar
         let layout = FlyoutView.layout(count: windows.count, maxWidth: screen.width - 2 * Win11.flyoutGap)
         let x = min(max(bar.minX + flyout.anchor - layout.size.width / 2, screen.minX + Win11.flyoutGap),

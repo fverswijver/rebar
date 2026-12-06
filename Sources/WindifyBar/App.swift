@@ -41,12 +41,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model.showPermissions = { [weak self] in self?.permissionsWindow.show() }
         model.showSettings = { [weak self] in self?.settingsWindow.show() }
         taskbar = TaskbarController(model: model)
-        flyout = FlyoutController(model: model) { [weak self] in self?.taskbar.panel.frame ?? .zero }
+        flyout = FlyoutController(model: model) { [weak self] display in self?.taskbar.frame(on: display) ?? .zero }
         flyout.thumbnails.samples = Store.isOverridden
 
         if Store.isOverridden {
             // Test runs: sample windows, and clicks are only recorded.
             model.actions = RecordingActions()
+            model.displays = SeedData.displays
             if SeedData.isRequested { model.apply(windows: SeedData.windows, active: nil) }
         } else {
             let live = LiveWindows(model: model)
@@ -63,9 +64,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         taskbar.show()
 
-        Snapshot.runIfRequested(model: model, permissions: permissions, taskbar: taskbar.panel,
+        Snapshot.runIfRequested(model: model, permissions: permissions, taskbar: taskbar,
                                 permissionsWindow: permissionsWindow, settingsWindow: settingsWindow, flyout: flyout)
-        SelfTest.runIfRequested(model: model, pins: pins, flyout: flyout)
+        SelfTest.runIfRequested(model: model, pins: pins, flyout: flyout, taskbar: taskbar)
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
