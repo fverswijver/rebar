@@ -1,6 +1,6 @@
 #!/bin/zsh
-# Builds WindifyBar and installs it to ~/Applications/WindifyBar.app.
-# Build products live in ~/Library/Developer/WindifyBar, outside the repo
+# Builds WinBar and installs it to ~/Applications/WinBar.app.
+# Build products live in ~/Library/Developer/WinBar, outside the repo
 # (and outside Dropbox or iCloud, which would try to sync them).
 #
 # Usage: ./build.sh            release build, install
@@ -8,7 +8,7 @@
 #        ./build.sh --open     install, then quit the running copy and open the new one
 set -euo pipefail
 here=${0:A:h}
-name="WindifyBar"
+name="WinBar"
 scratch="$HOME/Library/Developer/$name/build"
 config=release
 [[ " $* " == *" --debug "* ]] && config=debug

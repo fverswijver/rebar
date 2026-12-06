@@ -4,13 +4,13 @@
 #        APP_SNAPSHOT_PAGES=all,settings tools/snap.sh
 #        tools/snap.sh -AppleShowScrollBars Always     see the scroll bars as people with a mouse see them
 set -u
-app=~/Applications/WindifyBar.app/Contents/MacOS/WindifyBar
-store=/tmp/WindifyBar-test.store
-shots=/tmp/WindifyBar-shots
+app=~/Applications/WinBar.app/Contents/MacOS/WinBar
+store=/tmp/WinBar-test.store
+shots=/tmp/WinBar-shots
 # A crashed run leaves saved window state, and the next launch would wait on a "reopen windows?" alert.
-rm -rf ~/Library/Saved\ Application\ State/com.verswfi.windifybar.savedState
+rm -rf ~/Library/Saved\ Application\ State/com.verswfi.winbar.savedState
 # Test runs keep their settings in their own defaults domain. Start it empty.
-defaults delete com.verswfi.windifybar.test >/dev/null 2>&1
+defaults delete com.verswfi.winbar.test >/dev/null 2>&1
 # Seed data only fills an empty store, so start from nothing.
 rm -f $store $store-shm $store-wal
 rm -rf $shots
