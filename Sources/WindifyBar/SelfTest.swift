@@ -293,8 +293,22 @@ enum SelfTest {
         players.states = []
         await media.refresh()
         check("with no player open the widget is idle and narrower", media.state == nil && !media.hasPlayer && media.width == Win11.mediaWidth(idle: true))
+        check("Media stays on the taskbar while idle unless asked to hide", !media.hidesWhenIdle && widgets.visible == [media.id, clock.id])
+        media.hidesWhenIdle = true
+        check("with the option on, an idle Media widget takes no room", widgets.visible == [clock.id]
+              && widgets.areaWidth == clock.width + Win11.widgetPad && widgets.placed == [media.id, clock.id])
+        widgets.open(.drawer)
+        check("a hidden widget still shows while arranging", widgets.visible == [media.id, clock.id])
+        widgets.close()
+        players.states = [SamplePlayers.track]
+        await media.refresh()
+        check("Media comes back when something plays", widgets.visible == [media.id, clock.id])
+        players.states = []
+        await media.refresh()
         players.isDenied = true
         await media.refresh()
+        check("a player without access still shows with the option on", !media.isHidden)
+        media.hidesWhenIdle = false
         check("a player WindifyBar may not control is named", media.denied == ScriptPlayers.music && media.state == nil)
         players.isDenied = false
         players.states = [SamplePlayers.track]

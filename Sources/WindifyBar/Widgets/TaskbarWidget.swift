@@ -20,6 +20,11 @@ protocol TaskbarWidget: AnyObject {
     var popup: AnyView? { get }
     /// A permission the widget needs, listed in the Permissions window.
     var permission: WidgetPermission? { get }
+    /// True while a placed widget has nothing to show and wants no room on
+    /// the taskbar. It still shows while the widget drawer is open.
+    var isHidden: Bool { get }
+    /// The widget's own rows for the Widgets section of Taskbar Settings, or nil for none.
+    var settings: AnyView? { get }
     /// True while the widget is on the taskbar or shown in the drawer. Timers
     /// and polling run only then.
     func setLive(_ live: Bool)
@@ -30,6 +35,8 @@ protocol TaskbarWidget: AnyObject {
 extension TaskbarWidget {
     var popup: AnyView? { nil }
     var permission: WidgetPermission? { nil }
+    var isHidden: Bool { false }
+    var settings: AnyView? { nil }
     func setLive(_ live: Bool) {}
     func popupChanged(open: Bool) {}
 }

@@ -34,6 +34,7 @@ enum Snapshot {
         case flyoutNoPermission = "flyout-no-permission"
         case barWidgets = "bar-widgets"
         case barWidgetsIdle = "bar-widgets-idle"
+        case barWidgetsHidden = "bar-widgets-hidden"
         case barWidgetsNoAccess = "bar-widgets-no-access"
         case barWidgetsCrowded = "bar-widgets-crowded"
         case barWidgetsLarge = "bar-widgets-large"
@@ -88,6 +89,7 @@ enum Snapshot {
                     players?.states = [SamplePlayers.track]
                     players?.isDenied = false
                     events?.access = .allowed
+                    media?.hidesWhenIdle = false
                     let both = [media?.id, clock?.id].compactMap { $0 }
                     // Longer than the moment after a drag in which clicks are ignored.
                     try? await Task.sleep(for: .milliseconds(400))
@@ -144,8 +146,9 @@ enum Snapshot {
                         if let mail = model.entries.first(where: { $0.bundleID == "com.apple.mail" }) {
                             model.drag(mail, translation: -70, pitch: Win11.cell + Win11.cellGap)
                         }
-                    case .barWidgets, .barWidgetsIdle, .barWidgetsNoAccess, .barWidgetsCrowded, .barWidgetsLarge, .barArrangingPlaced:
-                        if page == .barWidgetsIdle { players?.states = [] }
+                    case .barWidgets, .barWidgetsIdle, .barWidgetsHidden, .barWidgetsNoAccess, .barWidgetsCrowded, .barWidgetsLarge, .barArrangingPlaced:
+                        if page == .barWidgetsIdle || page == .barWidgetsHidden { players?.states = [] }
+                        if page == .barWidgetsHidden { media?.hidesWhenIdle = true }
                         if page == .barWidgetsNoAccess { players?.isDenied = true }
                         if page == .barWidgetsLarge { TaskbarSettings.shared.scale = 1.5 }
                         widgets.place(both)
@@ -187,6 +190,7 @@ enum Snapshot {
             }
             widgets.close()
             widgets.place([])
+            widgets.widget(MediaWidget.self)?.hidesWhenIdle = false
             (TaskbarSettings.shared.scale, TaskbarSettings.shared.appearance, TaskbarSettings.shared.iconSize) = saved
             print("SNAPSHOT done \(dir)")
             NSApp.terminate(nil)

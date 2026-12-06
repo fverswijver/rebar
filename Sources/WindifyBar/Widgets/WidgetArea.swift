@@ -12,7 +12,7 @@ struct WidgetArea: View {
                     WidgetCell(widget: widget, isFirst: id == widgets.shown.first)
                 }
             }
-            if widgets.placed.isEmpty && widgets.arranging {
+            if widgets.visible.isEmpty && widgets.arranging {
                 Text("Drop widgets here")
                     .font(Win11.widgetSubFont)
                     .foregroundStyle(.secondary)
@@ -30,7 +30,7 @@ struct WidgetArea: View {
             }
         }
         .padding(.trailing, Win11.widgetPad)
-        .animation(Win11.motion, value: widgets.placed)
+        .animation(Win11.motion, value: widgets.shown)
         .animation(Win11.motion, value: widgets.arranging)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Widgets")

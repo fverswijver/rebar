@@ -60,7 +60,8 @@ final class TaskbarSettings {
     static let sizes: [Double] = [1, 1.25, 1.5, 1.75, 2]
     static let defaultSize = 1.25
 
-    @ObservationIgnored private let defaults: UserDefaults
+    /// Where settings are kept. Widgets keep their own settings here too.
+    @ObservationIgnored let defaults: UserDefaults
 
     /// 1 is Windows 11's own size.
     var scale: Double {
@@ -118,6 +119,8 @@ struct SettingsView: View {
     @Bindable private var settings = TaskbarSettings.shared
     @State private var openAtLogin = SMAppService.mainApp.status == .enabled
     @State private var loginError: String?
+    /// Widgets list their own settings; this window does not know which widgets exist.
+    var widgets: WidgetStore?
 
     var body: some View {
         Form {
@@ -161,6 +164,13 @@ struct SettingsView: View {
             } footer: {
                 if settings.quitOnLastWindow {
                     Text("Apps on this Keep running list stay open with no windows. Apps without a Dock icon are never quit.")
+                }
+            }
+            if let widgets, widgets.all.contains(where: { $0.settings != nil }) {
+                Section("Widgets") {
+                    ForEach(widgets.all, id: \.id) { widget in
+                        if let rows = widget.settings { rows }
+                    }
                 }
             }
             Section("System") {
