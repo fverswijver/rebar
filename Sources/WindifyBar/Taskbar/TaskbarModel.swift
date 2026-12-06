@@ -16,6 +16,10 @@ final class TaskbarModel {
     @ObservationIgnored var actions: WindowActing?
     @ObservationIgnored var showPermissions: () -> Void = {}
     @ObservationIgnored var showSettings: () -> Void = {}
+    /// Called when the pointer comes onto a running app's icon, before its picker opens.
+    @ObservationIgnored var willShowPicker: ([WindowInfo]) -> Void = { _ in }
+    /// Every window now known, for dropping pictures of closed ones.
+    var windowIDs: Set<UInt32> { Set(windows.map(\.id)) }
 
     /// False while Accessibility is not allowed: the taskbar then says so,
     /// because it cannot see or switch any window.
@@ -253,6 +257,7 @@ final class TaskbarModel {
             hoveredCell = cell
             hoveredEntry = entry
             guard entry.isRunning, flyout?.isPinned != true else { return }
+            willShowPicker(entry.windows)
             hoverTask?.cancel()
             // With a picker already showing, the next app's picker opens at once.
             let wait = flyout == nil ? Win11.hoverDelay : .zero

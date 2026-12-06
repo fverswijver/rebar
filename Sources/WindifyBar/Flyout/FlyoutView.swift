@@ -11,7 +11,9 @@ struct FlyoutView: View {
     var body: some View {
         HStack(alignment: .top, spacing: 0) {
             ForEach(model.flyoutWindows) { window in
-                ThumbnailCard(window: window, image: thumbnails.images[window.id], width: cardWidth)
+                ThumbnailCard(window: window, image: thumbnails.images[window.id],
+                              showsIcon: thumbnails.failed.contains(window.id) || !thumbnails.samples && !Thumbnails.isAllowed,
+                              width: cardWidth)
             }
         }
         .padding(Win11.flyoutPad)
@@ -44,6 +46,8 @@ struct ThumbnailCard: View {
     @Environment(\.colorScheme) private var scheme
     let window: WindowInfo
     let image: CGImage?
+    /// No picture will come: no permission, or the capture failed.
+    let showsIcon: Bool
     let width: CGFloat
     @State private var hovering = false
     @State private var overClose = false
@@ -62,9 +66,11 @@ struct ThumbnailCard: View {
             .frame(width: width)
             .background(hovering ? Win11.cellHover(scheme) : .clear, in: RoundedRectangle(cornerRadius: Win11.cellRadius))
             .contentShape(Rectangle())
+            .animation(Win11.motion, value: hovering)
         }
         .buttonStyle(.plain)
-        .overlay(alignment: .topTrailing) { if hovering { closeButton } }
+        .overlay(alignment: .topTrailing) { if hovering { closeButton.transition(.opacity) } }
+        .animation(Win11.motion, value: hovering)
         .onHover { inside in
             hovering = inside
             if inside {
@@ -93,24 +99,33 @@ struct ThumbnailCard: View {
         .frame(height: Win11.cardHeader)
     }
 
-    /// The live picture, or the app's icon when there is none: no Screen
-    /// Recording permission, or a minimized window.
+    /// The live picture. The app's icon stands in only when no picture will
+    /// come (no Screen Recording permission, a failed capture, a window that
+    /// was minimized before it was ever seen). While a first picture is on
+    /// its way the card stays plain, so nothing flashes before it.
     private var thumbnail: some View {
         ZStack {
             RoundedRectangle(cornerRadius: Win11.cellRadius).fill(Win11.thumbFill(scheme))
             if let image {
                 Image(decorative: image, scale: 2)
                     .resizable()
+                    .interpolation(.high)
                     .aspectRatio(contentMode: .fit)
                     .clipShape(RoundedRectangle(cornerRadius: Win11.cellRadius))
-            } else {
+                    .shadow(color: .black.opacity(Win11.thumbShadow), radius: Win11.cellGap)
+                    .opacity(window.isMinimized ? 0.6 : 1)
+                    .transition(.opacity)
+            } else if showsIcon || window.isMinimized {
                 Image(nsImage: AppCatalog.shared.icon(for: window.bundleID))
                     .resizable()
                     .frame(width: Win11.cell, height: Win11.cell)
                     .opacity(window.isMinimized ? 0.5 : 1)
+                    .transition(.opacity)
             }
         }
         .frame(height: Win11.thumbHeight)
+        .animation(Win11.fade, value: image != nil)
+        .animation(Win11.fade, value: showsIcon)
     }
 
     private var closeButton: some View {

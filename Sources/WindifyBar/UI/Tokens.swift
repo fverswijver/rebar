@@ -47,6 +47,12 @@ enum Win11 {
     static let leaveDelay = Duration.milliseconds(200)
     static let peekDelay = Duration.milliseconds(500)
     static let peekDim = 0.45
+    static let thumbShadow = 0.25
+    static let fade = Animation.easeOut(duration: 0.18)
+    /// The picker fades in while it rises this far, and glides when it moves to another app icon.
+    static let flyoutRise: CGFloat = 8
+    static let flyoutIn: TimeInterval = 0.16
+    static let flyoutOut: TimeInterval = 0.1
     static let closeHover = Color(red: 0.77, green: 0.17, blue: 0.11)
 
     static func thumbFill(_ scheme: ColorScheme) -> Color {

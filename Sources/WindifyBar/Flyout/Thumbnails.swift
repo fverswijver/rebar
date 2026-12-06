@@ -12,11 +12,30 @@ final class Thumbnails {
 
     static var isAllowed: Bool { CGPreflightScreenCaptureAccess() }
 
+    /// Windows a capture was tried for and gave nothing. Their card shows the app's icon.
+    private(set) var failed: Set<UInt32> = []
+    @ObservationIgnored private var warming: Task<Void, Never>?
+
+    /// Takes one picture of each window ahead of time: called when the
+    /// pointer comes onto an app icon, so the pictures are there when the
+    /// picker opens a moment later.
+    func prepare(_ windows: [WindowInfo]) {
+        guard !samples, Self.isAllowed, loop == nil else { return }
+        let ids = windows.filter { !$0.isMinimized }.map(\.id)
+        guard !ids.isEmpty else { return }
+        warming?.cancel()
+        warming = Task { [weak self] in
+            let fresh = await Self.capture(ids, maxHeight: Win11.thumbHeight * 2)
+            guard !Task.isCancelled else { return }
+            self?.merge(fresh, asked: ids)
+        }
+    }
+
     /// Refreshes the pictures of `windows` once a second until `stop()`.
+    /// Pictures from last time stay up until fresh ones arrive.
     func show(_ windows: [WindowInfo]) {
         loop?.cancel()
         let ids = windows.filter { !$0.isMinimized }.map(\.id)
-        images = images.filter { ids.contains($0.key) }
         if samples {
             for (index, id) in ids.enumerated() { images[id] = Self.sample(index) }
             return
@@ -26,16 +45,31 @@ final class Thumbnails {
             while !Task.isCancelled {
                 let fresh = await Self.capture(ids, maxHeight: Win11.thumbHeight * 2)
                 guard !Task.isCancelled else { return }
-                for (id, image) in fresh { self?.images[id] = image }
+                self?.merge(fresh, asked: ids)
                 try? await Task.sleep(for: .seconds(1))
             }
         }
     }
 
+    /// Stops refreshing. The pictures are kept, so the picker opens with
+    /// them next time and never with an empty card.
     func stop() {
         loop?.cancel()
         loop = nil
-        images = [:]
+        if samples { images = [:] }
+    }
+
+    /// Forgets the pictures of windows that no longer exist.
+    func keep(only ids: Set<UInt32>) {
+        if images.keys.contains(where: { !ids.contains($0) }) { images = images.filter { ids.contains($0.key) } }
+        failed.formIntersection(ids)
+    }
+
+    private func merge(_ fresh: [UInt32: CGImage], asked: [UInt32]) {
+        for (id, image) in fresh { images[id] = image }
+        let missing = Set(asked.filter { fresh[$0] == nil && images[$0] == nil })
+        let next = failed.subtracting(fresh.keys).union(missing)
+        if next != failed { failed = next }
     }
 
     /// One window at its real size, for Peek.

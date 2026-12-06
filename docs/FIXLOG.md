@@ -18,3 +18,15 @@ person using the Mac.
 Fix: with APP_STORE set, the panels ignore mouse events and no global event
 monitors are installed.
 Rule: test runs never listen to real input devices.
+
+## 2026-12-07 Thumbnails flashed the app's icon before the picture
+Symptom: each time the picker opened, every card showed the app's icon for
+a moment and then the window's picture.
+Cause: pictures were thrown away when the picker closed and only captured
+after it opened, and the card showed the icon whenever it had no picture.
+Fix: pictures are kept between openings, a first capture starts when the
+pointer comes onto the app icon, and the icon shows only when no picture
+will come. The picker fades and rises in, fades out, and glides between
+app icons.
+Rule: a placeholder is for content that will not come, never for content
+that is a moment away; keep the last good content on screen until then.

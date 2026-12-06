@@ -30,11 +30,13 @@ final class FlyoutController {
     private var monitors: [Any] = []
     private var peekTask: Task<Void, Never>?
     private var shownIDs: [UInt32] = []
+    private var hiding = false
 
     init(model: TaskbarModel, barFrame: @escaping (UInt32) -> CGRect) {
         self.model = model
         self.barFrame = barFrame
         peekPanel.ignoresMouseEvents = true
+        model.willShowPicker = { [weak self] windows in self?.thumbnails.prepare(windows) }
         track()
         trackPeek()
         // Test runs must not react to the real mouse and keyboard of whoever is using the Mac.
@@ -70,11 +72,9 @@ final class FlyoutController {
 
     private func update() {
         let windows = model.flyoutWindows
+        thumbnails.keep(only: model.windowIDs)
         guard let flyout = model.flyout, !windows.isEmpty else {
-            panel.orderOut(nil)
-            panel.contentView = nil
-            thumbnails.stop()
-            shownIDs = []
+            hide()
             return
         }
         let bar = barFrame(flyout.display)
@@ -92,8 +92,63 @@ final class FlyoutController {
             thumbnails.show(windows)
         }
         panel.appearance = TaskbarSettings.shared.appearance.nsAppearance
-        panel.setFrame(frame, display: true)
+        hiding = false
+        let still = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion || Store.isOverridden
+        if panel.isVisible && panel.alphaValue > 0 {
+            // Already open: glide to the next app icon.
+            if still {
+                panel.setFrame(frame, display: true)
+            } else {
+                NSAnimationContext.runAnimationGroup({ context in
+                    context.duration = Win11.flyoutIn
+                    context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                    panel.animator().setFrame(frame, display: true)
+                    panel.animator().alphaValue = 1
+                }, completionHandler: nil)
+            }
+            return
+        }
+        // Opening: fade in while rising into place.
+        if still {
+            panel.setFrame(frame, display: true)
+            panel.alphaValue = 1
+            panel.orderFrontRegardless()
+            return
+        }
+        panel.setFrame(frame.offsetBy(dx: 0, dy: -Win11.flyoutRise), display: true)
+        panel.alphaValue = 0
         panel.orderFrontRegardless()
+        NSAnimationContext.runAnimationGroup({ context in
+            context.duration = Win11.flyoutIn
+            context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            panel.animator().setFrame(frame, display: true)
+            panel.animator().alphaValue = 1
+        }, completionHandler: nil)
+    }
+
+    /// Fades the picker out, then takes it off screen.
+    private func hide() {
+        thumbnails.stop()
+        shownIDs = []
+        guard panel.isVisible, !hiding else { return }
+        if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion || Store.isOverridden {
+            panel.orderOut(nil)
+            panel.contentView = nil
+            return
+        }
+        hiding = true
+        NSAnimationContext.runAnimationGroup({ context in
+            context.duration = Win11.flyoutOut
+            panel.animator().alphaValue = 0
+        }, completionHandler: { [weak self] in
+            MainActor.assumeIsolated {
+                // Reopened while fading: leave it up.
+                guard let self, self.hiding else { return }
+                self.hiding = false
+                self.panel.orderOut(nil)
+                self.panel.contentView = nil
+            }
+        })
     }
 
     // MARK: - Peek
