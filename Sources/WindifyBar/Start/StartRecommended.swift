@@ -1,10 +1,10 @@
 import SwiftUI
-import UniformTypeIdentifiers
 import WindifyBarKit
 
 /// Recommended: recently added apps, then the files the user opened last.
 struct StartRecommended: View {
     @Environment(StartModel.self) private var start
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         let items = start.recommended
@@ -31,12 +31,12 @@ struct StartRecommended: View {
                     ForEach(items) { item in
                         switch item {
                         case .app(let app):
-                            RecommendedRow(icon: AppCatalog.shared.icon(for: app.bundleID), title: app.name, detail: "Recently added") {
+                            RecommendedRow(icon: IconPictures.shared.picture(.app(app.bundleID), size: Win11.startRowIcon, dark: scheme == .dark), title: app.name, detail: "Recently added") {
                                 start.launch(app.bundleID)
                             }
                             .contextMenu { AppMenu(bundleID: app.bundleID) }
                         case .file(let file):
-                            RecommendedRow(icon: FileIcons.shared.icon(for: file.path), title: file.name,
+                            RecommendedRow(icon: IconPictures.shared.picture(.file(file.path), size: Win11.startRowIcon, dark: scheme == .dark), title: file.name,
                                            detail: Recommended.when(file.lastUsed, now: start.source.now)) {
                                 start.open(file)
                             }
@@ -84,24 +84,5 @@ private struct RecommendedRow: View {
         .buttonStyle(StartFillStyle(isOn: false))
         .help(title)
         .accessibilityLabel("\(title), \(detail)")
-    }
-}
-
-/// Icons of files, looked up once per path. A file that is gone, or a
-/// sample file that never was, gets the icon of its kind.
-final class FileIcons {
-    static let shared = FileIcons()
-    private var icons: [String: NSImage] = [:]
-
-    func icon(for path: String) -> NSImage {
-        if let icon = icons[path] { return icon }
-        let icon: NSImage
-        if FileManager.default.fileExists(atPath: path) {
-            icon = NSWorkspace.shared.icon(forFile: path)
-        } else {
-            icon = NSWorkspace.shared.icon(for: UTType(filenameExtension: (path as NSString).pathExtension) ?? .data)
-        }
-        icons[path] = icon
-        return icon
     }
 }

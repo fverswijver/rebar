@@ -8,6 +8,8 @@ import WindifyBarKit
 enum PerfProbe {
     static let request = Notification.Name("com.verswfi.windifybar.perf")
     static let path = "/tmp/WindifyBar-perf.txt"
+    /// Sent along by `WindifyBar --perf start`: time Start only.
+    nonisolated static let startOnly = "start"
     /// How long the live part runs, so `top` can watch from outside.
     static let liveSeconds = 10.0
 
@@ -15,7 +17,8 @@ enum PerfProbe {
     static func run() {
         setvbuf(stdout, nil, _IOLBF, 0)
         try? FileManager.default.removeItem(atPath: path)
-        DistributedNotificationCenter.default().postNotificationName(request, object: nil, userInfo: nil, deliverImmediately: true)
+        let only = CommandLine.arguments.contains("start") ? startOnly : nil
+        DistributedNotificationCenter.default().postNotificationName(request, object: only, userInfo: nil, deliverImmediately: true)
         for _ in 0..<600 where !FileManager.default.fileExists(atPath: path) { Thread.sleep(forTimeInterval: 0.1) }
         guard let text = try? String(contentsOfFile: path, encoding: .utf8) else {
             print("No running WindifyBar answered")
@@ -26,10 +29,11 @@ enum PerfProbe {
     }
 
     /// The app side.
-    static func measure(model: TaskbarModel, thumbnails: Thumbnails, start: StartController) async {
+    static func measure(model: TaskbarModel, thumbnails: Thumbnails, start: StartController, startOnly: Bool) async {
         var lines: [String] = []
         func finish() { try? lines.joined(separator: "\n").write(toFile: path, atomically: true, encoding: .utf8) }
         await measureStart(start, into: &lines)
+        if startOnly { return finish() }
         guard Thumbnails.isAllowed else {
             lines.append("Screen Recording is not allowed: no thumbnails are captured")
             return finish()
@@ -99,7 +103,8 @@ enum PerfProbe {
         finish()
     }
 
-    /// Start: how long its two sources take, what they found, and how long opening blocks the main thread.
+    /// Start: how long its two sources take, what they found, and how long
+    /// opening it, changing its view, and scrolling it keep the main thread.
     private static func measureStart(_ controller: StartController, into lines: inout [String]) async {
         let start = controller.start
         var began = CACurrentMediaTime()
@@ -111,23 +116,118 @@ enum PerfProbe {
         let kinds = Dictionary(grouping: files) { ($0.path as NSString).pathExtension.lowercased() }.mapValues(\.count)
         lines.append(String(format: "Start, recent files: %d listed of \(RecentQuery.lastCount) from Spotlight, %.0f ms, kinds %@", files.count, (CACurrentMediaTime() - began) * 1000,
                             kinds.map { "\($0.key.isEmpty ? "none" : $0.key) \($0.value)" }.sorted().joined(separator: ", ")))
-        guard !start.isOpen, let display = NSScreen.screens.first?.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber else { return }
-        // Opens Start for a moment, as a click on the Start button does.
-        var opened: [Double] = []
-        for _ in 0..<3 {
-            began = CACurrentMediaTime()
-            start.open(on: display.uint32Value)
-            await Task.yield()
-            await withCheckedContinuation { continuation in
-                // The next turn of the run loop comes after Core Animation's commit: the first frame.
-                DispatchQueue.main.async { continuation.resume() }
-            }
-            opened.append((CACurrentMediaTime() - began) * 1000)
-            try? await Task.sleep(for: .milliseconds(400))
-            start.close()
-            try? await Task.sleep(for: .milliseconds(300))
+
+        // What the views ask the model for each time they are drawn.
+        func each(_ work: () -> Void) -> Double {
+            let began = CACurrentMediaTime()
+            for _ in 0..<20 { work() }
+            return (CACurrentMediaTime() - began) * 1000 / 20
         }
-        lines.append("Start, click to first frame: \(describe(opened)) ms")
+        lines.append(String(format: "Start, asked per draw: pinned %.2f ms, categories %.2f ms, letters %.2f ms, recommended %.2f ms",
+                            each { _ = start.shownPinned }, each { _ = start.groups }, each { _ = start.sections },
+                            each { _ = start.recommended }))
+
+        guard !start.isOpen, let display = NSScreen.screens.first?.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber else { return }
+        let view = start.view
+        defer {
+            start.close()
+            if start.view != view { start.view = view }
+        }
+        // Opens Start as a click on the Start button does. The first open is the cold one.
+        var opened: [(frame: Double, block: Double)] = []
+        for _ in 0..<6 {
+            // Long enough for the panel to have left the screen, also after a run just before this one.
+            try? await Task.sleep(for: .milliseconds(300))
+            opened.append(await timed(until: { controller.panel.isVisible }) { start.open(on: display.uint32Value) })
+            start.close()
+        }
+        try? await Task.sleep(for: .milliseconds(300))
+        lines.append(String(format: "Start, click to first frame: first %.0f ms (blocks %.0f), then %@", opened[0].frame, opened[0].block,
+                            describe(Array(opened.dropFirst()))))
+
+        // Open and left alone: nothing should keep working.
+        _ = await timed(until: { controller.panel.isVisible }) { start.open(on: display.uint32Value) }
+        let cpuBefore = cpuSeconds()
+        try? await Task.sleep(for: .seconds(3))
+        lines.append(String(format: "Start, open and idle, 3 s: %.1f%% CPU", (cpuSeconds() - cpuBefore) / 3 * 100))
+
+        for next in [StartModel.AllView.grid, .list, .category, .grid, .list, .category] {
+            let time = await timed { start.view = next }
+            lines.append("Start, All as \(next.title): \(describe([time]))")
+        }
+        if let largest = start.groups.max(by: { $0.apps.count < $1.apps.count }) {
+            let into = await timed { start.openCategory = largest.name }
+            let back = await timed { start.openCategory = nil }
+            lines.append("Start, category of \(largest.apps.count) apps: open \(describe([into])), back \(describe([back]))")
+        }
+        for next in [StartModel.AllView.grid, .list] {
+            _ = await timed { start.view = next }
+            let jump = await timed { start.scroll(to: .all) }
+            let scrolled = await scroll(controller.panel)
+            lines.append("Start, All as \(next.title): jump to All \(describe([jump])), scroll to the end \(scrolled)")
+            _ = await timed { start.scroll(to: .top) }
+        }
+    }
+
+    /// Runs `action`, and gives how long until the first frame with `ready`
+    /// true was committed, and the longest the main thread was kept in the
+    /// 400 ms after.
+    private static func timed(until ready: @escaping () -> Bool = { true }, _ action: () -> Void) async -> (frame: Double, block: Double) {
+        let stalls = StallMonitor()
+        stalls.start()
+        let began = CACurrentMediaTime()
+        action()
+        await frame(when: ready)
+        let frame = (CACurrentMediaTime() - began) * 1000
+        try? await Task.sleep(for: .milliseconds(400))
+        return (frame, stalls.stop().longest)
+    }
+
+    /// Waits for the end of the first turn of the main thread in which
+    /// `ready` holds. Core Animation has committed that turn's frame by then.
+    private static func frame(when ready: @escaping () -> Bool) async {
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            let observer = CFRunLoopObserverCreateWithHandler(nil, CFRunLoopActivity.beforeWaiting.rawValue, true, CFIndex.max) { observer, _ in
+                guard ready() else { return }
+                CFRunLoopRemoveObserver(CFRunLoopGetMain(), observer, .commonModes)
+                continuation.resume()
+            }
+            CFRunLoopAddObserver(CFRunLoopGetMain(), observer, .commonModes)
+        }
+    }
+
+    /// Scrolls Start's page to its end in 60 steps, as a fast scroll does, and gives the slowest steps.
+    private static func scroll(_ panel: NSPanel) async -> String {
+        func find(_ view: NSView) -> NSScrollView? {
+            if let scroll = view as? NSScrollView { return scroll }
+            for child in view.subviews { if let found = find(child) { return found } }
+            return nil
+        }
+        guard let content = panel.contentView, let scroll = find(content), let document = scroll.documentView else { return "no scroll view" }
+        let stalls = StallMonitor()
+        stalls.start()
+        let from = scroll.contentView.bounds.origin.y
+        var steps: [Double] = []
+        for step in 1...60 {
+            // The page grows as rows arrive, so the end is read again each step.
+            let end = max(document.frame.height - scroll.contentView.bounds.height, from)
+            let began = CACurrentMediaTime()
+            scroll.contentView.scroll(to: CGPoint(x: 0, y: from + (end - from) * CGFloat(step) / 60))
+            scroll.reflectScrolledClipView(scroll.contentView)
+            await frame(when: { true })
+            steps.append((CACurrentMediaTime() - began) * 1000)
+            try? await Task.sleep(for: .milliseconds(16))
+        }
+        let worst = stalls.stop()
+        return String(format: "%.0f pt, step median %.1f ms, worst %.0f ms, longest block %.0f ms", document.frame.height,
+                      steps.sorted()[steps.count / 2], steps.max() ?? 0, worst.longest)
+    }
+
+    private static func describe(_ times: [(frame: Double, block: Double)]) -> String {
+        let frames = times.map(\.frame).sorted()
+        if times.count == 1 { return String(format: "frame %.0f ms, blocks %.0f ms", frames[0], times[0].block) }
+        return String(format: "frame median %.0f ms, worst %.0f ms, blocks %.0f ms", frames[frames.count / 2], frames.last ?? 0,
+                      times.map(\.block).max() ?? 0)
     }
 
     /// Window handles are kept between captures. This checks that a kept

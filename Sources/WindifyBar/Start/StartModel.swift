@@ -35,7 +35,15 @@ final class StartModel {
     private(set) var pinned: [String]
     var showsAllPinned: Bool { didSet { defaults.set(showsAllPinned, forKey: "start.showAllPinned") } }
     var view: AllView { didSet { defaults.set(view.rawValue, forKey: "start.view") } }
-    private(set) var apps: [LibraryApp] = []
+    private(set) var apps: [LibraryApp] = [] {
+        didSet {
+            groups = AppLibrary.groups(apps)
+            sections = AppLibrary.sections(apps)
+        }
+    }
+    /// All by category and by letter, sorted once when the apps change, not each time a view is drawn.
+    private(set) var groups: [AppLibrary.Group] = []
+    private(set) var sections: [AppLibrary.LetterSection] = []
     private(set) var files: [RecentFile] = []
     private var removed: [String: Date]
     /// The category whose apps All is showing, in Category view.
@@ -114,21 +122,33 @@ final class StartModel {
         let nextApps = await source.apps()
         if nextApps != apps {
             apps = nextApps
-            warmIcons(nextApps)
+            warmIcons()
         }
         if needsFolderAccess != source.needsFolderAccess { needsFolderAccess = source.needsFolderAccess }
         let nextFiles = TaskbarSettings.shared.showRecommended ? await source.recentFiles() : []
-        if nextFiles != files { files = nextFiles }
+        if nextFiles != files {
+            // Start is already showing the old list: the new one waits for its icons.
+            await IconPictures.shared.warm(nextFiles.map { .file($0.path) }, sizes: [Win11.startRowIcon], dark: isDark)
+            files = nextFiles
+        }
     }
 
-    /// Reads each app's icon ahead of time, one per turn of the main thread,
-    /// so the first open of Start does not wait for them.
-    private func warmIcons(_ apps: [LibraryApp]) {
+    /// The look Start is drawn in.
+    private var isDark: Bool {
+        let appearance = TaskbarSettings.shared.appearance.nsAppearance ?? NSApp.effectiveAppearance
+        return appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+    }
+
+    /// Draws every app's icon ahead of time, off the main thread, in each
+    /// size Start shows it in: what is on the first page comes first.
+    private func warmIcons() {
+        let dark = isDark
+        let first = shownPinned.map(IconPictures.Source.app)
+        let all = apps.map { IconPictures.Source.app($0.bundleID) }
         Task(priority: .utility) {
-            for app in apps {
-                _ = AppCatalog.shared.icon(for: app.bundleID)
-                await Task.yield()
-            }
+            await IconPictures.shared.warm(first, sizes: [Win11.startTileIcon], dark: dark)
+            await IconPictures.shared.warm(all, sizes: [Win11.startCategoryIcon, Win11.startCategoryMini, Win11.startRowIcon], dark: dark)
+            await IconPictures.shared.warm(all, sizes: [Win11.startTileIcon, Win11.startListIcon], dark: dark)
         }
     }
 
@@ -205,8 +225,6 @@ final class StartModel {
         openApp(bundleID)
     }
 
-    var groups: [AppLibrary.Group] { AppLibrary.groups(apps) }
-    var sections: [AppLibrary.LetterSection] { AppLibrary.sections(apps) }
 
     // MARK: - Recommended
 
