@@ -17,6 +17,9 @@ final class TaskbarModel {
     @ObservationIgnored var showPermissions: () -> Void = {}
     @ObservationIgnored var showSettings: () -> Void = {}
 
+    /// False while Accessibility is not allowed: the taskbar then says so,
+    /// because it cannot see or switch any window.
+    var canSeeWindows = true
     /// The thumbnail picker, when it is open.
     private(set) var flyout: Flyout?
     /// The thumbnail the pointer rests on, for Peek and middle-click.

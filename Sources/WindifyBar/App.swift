@@ -54,7 +54,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             model.actions = live
             live.start()
             self.live = live
+            model.canSeeWindows = permissions.accessibility
             permissions.onChange = { [weak self] in
+                self?.model.canSeeWindows = self?.permissions.accessibility ?? true
                 self?.live?.scheduleScan()
                 self?.permissionsWindow.closeIfDone()
             }

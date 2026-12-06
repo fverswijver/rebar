@@ -22,6 +22,7 @@ enum Snapshot {
         case barForcedDark = "bar-forced-dark"
         case settings
         case barSecondary = "bar-secondary"
+        case barNoAccess = "bar-no-access"
         case barBadge = "bar-badge"
         case barAttention = "bar-attention"
         case barDrag = "bar-drag"
@@ -64,6 +65,7 @@ enum Snapshot {
                     flyout.thumbnails.samples = true
                     model.closeFlyout()
                     model.endDrag()
+                    model.canSeeWindows = true
                     model.setBadges([:])
                     try? await Task.sleep(for: .milliseconds(200))
                     model.entries.forEach { model.hover($0, false) }
@@ -102,6 +104,9 @@ enum Snapshot {
                             if page == .flyoutOne { model.hover(entry, true) } else { model.click(entry) }
                         }
                         window = flyout.panel
+                    case .barNoAccess:
+                        model.canSeeWindows = false
+                        model.apply(windows: [], active: nil)
                     case .barBadge, .barAttention:
                         model.apply(windows: SeedData.windows, active: SeedData.safari)
                         model.setBadges(page == .barBadge ? [:] : ["com.apple.mail": "2"])

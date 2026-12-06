@@ -16,6 +16,8 @@ final class TaskbarPanel: NSPanel {
         backgroundColor = .clear
         hasShadow = false
         isMovable = false
+        // Test runs must not react to the real pointer of whoever is using the Mac.
+        ignoresMouseEvents = Store.isOverridden
         setAccessibilityTitle("Taskbar")
         let host = NSHostingView(rootView: content)
         host.sizingOptions = []

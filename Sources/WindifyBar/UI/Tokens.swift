@@ -26,6 +26,7 @@ enum Win11 {
     static let badgeFill = Color(red: 0.77, green: 0.17, blue: 0.11)
     static let attention = Color(red: 0.93, green: 0.55, blue: 0.16).opacity(0.75)
     static let flash = Animation.easeInOut(duration: 0.35).repeatCount(7, autoreverses: true)
+    static var noticeFont: Font { .system(size: 12 * scale, weight: .medium) }
     static let liftScale: CGFloat = 1.12
     static let dragStart: CGFloat = 6
 

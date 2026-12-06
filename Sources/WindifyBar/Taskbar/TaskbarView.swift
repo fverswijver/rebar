@@ -24,9 +24,25 @@ struct TaskbarView: View {
             .animation(Win11.motion, value: entries.map(\.id))
         }
         .frame(height: Win11.barHeight)
+        .overlay(alignment: .leading) { if !model.canSeeWindows { accessNotice } }
         .background { background }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Taskbar")
+    }
+
+    /// Without Accessibility the taskbar looks broken, so it says why and offers the fix.
+    private var accessNotice: some View {
+        Button { model.showPermissions() } label: {
+            Label("Allow Accessibility…", systemImage: "exclamationmark.triangle.fill")
+                .font(Win11.noticeFont)
+                .padding(.horizontal, Win11.cellGap * 3)
+                .frame(height: Win11.cell * 0.7)
+                .background(Win11.attention, in: RoundedRectangle(cornerRadius: Win11.cellRadius))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.leading, Win11.cellGap * 2)
+        .help("WindifyBar cannot see or switch your windows until Accessibility is allowed. Open Permissions.")
     }
 
     /// Cells shrink when the app icons no longer fit at full size.
