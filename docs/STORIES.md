@@ -515,7 +515,8 @@ As the user, WindifyBar has its own icon in Settings and System Settings.
 Screens: none
 Acceptance:
 - [manual] The icon shows in System Settings under Accessibility and Login Items.
-Status: todo
+Check: a taskbar with three app icons and an indicator, on blue; reviewed in the Default, Dark, Tinted, and Clear looks and at 32 and 16 pt. Needs a person: see it in System Settings.
+Status: doing
 
 ## Dropped
 - Accounts, sync, sharing, analytics, onboarding tour: one user, one Mac.
