@@ -13,8 +13,9 @@ enum Win11 {
     static var cellMin: CGFloat { 28 * scale }
     static var cellGap: CGFloat { 4 * scale }
     static var cellRadius: CGFloat { 4 * scale }
-    /// Mac icons carry their own margin, so 28 pt shows about 24 pt of art.
-    static var icon: CGFloat { 28 * scale }
+    /// Mac icons carry their own margin, so 32 pt shows about 27 pt of art.
+    /// The Icon size setting picks 28, 32, or 36 pt at 100%.
+    static var icon: CGFloat { TaskbarSettings.shared.iconSize.points * scale }
     static var pillHeight: CGFloat { 3 * scale }
     static var pillRunning: CGFloat { 6 * scale }
     static var pillActive: CGFloat { 16 * scale }

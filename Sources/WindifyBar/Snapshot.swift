@@ -20,6 +20,8 @@ enum Snapshot {
         case barCrowded = "bar-crowded"
         case barLarge = "bar-large"
         case barForcedDark = "bar-forced-dark"
+        case barIconsSmall = "bar-icons-small"
+        case barIconsLarge = "bar-icons-large"
         case settings
         case barSecondary = "bar-secondary"
         case barNoAccess = "bar-no-access"
@@ -57,7 +59,7 @@ enum Snapshot {
             try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
             try? await Task.sleep(for: .seconds(1))
             let pinned = model.pinned
-            let saved = (TaskbarSettings.shared.scale, TaskbarSettings.shared.appearance)
+            let saved = (TaskbarSettings.shared.scale, TaskbarSettings.shared.appearance, TaskbarSettings.shared.iconSize)
             for mode in ["light", "dark"] {
                 NSApp.appearance = NSAppearance(named: mode == "light" ? .aqua : .darkAqua)
                 for page in Page.allCases where only?.contains(page.rawValue) ?? true {
@@ -72,6 +74,7 @@ enum Snapshot {
                     pinned.forEach(model.pin)
                     TaskbarSettings.shared.scale = 1
                     TaskbarSettings.shared.appearance = .system
+                    TaskbarSettings.shared.iconSize = .medium
                     switch page {
                     case .barEmpty:
                         pinned.forEach(model.unpin)
@@ -87,6 +90,9 @@ enum Snapshot {
                         model.apply(windows: crowd, active: SeedData.safari)
                     case .barLarge:
                         TaskbarSettings.shared.scale = 1.5
+                        model.apply(windows: SeedData.windows, active: SeedData.safari)
+                    case .barIconsSmall, .barIconsLarge:
+                        TaskbarSettings.shared.iconSize = page == .barIconsSmall ? .small : .large
                         model.apply(windows: SeedData.windows, active: SeedData.safari)
                     case .barForcedDark:
                         TaskbarSettings.shared.appearance = .dark
@@ -136,7 +142,7 @@ enum Snapshot {
                     settingsWindow.window?.orderOut(nil)
                 }
             }
-            (TaskbarSettings.shared.scale, TaskbarSettings.shared.appearance) = saved
+            (TaskbarSettings.shared.scale, TaskbarSettings.shared.appearance, TaskbarSettings.shared.iconSize) = saved
             print("SNAPSHOT done \(dir)")
             NSApp.terminate(nil)
         }

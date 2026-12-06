@@ -30,6 +30,7 @@ enum SelfTest {
             check("a pinned app shows after a restart with no windows", model.entries.map(\.bundleID) == restartPins)
             check("the Size is kept after a restart", TaskbarSettings.shared.scale == 1.75, "\(TaskbarSettings.shared.scale)")
             check("the Appearance is kept after a restart", TaskbarSettings.shared.appearance == .dark)
+            check("the Icon size is kept after a restart", TaskbarSettings.shared.iconSize == .large && Win11.icon == 36 * 1.75, "\(Win11.icon)")
             check("the taskbar starts at the saved Size", panel?.frame.height == 84, "\(panel?.frame.height ?? 0)")
             check("the taskbar starts with the saved Appearance", panel?.appearance?.name == .darkAqua)
             print(failures == 0 ? "SELFTEST PASS \(count) checks" : "SELFTEST FAIL \(failures) of \(count) checks")
@@ -158,6 +159,9 @@ enum SelfTest {
             settings.appearance = .dark
             try? await Task.sleep(for: .seconds(0.3))
             check("Dark applies at once", panel?.appearance?.name == .darkAqua)
+            check("the Icon size defaults to Medium, 32 pt in a 40 pt cell at 100%", settings.iconSize == .medium && Win11.icon / Win11.scale == 32)
+            settings.iconSize = .large
+            check("Large makes the app icons 36 pt at 100%", Win11.icon / Win11.scale == 36)
             settings.scale = 1.75
             // Left in the store for the --after-restart run.
             restartPins.forEach(model.pin)
