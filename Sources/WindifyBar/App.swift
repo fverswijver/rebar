@@ -33,6 +33,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var flyout: FlyoutController!
     private var widgets: WidgetStore!
     private var popups: WidgetPopups!
+    private var start: StartController!
     private var perfToken: NSObjectProtocol?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -49,12 +50,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         permissionsWindow = PermissionsWindow(permissions: permissions, widgets: widgets)
         model.showPermissions = { [weak self] in self?.permissionsWindow.show() }
         model.showSettings = { [weak self] in self?.settingsWindow.show() }
-        taskbar = TaskbarController(model: model, widgets: widgets)
+        let isTest = Store.isOverridden
+        let startModel = StartModel(source: isTest ? SampleStartSource() : LiveStartSource(),
+                                    system: isTest ? RecordingSystemActions() : LiveSystemActions(), taskbarPins: model.pinned)
+        taskbar = TaskbarController(model: model, widgets: widgets, start: startModel)
         widgets.barFrame = { [weak self] in self?.taskbar.mainPanel?.frame ?? .zero }
         widgets.willOpenPopup = { [weak self] in self?.model.closeFlyout() }
         popups = WidgetPopups(store: widgets)
         flyout = FlyoutController(model: model) { [weak self] display in self?.taskbar.frame(on: display) ?? .zero }
         flyout.thumbnails.samples = Store.isOverridden
+        start = StartController(start: startModel, model: model, widgets: widgets) { [weak self] display in
+            self?.taskbar.frame(on: display) ?? .zero
+        }
 
         if Store.isOverridden {
             // Test runs: sample windows, and clicks are only recorded.
@@ -78,7 +85,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             perfToken = DistributedNotificationCenter.default().addObserver(forName: PerfProbe.request, object: nil, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated {
                     guard let self else { return }
-                    Task { await PerfProbe.measure(model: self.model, thumbnails: self.flyout.thumbnails) }
+                    Task { await PerfProbe.measure(model: self.model, thumbnails: self.flyout.thumbnails, start: self.start) }
                 }
             }
             // Screen Recording only improves thumbnails, so only Accessibility opens the window by itself.
@@ -88,8 +95,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         Snapshot.runIfRequested(model: model, permissions: permissions, taskbar: taskbar,
                                 permissionsWindow: permissionsWindow, settingsWindow: settingsWindow, flyout: flyout,
-                                widgets: widgets, popups: popups)
-        SelfTest.runIfRequested(model: model, pins: pins, flyout: flyout, taskbar: taskbar, widgets: widgets, popups: popups)
+                                widgets: widgets, popups: popups, start: start)
+        SelfTest.runIfRequested(model: model, pins: pins, flyout: flyout, taskbar: taskbar, widgets: widgets, popups: popups, start: start)
     }
 
     /// Hides or shows the Dock when the setting changes.

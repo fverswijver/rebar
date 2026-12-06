@@ -9,9 +9,10 @@ hosts SwiftUI views. Local SwiftData database, no server.
 - `Sources/WindifyBar/` the app. `App.swift` wires it up and has the database location.
   - `Taskbar/` the panel, its views, and `TaskbarModel` (what shows, what a click does).
   - `Widgets/` the widgets on the main taskbar's right end. `TaskbarWidget` is the protocol every widget conforms to; `WidgetStore` (placed list, drag, popups), `WidgetArea`, `WidgetDrawer`, and `WidgetPopups` know widgets only through it. To add a widget: one new file with a class conforming to `TaskbarWidget`, and one line in `WidgetRegistry.make`. Nothing else changes.
+  - `Start/` the Start button and Start: `StartModel` (open, pins, Recommended, All), `StartController` (the panel), `StartSource` (apps, recent files, account; `SampleStartSource` in test runs), and `SystemActing` (lock, sleep, restart; recorded in test runs).
   - `System/` Accessibility: `WindowScanner` reads and controls other apps' windows on its own queue, `LiveWindows` keeps the model in step, `Permissions` is the Permissions window.
   - `UI/Tokens.swift` every Windows 11 size, color, and timing (`Win11`).
-- `Sources/WindifyBarKit/` rules with no SwiftUI or AppKit: which app icons show (`Taskbar`), what a click does (`Click`), how windows clear the taskbar (`Nudge`), widget list, layout, calendar grid, and player rules (`Widgets`). Tests in `Tests/WindifyBarKitTests/`.
+- `Sources/WindifyBarKit/` rules with no SwiftUI or AppKit: which app icons show (`Taskbar`), what a click does (`Click`), how windows clear the taskbar (`Nudge`), widget list, layout, calendar grid, and player rules (`Widgets`), Start's pins, Recommended, and app categories (`Start`). Tests in `Tests/WindifyBarKitTests/`.
 - `Package.swift` a Swift package. There is no Xcode project.
 - `build.sh` builds, signs, and installs `~/Applications/WindifyBar.app`.
 - `Icon/AppIcon.icon` the app icon, an Icon Composer file (JSON plus SVG layers). `build.sh` compiles it with `tools/make_icon.sh`; `tools/icon_review.sh` renders every look into one PNG.

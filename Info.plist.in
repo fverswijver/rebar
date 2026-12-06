@@ -15,6 +15,9 @@
 <key>NSHighResolutionCapable</key><true/>
 <key>LSUIElement</key><true/>
 <key>NSAppleEventsUsageDescription</key><string>The Media widget shows what Music or Spotify is playing and sends play, pause, next, and previous.</string>
+<key>NSDesktopFolderUsageDescription</key><string>Start lists the files you opened last under Recommended.</string>
+<key>NSDocumentsFolderUsageDescription</key><string>Start lists the files you opened last under Recommended.</string>
+<key>NSDownloadsFolderUsageDescription</key><string>Start lists the files you opened last under Recommended.</string>
 <key>NSCalendarsFullAccessUsageDescription</key><string>The Clock widget's calendar shows the events of the day you select.</string>
 <key>NSPrincipalClass</key><string>NSApplication</string>
 </dict></plist>
