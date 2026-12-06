@@ -71,13 +71,14 @@ struct StartPinned: View {
 /// All in Grid view, and by an open category.
 struct AppTile: View {
     @Environment(StartModel.self) private var start
+    @Environment(\.colorScheme) private var scheme
     let bundleID: String
     let name: String
 
     var body: some View {
         Button { start.launch(bundleID) } label: {
             VStack(spacing: Win11.startMenuPad) {
-                Image(nsImage: AppCatalog.shared.icon(for: bundleID))
+                Image(nsImage: IconPictures.shared.picture(.app(bundleID), size: Win11.startTileIcon, dark: scheme == .dark))
                     .resizable()
                     .interpolation(.high)
                     .frame(width: Win11.startTileIcon, height: Win11.startTileIcon)

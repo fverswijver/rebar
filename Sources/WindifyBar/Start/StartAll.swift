@@ -145,7 +145,7 @@ private struct CategoryCard: View {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Win11.startMenuGap), count: 2), spacing: Win11.startMenuGap) {
                 ForEach(first) { app in
                     Button { start.launch(app.bundleID) } label: {
-                        Image(nsImage: AppCatalog.shared.icon(for: app.bundleID))
+                        Image(nsImage: IconPictures.shared.picture(.app(app.bundleID), size: Win11.startCategoryIcon, dark: scheme == .dark))
                             .resizable()
                             .interpolation(.high)
                             .frame(width: Win11.startCategoryIcon, height: Win11.startCategoryIcon)
@@ -179,7 +179,7 @@ private struct CategoryCard: View {
             LazyVGrid(columns: Array(repeating: GridItem(.fixed(Win11.startCategoryMini), spacing: Win11.startMenuPad), count: 2),
                       spacing: Win11.startMenuPad) {
                 ForEach(rest) { app in
-                    Image(nsImage: AppCatalog.shared.icon(for: app.bundleID))
+                    Image(nsImage: IconPictures.shared.picture(.app(app.bundleID), size: Win11.startCategoryMini, dark: scheme == .dark))
                         .resizable()
                         .frame(width: Win11.startCategoryMini, height: Win11.startCategoryMini)
                 }
@@ -196,12 +196,13 @@ private struct CategoryCard: View {
 /// One app as a row, for List view.
 private struct AppRow: View {
     @Environment(StartModel.self) private var start
+    @Environment(\.colorScheme) private var scheme
     let app: LibraryApp
 
     var body: some View {
         Button { start.launch(app.bundleID) } label: {
             HStack(spacing: Win11.startCategoryPad) {
-                Image(nsImage: AppCatalog.shared.icon(for: app.bundleID))
+                Image(nsImage: IconPictures.shared.picture(.app(app.bundleID), size: Win11.startListIcon, dark: scheme == .dark))
                     .resizable()
                     .interpolation(.high)
                     .frame(width: Win11.startListIcon, height: Win11.startListIcon)

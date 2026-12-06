@@ -10,7 +10,8 @@ import WindifyBarKit
 //   APP_SEED=1 WindifyBar           sample pins and windows on a /tmp store (tools/snap.sh)
 //   WindifyBar --selftest           run the self-test on a /tmp store and quit with 0 or 1 (tools/selftest.sh)
 //   WindifyBar --windows            print the windows Accessibility reports, then quit
-//   WindifyBar --perf               ask the running copy to time its live thumbnails, print the numbers
+//   WindifyBar --perf               ask the running copy to time Start and its live thumbnails, print the numbers
+//   WindifyBar --perf start         the same, Start only
 
 @main
 struct WindifyBarApp: App {
@@ -82,10 +83,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             permissions.startWatching()
             DockHider.sync()
             trackDock()
-            perfToken = DistributedNotificationCenter.default().addObserver(forName: PerfProbe.request, object: nil, queue: .main) { [weak self] _ in
+            perfToken = DistributedNotificationCenter.default().addObserver(forName: PerfProbe.request, object: nil, queue: .main) { [weak self] note in
+                let startOnly = note.object as? String == PerfProbe.startOnly
                 MainActor.assumeIsolated {
                     guard let self else { return }
-                    Task { await PerfProbe.measure(model: self.model, thumbnails: self.flyout.thumbnails, start: self.start) }
+                    Task { await PerfProbe.measure(model: self.model, thumbnails: self.flyout.thumbnails, start: self.start, startOnly: startOnly) }
                 }
             }
             // Screen Recording only improves thumbnails, so only Accessibility opens the window by itself.
