@@ -1,0 +1,68 @@
+# WindifyBar
+
+A Windows 11 taskbar for the Mac: one merged icon per app, on every display,
+behaving and looking as close to Windows 11 as macOS allows. For one user.
+
+Bundle id `com.verswfi.windifybar`. Project folder: `windify-bar`.
+
+## Replaces
+Sidebar (the Dock replacement in use today). The macOS Dock stays hidden.
+
+## Main jobs
+1. **Switch windows from merged icons.** One icon per app, centered, with
+   the Windows 11 pill under running apps (wide for the active app).
+   - One window: click focuses it; click again when active minimizes it;
+     click when minimized restores it.
+   - Several windows: click opens the thumbnail picker, which stays until a
+     window is picked. Ctrl+click cycles the windows.
+   - Hover: live thumbnails with title, close button, and peek.
+   - Middle-click or Shift+click opens a new window; middle-click a
+     thumbnail closes that window.
+2. **One taskbar per display, Windows 11 rule.** The main display's bar
+   shows every app with a window on the current Space. A secondary
+   display's bar shows only apps with a window on that display, and its
+   thumbnails list only those windows. Only the current Space counts.
+3. **Pin, launch, and close apps.** Pinned apps stay when closed (no pill).
+   Right-click gives the jump menu: pin/unpin, new window, close all
+   windows, quit. Drag to reorder. An app quits when its last window
+   closes, except apps on an exception list (Finder and menu bar apps by
+   default; decided by the agent).
+4. **Show attention.** The icon flashes orange when an app asks for
+   attention and shows the app's unread badge.
+
+## Data
+- PinnedApp: bundle id, position.
+- QuitException: bundle id (apps not quit on last window).
+- Settings: launch at login, bar height.
+- Live only, not saved: RunningApp (bundle id, icon, badge, attention),
+  AppWindow (id, title, display, Space, minimized, thumbnail).
+
+## Shape
+No main window and no Dock icon. One bar panel at the bottom of each
+display, plus a Settings window. macOS 26 or later.
+Local data. Works offline. No accounts.
+
+The bar reserves its strip: always visible, and windows zoomed or dragged
+under it get nudged up so nothing sits behind it.
+
+## System hooks
+- Accessibility: read, focus, minimize, close, and move other apps' windows.
+- Screen Recording: live window thumbnails.
+- Login item: starts with the Mac.
+- Hides the Dock while running, restores it on quit (decided by the agent).
+
+## Reference
+Windows 11 taskbar with "Combine taskbar buttons: Always", and multiple
+displays set to "Main taskbar and taskbar where window is open".
+
+## Look
+Pixel-close to Windows 11: Mica-style bar, Windows sizes and spacing,
+indicator pill, Windows hover, pressed, and flash states, thumbnail flyout.
+Own parts, not Apple's. Mac app icons as they are.
+
+## Not in version one
+- Start button, launcher, and search.
+- Clock, tray area, and show-desktop corner (the menu bar keeps these).
+- Number shortcuts (Win+1 style).
+- Auto-hide, left alignment, top or side placement.
+- "All Spaces" mode, and never-combine or labelled buttons.
