@@ -2,17 +2,17 @@
 import PackageDescription
 
 let package = Package(
-    name: "WindifyBar",
+    name: "WinBar",
     platforms: [.macOS(.v26)],
     targets: [
         // Rules and data logic with no SwiftUI, so tests run without the app.
-        .target(name: "WindifyBarKit"),
+        .target(name: "WinBarKit"),
         .executableTarget(
-            name: "WindifyBar",
-            dependencies: ["WindifyBarKit"],
+            name: "WinBar",
+            dependencies: ["WinBarKit"],
             // App code runs on the main thread unless you say otherwise.
             swiftSettings: [.defaultIsolation(MainActor.self)]
         ),
-        .testTarget(name: "WindifyBarKitTests", dependencies: ["WindifyBarKit"]),
+        .testTarget(name: "WinBarKitTests", dependencies: ["WinBarKit"]),
     ]
 )

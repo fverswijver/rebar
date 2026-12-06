@@ -1,4 +1,4 @@
-# WindifyBar stories
+# WinBar stories
 
 Source: `docs/BRIEF.md`. No research matrix and no screen index yet, so
 `Screens:` names the snapshot pages that will show each story.
@@ -12,7 +12,7 @@ Ends with: a bar on the main display that switches, minimizes, and
 restores windows, and remembers pinned apps.
 
 ### S-001 Grant Accessibility on first run
-As the user, I open WindifyBar for the first time and grant Accessibility
+As the user, I open WinBar for the first time and grant Accessibility
 so it can see and control windows.
 Screens: permissions.png
 Acceptance:
@@ -22,7 +22,7 @@ Acceptance:
 UX:
 - Flow: first launch, or "Permissions…" in the taskbar menu -> Permissions window -> "Open System Settings" -> user allows -> row shows a checkmark and "Allowed" -> window closes itself when all rows are allowed; closing it early is always possible
 - Surface: new window (self-contained task kept open beside System Settings)
-- States: not allowed "WindifyBar needs Accessibility to show and switch your windows." with the button; allowed: checkmark plus "Allowed"; no loading state
+- States: not allowed "WinBar needs Accessibility to show and switch your windows." with the button; allowed: checkmark plus "Allowed"; no loading state
 - Words: title "Permissions", row "Accessibility", button "Open System Settings", status "Allowed" / "Not allowed"
 - Access: button is the default (Return); status is a word and an icon, not color alone; VoiceOver "Accessibility, not allowed"
 Check: all lines pass; the user tried the real-window behavior on 2026-12-07.
@@ -38,7 +38,7 @@ Acceptance:
 - [manual] It stays visible when switching Spaces and never takes keyboard focus.
 - [self] The app has no Dock icon and no main window.
 UX:
-- Flow: launch -> taskbar appears on the main display -> stays until Quit WindifyBar
+- Flow: launch -> taskbar appears on the main display -> stays until Quit WinBar
 - Surface: panel (a tool kept open beside the work); non-activating, joins all Spaces
 - States: empty: a taskbar with no app icons is still drawn at full width, so the strip never looks broken
 - Words: none on the taskbar itself
@@ -135,7 +135,7 @@ Status: done
 
 ### S-008 Pin an app so it stays on the bar
 As the user, I right-click an icon and choose "Pin to taskbar", and the
-icon stays after the app closes and after WindifyBar restarts.
+icon stays after the app closes and after WinBar restarts.
 Screens: bar-default.png, jump-menu.png
 Depends: S-003
 Acceptance:
@@ -476,15 +476,15 @@ Check: [snap] bar-badge passes. Badges are read from the Dock's items every two 
 Confirmed: the user tried it with real windows on 2026-12-07.
 Status: done
 
-### S-029 Hide the Dock while WindifyBar runs
+### S-029 Hide the Dock while WinBar runs
 As the user, the Dock is out of the way while the bar runs and comes back
-when I quit WindifyBar.
+when I quit WinBar.
 Screens: bar-default.png
 Depends: S-002
 Acceptance:
 - [self] On launch the Dock is set to auto-hide with a long delay; the previous values are saved.
 - [self] On quit, and on the next launch after a crash, the saved values are restored.
-Check: built as a setting, off by default, because it changes the Dock's own settings and restarts the Dock. Not run by the agent. Needs a person: turn it on, quit WindifyBar, and see the Dock come back.
+Check: built as a setting, off by default, because it changes the Dock's own settings and restarts the Dock. Not run by the agent. Needs a person: turn it on, quit WinBar, and see the Dock come back.
 Confirmed: the user tried it with real windows on 2026-12-07.
 Status: done
 
@@ -499,7 +499,7 @@ Status: done
 
 ### S-031 Quit or open Settings from the bar
 As the user, I right-click empty bar space and choose "Taskbar settings",
-"Permissions…", or "Quit WindifyBar".
+"Permissions…", or "Quit WinBar".
 Screens: bar-menu.png
 Depends: S-002
 Acceptance:
@@ -532,7 +532,7 @@ Check: every taskbar snapshot exists in light and dark, and S-036 adds a fixed L
 Status: done
 
 ### S-034 App icon
-As the user, WindifyBar has its own icon in Settings and System Settings.
+As the user, WinBar has its own icon in Settings and System Settings.
 Screens: none
 Acceptance:
 - [manual] The icon shows in System Settings under Accessibility and Login Items.
@@ -704,7 +704,7 @@ Depends: S-046
 Acceptance:
 - [snap] Taskbar Settings has a Widgets section with the toggle, off by default.
 - [self] With it on and nothing playing, the widget takes no room and the app icons use it; it returns when something plays.
-- [self] The widget still shows while the widget drawer is open, and when a player is open that WindifyBar may not control.
+- [self] The widget still shows while the widget drawer is open, and when a player is open that WinBar may not control.
 - [manual] The choice survives a restart.
 Check: snapshot and self-test lines pass (2026-12-07); the user tried it on 2026-12-07.
 Status: done
@@ -718,8 +718,8 @@ bottom bar with the account and the power button. Ends with: the user
 opens apps and recent files from Start, and can turn the Start button off.
 
 Decided with the user: Start has no search box and no keyboard shortcut.
-The user opens apps by name with Raycast on the Windows key, and WindifyBar
-leaves that key alone. The Start button shows WindifyBar's own icon; a
+The user opens apps by name with Raycast on the Windows key, and WinBar
+leaves that key alone. The Start button shows WinBar's own icon; a
 setting swaps it for the Windows 11 logo.
 
 Seed data for snapshots: six apps pinned to Start, six recommended items
@@ -728,7 +728,7 @@ five categories.
 
 ### S-051 See the Start button on the taskbar
 As the user, I see a Start button at the left of the app icons on every
-taskbar. It shows WindifyBar's icon.
+taskbar. It shows WinBar's icon.
 Screens: bar-start.png, bar-start-large.png, bar-secondary.png
 Acceptance:
 - [snap] The Start button is the first cell of the centered group, the same size as an app icon, with no indicator.
@@ -833,7 +833,7 @@ Acceptance:
 - [self] Right-clicking a file offers "Open file location", which shows it in the Finder, and "Remove from list".
 - [unit] A file removed from the list stays out until it is opened again.
 - [snap] With no recent files, Recommended says so in one line and takes one row.
-- [snap] Until the user has been asked, Recommended has an "Allow…" button and says that macOS hides files in Desktop, Documents, and Downloads from WindifyBar.
+- [snap] Until the user has been asked, Recommended has an "Allow…" button and says that macOS hides files in Desktop, Documents, and Downloads from WinBar.
 - [self] "Allow…" makes macOS ask once per folder, then the list is read again.
 - [manual] After allowing, the list on the real Mac matches the files the user opened last, and is up to date each time Start opens.
 Check: snapshot, unit, and self-test lines pass (2026-12-07); the manual lines wait for the user to try them.
@@ -862,7 +862,7 @@ Acceptance:
 - [unit] All lists every app in the Applications folders, the user's included, once each. The category comes from the app itself; apps without one go under Other.
 - [unit] Categories with fewer than three apps go under Other.
 - [self] Start scrolls as one page: Pinned and Recommended scroll away above All. Reopening Start starts at the top.
-- [manual] An app installed or removed while WindifyBar runs shows up or goes without a restart.
+- [manual] An app installed or removed while WinBar runs shows up or goes without a restart.
 Check: snapshot, unit, and self-test lines pass (2026-12-07); the manual lines wait for the user to try them.
 Status: doing
 
@@ -920,7 +920,7 @@ Status: doing
 
 ### S-065 Use the Windows logo as the Start button
 As the user, I turn on "Use the Windows logo" in Taskbar settings, and the
-Start button shows the Windows 11 logo in place of WindifyBar's icon.
+Start button shows the Windows 11 logo in place of WinBar's icon.
 Screens: settings.png, bar-start-windows.png
 Depends: S-064
 Acceptance:
@@ -939,7 +939,7 @@ Depends: S-058
 Acceptance:
 - [snap] The Start section has "Show Recommended", on by default.
 - [snap] With it off, Start has no Recommended section and All moves up.
-- [self] With it off, WindifyBar does not look for recent files.
+- [self] With it off, WinBar does not look for recent files.
 Check: snapshot, unit, and self-test lines pass (2026-12-07).
 Status: done
 
