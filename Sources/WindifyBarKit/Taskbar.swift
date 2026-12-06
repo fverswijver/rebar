@@ -1,0 +1,101 @@
+import CoreGraphics
+import Foundation
+
+/// One window of another app, as the taskbar sees it. Frames use the
+/// Accessibility coordinate space: origin at the top left of the main display.
+public struct WindowInfo: Identifiable, Equatable, Sendable {
+    public let id: UInt32
+    public let pid: Int32
+    public let bundleID: String
+    public var title: String
+    public var frame: CGRect
+    public var isMinimized: Bool
+    public var isFullScreen: Bool
+
+    public init(id: UInt32, pid: Int32, bundleID: String, title: String = "", frame: CGRect = .zero,
+                isMinimized: Bool = false, isFullScreen: Bool = false) {
+        self.id = id
+        self.pid = pid
+        self.bundleID = bundleID
+        self.title = title
+        self.frame = frame
+        self.isMinimized = isMinimized
+        self.isFullScreen = isFullScreen
+    }
+}
+
+/// One app icon on the taskbar: an app and all its windows.
+public struct AppEntry: Identifiable, Equatable, Sendable {
+    public let bundleID: String
+    public var isPinned: Bool
+    public var isActive: Bool
+    public var isLaunching: Bool
+    /// Front to back.
+    public var windows: [WindowInfo]
+
+    public var id: String { bundleID }
+    public var isRunning: Bool { !windows.isEmpty }
+
+    public init(bundleID: String, isPinned: Bool = false, isActive: Bool = false,
+                isLaunching: Bool = false, windows: [WindowInfo] = []) {
+        self.bundleID = bundleID
+        self.isPinned = isPinned
+        self.isActive = isActive
+        self.isLaunching = isLaunching
+        self.windows = windows
+    }
+}
+
+public enum Taskbar {
+    /// The app icons, left to right: pinned apps in pin order, then the other
+    /// apps with a window in the order they first showed one. An app with no
+    /// window gets an icon only when it is pinned.
+    public static func entries(pinned: [String], firstSeen: [String], windows: [WindowInfo],
+                               activeBundleID: String?, launching: Set<String> = []) -> [AppEntry] {
+        let byApp = Dictionary(grouping: windows, by: \.bundleID)
+        func entry(_ id: String, pinned: Bool) -> AppEntry {
+            let own = byApp[id] ?? []
+            return AppEntry(bundleID: id, isPinned: pinned, isActive: id == activeBundleID && !own.isEmpty,
+                            isLaunching: own.isEmpty && launching.contains(id), windows: own)
+        }
+        var seen = Set<String>()
+        var result: [AppEntry] = []
+        for id in pinned where seen.insert(id).inserted {
+            result.append(entry(id, pinned: true))
+        }
+        let unpinned = firstSeen + byApp.keys.sorted()
+        for id in unpinned where byApp[id] != nil && seen.insert(id).inserted {
+            result.append(entry(id, pinned: false))
+        }
+        return result
+    }
+
+    /// Keeps the order apps first showed a window, and forgets apps that have none left.
+    public static func firstSeen(previous: [String], windows: [WindowInfo]) -> [String] {
+        let open = Set(windows.map(\.bundleID))
+        var result = previous.filter(open.contains)
+        var known = Set(result)
+        for window in windows where known.insert(window.bundleID).inserted {
+            result.append(window.bundleID)
+        }
+        return result
+    }
+}
+
+/// What a plain click on an app icon does.
+public enum ClickAction: Equatable, Sendable {
+    case open
+    case focus(UInt32)
+    case minimize(UInt32)
+    case restore(UInt32)
+    case openPicker
+}
+
+public enum Click {
+    public static func resolve(_ entry: AppEntry) -> ClickAction {
+        guard let first = entry.windows.first else { return .open }
+        guard entry.windows.count == 1 else { return .openPicker }
+        if first.isMinimized { return .restore(first.id) }
+        return entry.isActive ? .minimize(first.id) : .focus(first.id)
+    }
+}

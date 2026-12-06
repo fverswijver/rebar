@@ -25,7 +25,8 @@ UX:
 - States: not allowed "WindifyBar needs Accessibility to show and switch your windows." with the button; allowed: checkmark plus "Allowed"; no loading state
 - Words: title "Permissions", row "Accessibility", button "Open System Settings", status "Allowed" / "Not allowed"
 - Access: button is the default (Return); status is a word and an icon, not color alone; VoiceOver "Accessibility, not allowed"
-Status: todo
+Check: [snap] passes. Needs a person: allow Accessibility and watch the row turn to "Allowed" and the window close.
+Status: doing
 
 ### S-002 See the bar at the bottom of the main display
 As the user, I see a 48 pt Windows 11 style bar across the bottom of the
@@ -42,7 +43,8 @@ UX:
 - States: empty: a taskbar with no app icons is still drawn at full width, so the strip never looks broken
 - Words: none on the taskbar itself
 - Access: VoiceOver names the panel "Taskbar"; Reduce Transparency swaps Mica for a solid fill
-Status: todo
+Check: [snap] and [self] pass. Needs a person: switch Spaces and confirm the taskbar stays and never takes the keyboard.
+Status: doing
 
 ### S-003 See one icon per app with open windows
 As the user, I see one centered icon for each app that has at least one
@@ -51,15 +53,16 @@ Screens: bar-default.png
 Depends: S-002
 Acceptance:
 - [unit] Three windows of one app produce one icon; apps with no standard windows produce none.
-- [snap] Icons are 24 pt in 44 pt cells, centered as a group, in launch order.
+- [snap] Icons are 28 pt (Mac icons carry a margin, so about 24 pt of art) in 40 pt cells on a 44 pt pitch, centered as a group: pinned apps first, then launch order.
 - [self] Opening or closing an app's only window adds or removes its icon within half a second.
 UX:
 - Flow: a window opens -> its app icon appears at the right end of the group -> last window closes -> app icon leaves and the group re-centers
 - Surface: inline on the taskbar
-- States: too much: when app icons do not fit, cells shrink to 36 pt, then the group clips at the right with an overflow chevron (seed: 40 apps); new icons fade in, with no slide under Reduce Motion
+- States: too much: when app icons do not fit, cells shrink down to 28 pt, then the group clips at both ends (snapshot bar-crowded, 40 apps); an overflow chevron is in Later; new icons fade in, with no slide under Reduce Motion
 - Words: tooltip is the app name only, as on Windows 11, shown when no thumbnail picker is available
 - Access: each app icon is a button; VoiceOver "Safari, 3 windows"
-Status: todo
+Check: [unit] and [snap] pass. Needs a person with Accessibility allowed: open and close a window and watch the app icon come and go.
+Status: doing
 
 ### S-004 See which app is running and which is active
 As the user, I tell running and active apps apart by the pill under the
@@ -75,7 +78,8 @@ UX:
 - States: closed pinned app: no indicator; running: short gray; active: wide accent plus lit cell; minimized-only app: short gray
 - Words: none
 - Access: width and the lit cell carry the meaning, not color alone; VoiceOver adds "active" or "running" to the app icon's value
-Status: todo
+Check: [snap] passes. Needs a person with Accessibility allowed: Command-Tab and watch the wide indicator move.
+Status: doing
 
 ### S-005 Click an icon to focus a single-window app
 As the user, I click the icon of an app with one window and that window
@@ -91,7 +95,8 @@ UX:
 - States: error: if the window cannot be focused (app not responding), the app icon shakes once and nothing else changes; done: the wide indicator in the same frame
 - Words: none
 - Access: VoiceOver action "Focus"; the click never moves keyboard focus into the taskbar
-Status: todo
+Check: click-to-action is covered by [unit] and the self-test with recorded actions. Needs a person with Accessibility allowed: the real window comes forward.
+Status: doing
 
 ### S-006 Click the active app's icon to minimize its window
 As the user, I click the icon of the single-window app I am in and its
@@ -108,7 +113,8 @@ UX:
 - States: a window that cannot be minimized (no minimize button, or a sheet is open): the click does nothing; done: the window is gone and the indicator is short
 - Words: none
 - Access: VoiceOver action "Minimize" when the app is active; Reduce Motion uses a fade, not the scale animation
-Status: todo
+Check: as S-005. Needs a person: the real window minimizes.
+Status: doing
 
 ### S-007 Click an icon to restore a minimized window
 As the user, I click the icon of an app whose only window is minimized and
@@ -124,7 +130,8 @@ UX:
 - States: done: window back at its old frame; if that frame now overlaps the taskbar it is nudged (S-010)
 - Words: none
 - Access: VoiceOver action "Restore", value "minimized"
-Status: todo
+Check: as S-005. Needs a person: the real window restores.
+Status: doing
 
 ### S-008 Pin an app so it stays on the bar
 As the user, I right-click an icon and choose "Pin to taskbar", and the
@@ -141,7 +148,8 @@ UX:
 - States: empty: with no pinned apps and no windows the taskbar is blank, and its own menu (S-031) is the way in; done: the app icon stays after its app closes
 - Words: "Pin to taskbar", "Unpin from taskbar" (Windows 11 sentence case, see glossary)
 - Access: the menu opens from the keyboard with VoiceOver's menu command; items read as written
-Status: todo
+Check: all lines pass (snapshot, self-test across a restart). The menu itself needs a person: right-click an app icon.
+Status: done
 
 ### S-009 Click a pinned app to launch it
 As the user, I click a pinned app that is not running and it opens.
@@ -156,7 +164,8 @@ UX:
 - States: loading: pulsing indicator, stops after 10 seconds if no window appears; error: an app that has been deleted shows a "?" icon and the click offers only "Unpin from taskbar"
 - Words: tooltip is the app name
 - Access: VoiceOver action "Open"; Reduce Motion shows a steady short indicator, no pulse
-Status: todo
+Check: opening state passes in the self-test and bar-launching snapshot. Needs a person: a real app launches.
+Status: doing
 
 ### S-010 Keep windows out from behind the bar
 As the user, I zoom or drag a window to the bottom and it never sits
@@ -173,7 +182,8 @@ UX:
 - States: a window that refuses the nudge (fixed size, or taller than the free area) is moved up as far as it goes and then left alone, with no retry loop
 - Words: none
 - Access: the nudge is a short animation, instant under Reduce Motion; keyboard-moved windows get the same nudge
-Status: todo
+Check: [unit] passes. Needs a person with Accessibility allowed: zoom or drag a window under the taskbar.
+Status: doing
 
 ## M2 Many windows: thumbnails
 
@@ -429,6 +439,7 @@ Status: todo
 - Windows jump list of recent files and tasks: needs per-app integrations.
 
 ## Later
+- Overflow chevron when app icons do not fit even at the smallest cell size.
 - Start button, launcher, and search.
 - Clock, tray area, and show-desktop corner.
 - Number shortcuts (Win+1 style).

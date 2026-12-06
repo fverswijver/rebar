@@ -1,58 +1,67 @@
 import AppKit
 import SwiftData
 import SwiftUI
+import WindifyBarKit
 
 // WindifyBar
-//   WindifyBar                      the app
-//   APP_STORE=<file> WindifyBar     use another database (tests, experiments)
-//   APP_SNAPSHOT=<dir> WindifyBar   save a PNG of every sidebar page and Settings tab in light and dark mode, then quit
-//   APP_SEED=1 WindifyBar           fill an empty /tmp store with sample items (tools/snap.sh)
+//   WindifyBar                      the taskbar
+//   APP_STORE=<file> WindifyBar     use another database; no real windows are read or touched
+//   APP_SNAPSHOT=<dir> WindifyBar   save PNGs of the taskbar and the Permissions window in light and dark, then quit
+//   APP_SEED=1 WindifyBar           sample pins and windows on a /tmp store (tools/snap.sh)
 //   WindifyBar --selftest           run the self-test on a /tmp store and quit with 0 or 1 (tools/selftest.sh)
-//   APP_ACCENT=<id> WindifyBar      run with another accent from Theme.all (UI/Theme.swift)
-//   APP_GRID=1 WindifyBar           draw the 8 pt grid and the layout probes over the window
+//   WindifyBar --windows            print the windows Accessibility reports, then quit
 
 @main
 struct WindifyBarApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
-    @State private var model = AppModel(container: Store.makeContainer())
 
     var body: some Scene {
-        Window("WindifyBar", id: "main") {
-            ContentView()
-                .environment(model)
-                .themed()
-                .overlay { if GridOverlay.enabled { GridOverlay() } }
-                .frame(minWidth: 760, minHeight: 480)
-        }
-        .modelContainer(model.container)
-        .defaultSize(width: 1100, height: 720)
-        .windowToolbarStyle(.unified)
-        .commands {
-            SidebarCommands()
-            ToolbarCommands()
-            CommandGroup(replacing: .newItem) {
-                Button("New Item") { model.addItem() }
-                    .keyboardShortcut("n")
-            }
-        }
-
-        Settings {
-            SettingsView()
-                .environment(model)
-                .themed()
-        }
-        .windowResizability(.contentSize)
+        // The taskbar and the Permissions window are AppKit windows. A SwiftUI
+        // app needs one scene; this one opens nothing until Settings exists.
+        Settings { EmptyView() }
     }
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    private(set) var model: TaskbarModel!
+    private(set) var permissions = Permissions()
+    private var taskbar: TaskbarController!
+    private var permissionsWindow: PermissionsWindow!
+    private var live: LiveWindows?
+
     func applicationDidFinishLaunching(_ notification: Notification) {
-        // Started from a terminal, the process is not a foreground app yet.
-        NSApp.setActivationPolicy(.regular)
-        NSApp.activate()
+        if CommandLine.arguments.contains("--windows") { return WindowDump.run() }
+        let container = Store.makeContainer()
+        let pins = PinStore(container: container)
+        if SeedData.isRequested, Store.isOverridden, pins.load().isEmpty { pins.save(SeedData.pinned) }
+        model = TaskbarModel(pins: pins)
+        permissionsWindow = PermissionsWindow(permissions: permissions)
+        model.showPermissions = { [weak self] in self?.permissionsWindow.show() }
+        taskbar = TaskbarController(model: model)
+
+        if Store.isOverridden {
+            // Test runs: sample windows, and clicks are only recorded.
+            model.actions = RecordingActions()
+            if SeedData.isRequested { model.apply(windows: SeedData.windows, active: nil) }
+        } else {
+            let live = LiveWindows(model: model)
+            model.actions = live
+            live.start()
+            self.live = live
+            permissions.onChange = { [weak self] in
+                self?.live?.scheduleScan()
+                self?.permissionsWindow.closeIfDone()
+            }
+            permissions.startWatching()
+            if !permissions.allAllowed { permissionsWindow.show() }
+        }
+        taskbar.show()
+
+        Snapshot.runIfRequested(model: model, permissions: permissions, taskbar: taskbar.panel, permissionsWindow: permissionsWindow)
+        SelfTest.runIfRequested(model: model, pins: pins)
     }
 
-    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
     /// The self-test's result becomes the exit code, after a normal quit.
     func applicationWillTerminate(_ notification: Notification) {
@@ -78,9 +87,35 @@ enum Store {
 
     static func makeContainer() -> ModelContainer {
         do {
-            return try ModelContainer(for: Item.self, configurations: ModelConfiguration(url: url))
+            return try ModelContainer(for: PinnedApp.self, configurations: ModelConfiguration(url: url))
         } catch {
             fatalError("Could not open the database at \(url.path): \(error)")
+        }
+    }
+}
+
+/// `--windows`: prints what the scanner sees, to check Accessibility from a terminal.
+enum WindowDump {
+    static func run() {
+        setvbuf(stdout, nil, _IOLBF, 0)
+        guard AXIsProcessTrusted() else {
+            print("Accessibility is not allowed for this process")
+            exit(2)
+        }
+        let apps = NSWorkspace.shared.runningApplications.compactMap { app -> AppRef? in
+            guard app.activationPolicy == .regular, let id = app.bundleIdentifier else { return nil }
+            return AppRef(pid: app.processIdentifier, bundleID: id)
+        }
+        let active = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+        WindowScanner().scan(apps: apps) { windows in
+            for window in windows {
+                let state = window.isMinimized ? "minimized" : window.isFullScreen ? "full screen" : "open"
+                print("\(window.bundleID)\t\(window.id)\t\(state)\t\(Int(window.frame.width))x\(Int(window.frame.height))")
+            }
+            let entries = Taskbar.entries(pinned: [], firstSeen: Taskbar.firstSeen(previous: [], windows: windows),
+                                          windows: windows, activeBundleID: active)
+            print("\(windows.count) windows, \(entries.count) app icons, active: \(active ?? "none")")
+            exit(0)
         }
     }
 }

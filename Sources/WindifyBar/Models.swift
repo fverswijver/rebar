@@ -1,61 +1,40 @@
 import Foundation
 import SwiftData
-import WindifyBarKit
 
+/// An app whose icon stays on the taskbar when it is closed.
 @Model
-final class Item {
-    var title: String
-    var notes: String = ""
-    var isStarred: Bool = false
-    var createdAt: Date = Date.now
-    /// A stable id for links, sync, and the agent CLI.
-    var uuid: UUID = UUID()
+final class PinnedApp {
+    var bundleID: String
+    var position: Int = 0
 
-    init(title: String) {
-        self.title = title
+    init(bundleID: String, position: Int) {
+        self.bundleID = bundleID
+        self.position = position
     }
 }
 
-/// The sidebar pages. Snapshot mode walks through every case.
-enum SidebarItem: String, CaseIterable, Identifiable {
-    case all, starred
-
-    var id: String { rawValue }
-
-    var title: String {
-        switch self {
-        case .all: "All Items"
-        case .starred: "Starred"
-        }
-    }
-
-    var symbol: String {
-        switch self {
-        case .all: "tray"
-        case .starred: "star"
-        }
-    }
-}
-
-/// App-wide state that menus, toolbars, and views share.
-@Observable
-final class AppModel {
-    let container: ModelContainer
-    var sidebar: SidebarItem? = .all
-    var selection: PersistentIdentifier?
-    /// Settings reopens on the last tab. Test and snapshot runs leave it alone.
-    var settingsTab: SettingsTab = SettingsTab(rawValue: UserDefaults.standard.string(forKey: "settings.tab") ?? "") ?? .general {
-        didSet { if !Store.isOverridden { UserDefaults.standard.set(settingsTab.rawValue, forKey: "settings.tab") } }
-    }
+/// Reads and writes the pinned apps, in taskbar order.
+final class PinStore {
+    /// The context does not keep its container alive, so the store does.
+    private let container: ModelContainer
+    private var context: ModelContext { container.mainContext }
 
     init(container: ModelContainer) {
         self.container = container
     }
 
-    func addItem(title: String = "") {
-        let item = Item(title: ItemTitle.clean(title))
-        if sidebar == .starred { item.isStarred = true }
-        container.mainContext.insert(item)
-        selection = item.id
+    func load() -> [String] {
+        let all = (try? context.fetch(FetchDescriptor<PinnedApp>(sortBy: [SortDescriptor(\.position)]))) ?? []
+        return all.map(\.bundleID)
+    }
+
+    /// Replaces the saved list with `bundleIDs`, in that order.
+    func save(_ bundleIDs: [String]) {
+        let old = (try? context.fetch(FetchDescriptor<PinnedApp>())) ?? []
+        for pin in old { context.delete(pin) }
+        for (index, id) in bundleIDs.enumerated() {
+            context.insert(PinnedApp(bundleID: id, position: index))
+        }
+        try? context.save()
     }
 }
