@@ -9,21 +9,29 @@ enum SeedData {
     static let pinned = ["com.apple.finder", "com.apple.Safari", "com.apple.iCal"]
     static let safari = "com.apple.Safari"
 
+    /// Two made-up displays side by side: the main one and a secondary one to its right.
+    static let mainDisplay: UInt32 = 1
+    static let secondDisplay: UInt32 = 2
+    static let displays = [
+        BarDisplay(id: mainDisplay, frame: CGRect(x: 0, y: 0, width: 1440, height: 900), isMain: true),
+        BarDisplay(id: secondDisplay, frame: CGRect(x: 1440, y: 0, width: 1440, height: 900), isMain: false),
+    ]
+
     /// Finder (1 window), Safari (3), Mail (1), Notes (1, minimized), Terminal (2).
     static var windows: [WindowInfo] {
-        let frame = CGRect(x: 80, y: 80, width: 900, height: 600)
-        func window(_ id: UInt32, _ app: String, _ title: String, minimized: Bool = false) -> WindowInfo {
-            WindowInfo(id: id, pid: Int32(id / 10), bundleID: app, title: title, frame: frame, isMinimized: minimized)
+        func window(_ id: UInt32, _ app: String, _ title: String, minimized: Bool = false, second: Bool = false) -> WindowInfo {
+            let frame = CGRect(x: second ? 1520 : 80, y: 80, width: 900, height: 600)
+            return WindowInfo(id: id, pid: Int32(id / 10), bundleID: app, title: title, frame: frame, isMinimized: minimized)
         }
         return [
             window(11, "com.apple.finder", "Documents"),
             window(21, safari, "Apple"),
-            window(22, safari, "Swift.org"),
-            window(23, safari, "A very long page title that goes on well past the width of any thumbnail"),
+            window(22, safari, "Swift.org", second: true),
+            window(23, safari, "A very long page title that goes on well past the width of any thumbnail", second: true),
             window(31, "com.apple.mail", "Inbox"),
-            window(41, "com.apple.Notes", "Notes", minimized: true),
+            window(41, "com.apple.Notes", "Notes", minimized: true, second: true),
             window(51, "com.apple.Terminal", "zsh"),
-            window(52, "com.apple.Terminal", "ssh"),
+            window(52, "com.apple.Terminal", "ssh", second: true),
         ]
     }
 

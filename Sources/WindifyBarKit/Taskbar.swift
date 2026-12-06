@@ -70,6 +70,29 @@ public enum Taskbar {
         return result
     }
 
+    /// The index of the display that holds most of a window, or nil when the
+    /// window touches none of them.
+    public static func owner(of frame: CGRect, displays: [CGRect]) -> Int? {
+        var best: (index: Int, area: CGFloat)?
+        for (index, display) in displays.enumerated() {
+            let overlap = display.intersection(frame)
+            guard !overlap.isNull else { continue }
+            let area = overlap.width * overlap.height
+            if area > (best?.area ?? 0) { best = (index, area) }
+        }
+        return best?.index
+    }
+
+    /// The app icons of a secondary taskbar: only apps with a window on that
+    /// display, each with only its windows there. Order is the same as on the
+    /// main taskbar. Pinned apps with no window there are left out.
+    public static func secondaryEntries(display: Int, displays: [CGRect], pinned: [String], firstSeen: [String],
+                                        windows: [WindowInfo], activeBundleID: String?) -> [AppEntry] {
+        let here = windows.filter { owner(of: $0.frame, displays: displays) == display }
+        return entries(pinned: pinned, firstSeen: firstSeen, windows: here, activeBundleID: activeBundleID)
+            .filter(\.isRunning)
+    }
+
     /// Keeps the order apps first showed a window, and forgets apps that have none left.
     public static func firstSeen(previous: [String], windows: [WindowInfo]) -> [String] {
         let open = Set(windows.map(\.bundleID))

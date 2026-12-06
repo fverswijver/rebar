@@ -21,6 +21,8 @@ enum Snapshot {
         case barLarge = "bar-large"
         case barForcedDark = "bar-forced-dark"
         case settings
+        case barSecondary = "bar-secondary"
+        case flyoutSecondary = "flyout-secondary"
         case flyoutOne = "flyout-one"
         case flyoutMany = "flyout-many"
         case flyoutNoPermission = "flyout-no-permission"
@@ -28,7 +30,7 @@ enum Snapshot {
         case permissionsAllowed = "permissions-allowed"
     }
 
-    static func runIfRequested(model: TaskbarModel, permissions: Permissions, taskbar: NSWindow,
+    static func runIfRequested(model: TaskbarModel, permissions: Permissions, taskbar bars: TaskbarController,
                                permissionsWindow: PermissionsWindow, settingsWindow: AuxWindow<SettingsView>, flyout: FlyoutController) {
         let env = ProcessInfo.processInfo.environment
         guard let dir = env["APP_SNAPSHOT"], !dir.isEmpty else { return }
@@ -39,6 +41,7 @@ enum Snapshot {
             return
         }
         let only = env["APP_SNAPSHOT_PAGES"].map { Set($0.split(separator: ",").map(String.init)) }
+        guard let taskbar = bars.mainPanel else { return }
         Task {
             // A sleeping display gives screencapture nothing. Declaring user
             // activity wakes it; the assertion keeps it on until the run quits.
@@ -54,7 +57,8 @@ enum Snapshot {
             for mode in ["light", "dark"] {
                 NSApp.appearance = NSAppearance(named: mode == "light" ? .aqua : .darkAqua)
                 for page in Page.allCases where only?.contains(page.rawValue) ?? true {
-                    var window = taskbar
+                    var window: NSWindow = taskbar
+                    flyout.thumbnails.samples = true
                     model.closeFlyout()
                     try? await Task.sleep(for: .milliseconds(200))
                     model.entries.forEach { model.hover($0, false) }
@@ -93,6 +97,14 @@ enum Snapshot {
                             if page == .flyoutOne { model.hover(entry, true) } else { model.click(entry) }
                         }
                         window = flyout.panel
+                    case .barSecondary, .flyoutSecondary:
+                        bars.showSecondSample()
+                        model.apply(windows: SeedData.windows, active: SeedData.safari)
+                        window = bars.panels[SeedData.secondDisplay] ?? taskbar
+                        if page == .flyoutSecondary, let entry = model.entries(on: SeedData.secondDisplay).first(where: { $0.bundleID == SeedData.safari }) {
+                            model.click(entry, on: SeedData.secondDisplay)
+                            window = flyout.panel
+                        }
                     case .permissions, .permissionsAllowed:
                         permissions.override = page == .permissionsAllowed
                         permissionsWindow.show()
