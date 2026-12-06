@@ -87,6 +87,8 @@ enum Win11 {
     static let closeButton: CGFloat = 20
     static let titleFont = Font.system(size: 12)
     static let hoverDelay = Duration.milliseconds(400)
+    /// How long the pointer rests on an app icon before its thumbnails are captured ahead of time.
+    static let warmDelay = Duration.milliseconds(100)
     static let leaveDelay = Duration.milliseconds(200)
     static let peekDelay = Duration.milliseconds(500)
     static let peekDim = 0.45

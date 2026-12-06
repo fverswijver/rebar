@@ -15,6 +15,8 @@ final class Thumbnails {
     /// Windows a capture was tried for and gave nothing. Their card shows the app's icon.
     private(set) var failed: Set<UInt32> = []
     @ObservationIgnored private var warming: Task<Void, Never>?
+    /// How many times fresh pictures arrived: `WindifyBar --perf` counts them.
+    @ObservationIgnored private(set) var refreshes = 0
 
     /// Takes one picture of each window ahead of time: called when the
     /// pointer comes onto an app icon, so the pictures are there when the
@@ -25,6 +27,9 @@ final class Thumbnails {
         guard !ids.isEmpty else { return }
         warming?.cancel()
         warming = Task { [weak self] in
+            // A pointer only passing over on its way elsewhere captures nothing.
+            try? await Task.sleep(for: Win11.warmDelay)
+            guard !Task.isCancelled else { return }
             let fresh = await Self.capture(ids, maxHeight: Win11.thumbHeight * 2)
             guard !Task.isCancelled else { return }
             self?.merge(fresh, asked: ids)
@@ -63,9 +68,11 @@ final class Thumbnails {
     func keep(only ids: Set<UInt32>) {
         if images.keys.contains(where: { !ids.contains($0) }) { images = images.filter { ids.contains($0.key) } }
         failed.formIntersection(ids)
+        Task { await WindowHandles.shared.keep(only: ids) }
     }
 
     private func merge(_ fresh: [UInt32: CGImage], asked: [UInt32]) {
+        refreshes += 1
         for (id, image) in fresh { images[id] = image }
         let missing = Set(asked.filter { fresh[$0] == nil && images[$0] == nil })
         let next = failed.subtracting(fresh.keys).union(missing)
@@ -78,25 +85,43 @@ final class Thumbnails {
         return await capture([id], maxHeight: nil)[id]
     }
 
-    /// Captures each window on its own, without its shadow and whatever covers it.
-    private static func capture(_ ids: [UInt32], maxHeight: CGFloat?) async -> [UInt32: CGImage] {
-        guard let content = try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false) else { return [:] }
+    /// Captures each window on its own, without its shadow and whatever
+    /// covers it. Off the main thread, all windows at once.
+    @concurrent nonisolated static func capture(_ ids: [UInt32], maxHeight: CGFloat?) async -> [UInt32: CGImage] {
+        let handles = await WindowHandles.shared.find(ids)
         var result: [UInt32: CGImage] = [:]
-        for window in content.windows where ids.contains(window.windowID) {
-            let filter = SCContentFilter(desktopIndependentWindow: window)
-            let configuration = SCStreamConfiguration()
-            let points = window.frame.size
-            let factor = maxHeight.map { min(1, $0 / max(points.height, 1)) } ?? 1
-            let pixels = CGFloat(filter.pointPixelScale)
-            configuration.width = max(1, Int(points.width * factor * pixels))
-            configuration.height = max(1, Int(points.height * factor * pixels))
-            configuration.showsCursor = false
-            configuration.ignoreShadowsSingleWindow = true
-            if let image = try? await SCScreenshotManager.captureImage(contentFilter: filter, configuration: configuration) {
-                result[window.windowID] = image
+        await withTaskGroup(of: (UInt32, CGImage?).self) { group in
+            for id in ids {
+                guard let handle = handles[id] else { continue }
+                group.addTask {
+                    guard !Task.isCancelled else { return (id, nil) }
+                    let filter = SCContentFilter(desktopIndependentWindow: handle.window)
+                    let configuration = SCStreamConfiguration()
+                    // The handle's frame is as old as the handle: ask for the size the window has now.
+                    let points = size(of: id) ?? handle.window.frame.size
+                    let factor = maxHeight.map { min(1, $0 / max(points.height, 1)) } ?? 1
+                    let pixels = CGFloat(filter.pointPixelScale)
+                    configuration.width = max(1, Int(points.width * factor * pixels))
+                    configuration.height = max(1, Int(points.height * factor * pixels))
+                    configuration.showsCursor = false
+                    configuration.ignoreShadowsSingleWindow = true
+                    return (id, try? await SCScreenshotManager.captureImage(contentFilter: filter, configuration: configuration))
+                }
             }
+            for await (id, image) in group { result[id] = image }
         }
+        // A handle that gave nothing may be stale: the next capture asks for it again.
+        let lost = ids.filter { handles[$0] != nil && result[$0] == nil }
+        if !lost.isEmpty, !Task.isCancelled { await WindowHandles.shared.forget(lost) }
         return result
+    }
+
+    /// The window's size now, in points, from the window server.
+    private nonisolated static func size(of id: UInt32) -> CGSize? {
+        guard let list = CGWindowListCopyWindowInfo(.optionIncludingWindow, id) as? [[String: Any]],
+              let bounds = list.first?[kCGWindowBounds as String] as? NSDictionary,
+              let rect = CGRect(dictionaryRepresentation: bounds), rect.width > 0, rect.height > 0 else { return nil }
+        return rect.size
     }
 
     /// A drawn stand-in for a window: a title bar and a few lines.
@@ -115,5 +140,39 @@ final class Thumbnails {
             context.fill(CGRect(x: 32, y: size.height - 96 - CGFloat(line) * 40, width: size.width - 64 - CGFloat(line * 48), height: 16))
         }
         return context.makeImage()
+    }
+}
+
+/// ScreenCaptureKit's handles for windows, kept between captures: asking
+/// for the list of every window costs about 30 ms, a capture about 20.
+actor WindowHandles {
+    static let shared = WindowHandles()
+
+    /// `@unchecked Sendable`: an SCWindow is never changed after it is made.
+    struct Handle: @unchecked Sendable {
+        let window: SCWindow
+    }
+
+    private var known: [UInt32: Handle] = [:]
+
+    /// The handles of `ids`. Asks for the list only when one is not known yet.
+    func find(_ ids: [UInt32]) async -> [UInt32: Handle] {
+        if ids.contains(where: { known[$0] == nil }),
+           let content = try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false) {
+            // Only the asked windows are kept: the list holds hundreds.
+            let wanted = Set(ids)
+            for window in content.windows where wanted.contains(window.windowID) {
+                known[window.windowID] = Handle(window: window)
+            }
+        }
+        return known.filter { ids.contains($0.key) }
+    }
+
+    func forget(_ ids: [UInt32]) {
+        for id in ids { known[id] = nil }
+    }
+
+    func keep(only ids: Set<UInt32>) {
+        known = known.filter { ids.contains($0.key) }
     }
 }
