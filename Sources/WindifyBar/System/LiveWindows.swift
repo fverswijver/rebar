@@ -51,6 +51,9 @@ final class LiveWindows: WindowActing {
         var limit: CGFloat
     }
     private var nudging: Set<UInt32> = []
+    /// Apps that have shown a window, and since when each has had none.
+    private var hadWindow: Set<pid_t> = []
+    private var emptySince: [pid_t: Date] = [:]
 
     init(model: TaskbarModel) {
         self.model = model
@@ -120,6 +123,12 @@ final class LiveWindows: WindowActing {
             Task { @MainActor in
                 self?.model.apply(windows: windows, active: active)
                 self?.keepClear(windows)
+                self?.quitWindowless(apps, windows)
+            }
+        }
+        if let dock = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first {
+            scanner.badges(dock: dock.processIdentifier) { [weak self] badges in
+                Task { @MainActor in self?.model.setBadges(badges) }
             }
         }
     }
@@ -163,6 +172,61 @@ final class LiveWindows: WindowActing {
         NSRunningApplication(processIdentifier: pid)?.activate()
         scanner.newWindow(pid: pid) { [weak self] _ in
             Task { @MainActor in self?.scheduleScan() }
+        }
+    }
+
+    // MARK: - Quit on last window
+
+    /// Quits apps whose last window has been closed for a few seconds.
+    private func quitWindowless(_ apps: [AppRef], _ windows: [WindowInfo]) {
+        let settings = TaskbarSettings.shared
+        let here = Dictionary(grouping: windows, by: \.pid).mapValues(\.count)
+        let running = Set(apps.map(\.pid))
+        hadWindow = hadWindow.filter(running.contains).union(here.keys)
+        emptySince = emptySince.filter { running.contains($0.key) && here[$0.key] == nil }
+        guard settings.quitOnLastWindow else {
+            emptySince = [:]
+            return
+        }
+        let now = Date()
+        var waiting = false
+        for app in apps where hadWindow.contains(app.pid) && here[app.pid] == nil {
+            let elsewhere = Self.windowCount(pid: app.pid)
+            if elsewhere > 0 {
+                emptySince[app.pid] = nil
+                continue
+            }
+            let since = emptySince[app.pid] ?? now
+            emptySince[app.pid] = since
+            let candidate = QuitCandidate(hadWindow: true, windowsHere: 0, windowsElsewhere: elsewhere,
+                                          isKept: settings.keepRunning.contains(app.bundleID),
+                                          emptyFor: now.timeIntervalSince(since))
+            if QuitRule.shouldQuit(candidate) {
+                emptySince[app.pid] = nil
+                hadWindow.remove(app.pid)
+                NSRunningApplication(processIdentifier: app.pid)?.terminate()
+            } else if !candidate.isKept {
+                waiting = true
+            }
+        }
+        // Look again soon, so the app quits on time and not at the next poll.
+        if waiting {
+            Task {
+                try? await Task.sleep(for: .seconds(1))
+                scheduleScan()
+            }
+        }
+    }
+
+    /// The app's windows on any Space, counted from the window server:
+    /// Accessibility only lists the Spaces now showing.
+    private static func windowCount(pid: pid_t) -> Int {
+        let list = CGWindowListCopyWindowInfo([.optionAll, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+        return list.count { info in
+            guard info[kCGWindowOwnerPID as String] as? pid_t == pid, info[kCGWindowLayer as String] as? Int == 0,
+                  info[kCGWindowAlpha as String] as? Double ?? 1 > 0,
+                  let bounds = info[kCGWindowBounds as String] as? [String: Double] else { return false }
+            return bounds["Width"] ?? 0 >= 100 && bounds["Height"] ?? 0 >= 100
         }
     }
 

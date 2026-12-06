@@ -124,7 +124,31 @@ enum SelfTest {
             if let app = entry(SeedData.safari) { model.click(app, modifiers: .shift) }
             check("Shift-click asks for a new window", actions.log.last == "new window \(SeedData.safari)", actions.log.last ?? "")
 
+            // Jump menu, drag, badges
+            model.closeAll(SeedData.safari)
+            check("Close all windows closes each of the app's windows", Array(actions.log.suffix(3)) == ["close 21", "close 22", "close 23"], "\(actions.log.suffix(3))")
+            model.pin(mail); model.pin(notes)
+            model.apply(windows: SeedData.windows, active: SeedData.safari)
+            let names = model.entries.map(\.bundleID)
+            if let app = entry(mail), let index = names.firstIndex(of: mail) {
+                model.drag(app, translation: -44 * CGFloat(index), pitch: 44)
+                check("dragging an app icon moves it and its neighbours make room", model.entries.first?.bundleID == mail && model.dragging == mail)
+                model.click(app)
+                check("the end of a drag is not a click", actions.log.last == "close 23", actions.log.last ?? "")
+                model.endDrag()
+            }
+            check("a dragged pinned app keeps its place in the saved order", pins.load() == [mail, notes], "\(pins.load())")
+            try? await Task.sleep(for: .seconds(0.4))
+            model.unpin(mail); model.unpin(notes)
+            model.setBadges([mail: "3"])
+            check("an app's badge shows on its app icon", model.badges[mail] == "3")
+            check("a new badge on a background app asks for attention", model.attention.contains(mail))
+            model.apply(windows: SeedData.windows, active: mail)
+            check("attention ends when the app becomes active", !model.attention.contains(mail))
+            model.setBadges([:])
+
             let settings = TaskbarSettings.shared
+            check("quitting on the last window is on, and Finder is kept running", settings.quitOnLastWindow && settings.keepRunning == ["com.apple.finder"])
             check("the Size defaults to 125%", settings.scale == 1.25 && panel?.frame.height == 60, "\(panel?.frame.height ?? 0)")
             settings.scale = 1.5
             try? await Task.sleep(for: .seconds(0.3))

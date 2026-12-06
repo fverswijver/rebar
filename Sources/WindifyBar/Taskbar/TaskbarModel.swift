@@ -56,7 +56,16 @@ final class TaskbarModel {
 
     private let pins: PinStore
     private var windows: [WindowInfo] = []
-    private var firstSeen: [String] = []
+    /// Left to right on the main taskbar. Dragging an app icon changes it.
+    private var order: [String] = []
+    /// Each app's unread badge, and the apps that want attention.
+    private(set) var badges: [String: String] = [:]
+    private(set) var attention: Set<String> = []
+    /// The app icon being dragged, and how far it sits from its cell.
+    private(set) var dragging: String?
+    private(set) var dragOffset: CGFloat = 0
+    @ObservationIgnored private var dragStart = 0
+    @ObservationIgnored private var didDrag = false
     private var active: String?
     private var launching: Set<String> = []
 
@@ -70,19 +79,21 @@ final class TaskbarModel {
     func apply(windows: [WindowInfo], active: String?) {
         self.windows = windows
         self.active = active
-        firstSeen = Taskbar.firstSeen(previous: firstSeen, windows: windows)
+        if let active { attention.remove(active) }
         launching.subtract(windows.map(\.bundleID))
         rebuild()
     }
 
     private func rebuild() {
-        let next = Taskbar.entries(pinned: pinned, firstSeen: firstSeen, windows: windows,
+        order = Taskbar.order(previous: order, pinned: pinned, windows: windows)
+        let pins = Set(pinned)
+        let next = Taskbar.entries(order: order, pinned: pins, windows: windows,
                                    activeBundleID: active, launching: launching)
         if next != entries { entries = next }
         let frames = displays.map(\.frame)
         var others: [UInt32: [AppEntry]] = [:]
         for (index, display) in displays.enumerated() where !display.isMain {
-            others[display.id] = Taskbar.secondaryEntries(display: index, displays: frames, pinned: pinned, firstSeen: firstSeen,
+            others[display.id] = Taskbar.secondaryEntries(display: index, displays: frames, order: order, pinned: pins,
                                                           windows: windows, activeBundleID: active)
         }
         if others != secondary { secondary = others }
@@ -94,6 +105,8 @@ final class TaskbarModel {
 
     func click(_ entry: AppEntry, on display: UInt32? = nil, modifiers: NSEvent.ModifierFlags = []) {
         let display = display ?? mainDisplay
+        // The mouse-up that ends a drag is not a click.
+        guard !didDrag else { return }
         if modifiers.contains(.shift), entry.isRunning {
             closeFlyout()
             actions?.newWindow(of: entry)
@@ -147,6 +160,68 @@ final class TaskbarModel {
             closeFlyout()
             actions?.newWindow(of: entry)
         }
+    }
+
+    // MARK: - Jump menu
+
+    func newWindow(_ entry: AppEntry) {
+        closeFlyout()
+        actions?.newWindow(of: entry)
+    }
+
+    /// Closes every window of the app on the Spaces now showing.
+    func closeAll(_ bundleID: String) {
+        closeFlyout()
+        for window in windows where window.bundleID == bundleID { actions?.close(window) }
+    }
+
+    // MARK: - Drag to reorder
+
+    /// Moves the dragged app icon as the pointer crosses its neighbours.
+    func drag(_ entry: AppEntry, translation: CGFloat, pitch: CGFloat) {
+        guard let index = entries.firstIndex(where: { $0.bundleID == entry.bundleID }) else { return }
+        if dragging != entry.bundleID {
+            closeFlyout()
+            dragging = entry.bundleID
+            dragStart = index
+            didDrag = true
+        }
+        let target = min(max(dragStart + Int((translation / pitch).rounded()), 0), entries.count - 1)
+        if target != index {
+            order = Taskbar.moved(entries.map(\.bundleID), entry.bundleID, to: target)
+            rebuild()
+        }
+        dragOffset = translation - CGFloat(target - dragStart) * pitch
+    }
+
+    func endDrag() {
+        guard dragging != nil else { return }
+        dragging = nil
+        dragOffset = 0
+        // Pinned apps keep the order they were dragged into.
+        let pins = Set(pinned)
+        let next = order.filter(pins.contains)
+        if next != pinned {
+            pinned = next
+            self.pins.save(pinned)
+        }
+        Task {
+            try? await Task.sleep(for: .milliseconds(300))
+            didDrag = false
+        }
+    }
+
+    // MARK: - Badges
+
+    /// Takes each app's current badge. A badge that appears or changes on an
+    /// app in the background makes its app icon flash.
+    func setBadges(_ next: [String: String]) {
+        for (id, badge) in next where Attention.wants(old: badges[id], new: badge, isActive: id == active) {
+            attention.insert(id)
+        }
+        // Attention ends with the badge that asked for it.
+        attention = attention.filter { !(next[$0] ?? "").isEmpty }
+        if next != badges { badges = next }
     }
 
     // MARK: - Thumbnail picker
