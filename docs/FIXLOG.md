@@ -41,3 +41,9 @@ terminal has no Accessibility.
 Fix: `WindowRule.counts` also keeps a minimized dialog and any window that
 counted before and still exists.
 Rule: Never trust one Accessibility attribute to stay the same across a window's states; when a window goes missing, list the raw attributes first.
+
+## The view menu of All opened but its rows could not be clicked (2026-12-07)
+Symptom: the Category, Grid, List menu in Start opened, and clicks on its rows did nothing but close it.
+Cause: the menu was drawn inside the scrolling page, under the full-size layer that closes any open menu on a click. That layer took every click first. The account and power menus sat above it, so they worked.
+Fix: the view button reports where it is (`ViewMenuAnchor`), and `StartView` draws the menu above the closing layer.
+Rule: Draw every menu or popover of a panel above its click-to-close layer, never inside the content under it. Snapshots cannot catch this: try each new menu with a real click.

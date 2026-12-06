@@ -30,6 +30,17 @@ struct StartView: View {
             StartFooter()
         }
         .overlay { if start.menu != nil { dismissLayer } }
+        // Above the layer that closes menus, or its rows could not be clicked.
+        .overlayPreferenceValue(ViewMenuAnchor.self) { anchor in
+            GeometryReader { proxy in
+                if start.menu == .view, let anchor {
+                    let button = proxy[anchor]
+                    ViewMenu()
+                        .padding(.top, button.maxY + Win11.startMenuPad)
+                        .padding(.leading, button.maxX - Win11.startMenuWidth)
+                }
+            }
+        }
         .overlay(alignment: .bottomLeading) {
             if start.menu == .account {
                 StartMenuCard { ForEach([SystemCommand.lock, .signOut, .accountSettings], id: \.self) { CommandRow(command: $0) } }
