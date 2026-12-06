@@ -29,11 +29,11 @@ enum SelfTest {
         if CommandLine.arguments.contains("--after-restart") {
             check("pinned apps and their order survive a restart", model.pinned == restartPins, "\(model.pinned)")
             check("a pinned app shows after a restart with no windows", model.entries.map(\.bundleID) == restartPins)
-            check("the Size is kept after a restart", TaskbarSettings.shared.scale == 1.75, "\(TaskbarSettings.shared.scale)")
+            check("the Size is kept after a restart", TaskbarSettings.shared.scale == 1.37, "\(TaskbarSettings.shared.scale)")
             check("the Appearance is kept after a restart", TaskbarSettings.shared.appearance == .dark)
-            check("the Icon size is kept after a restart", TaskbarSettings.shared.iconSize == .large && Win11.icon == 36 * 1.75, "\(Win11.icon)")
+            check("the Icon size is kept after a restart", TaskbarSettings.shared.iconPoints == 35 && Win11.icon == 35 * 1.37, "\(Win11.icon)")
             check("the placed widgets and their order survive a restart", widgets.placed == ["media", "clock"], "\(widgets.placed)")
-            check("the taskbar starts at the saved Size", panel?.frame.height == 84, "\(panel?.frame.height ?? 0)")
+            check("the taskbar starts at the saved Size", panel?.frame.height == 66, "\(panel?.frame.height ?? 0)")
             check("the taskbar starts with the saved Appearance", panel?.appearance?.name == .darkAqua)
             print(failures == 0 ? "SELFTEST PASS \(count) checks" : "SELFTEST FAIL \(failures) of \(count) checks")
             finish(code: failures == 0 ? 0 : 1)
@@ -163,10 +163,13 @@ enum SelfTest {
             settings.appearance = .dark
             try? await Task.sleep(for: .seconds(0.3))
             check("Dark applies at once", panel?.appearance?.name == .darkAqua)
-            check("the Icon size defaults to Medium, 32 pt in a 40 pt cell at 100%", settings.iconSize == .medium && Win11.icon / Win11.scale == 32)
-            settings.iconSize = .large
-            check("Large makes the app icons 36 pt at 100%", Win11.icon / Win11.scale == 36)
-            settings.scale = 1.75
+            check("the Icon size defaults to 32 pt in a 40 pt cell at 100%", settings.iconPoints == 32 && Win11.icon / Win11.scale == 32)
+            settings.iconPoints = 35
+            check("a new Icon size applies at once: 35 pt at 100%", Win11.icon / Win11.scale == 35)
+            // Any point between 100% and 200%, not only the quarters.
+            settings.scale = 1.37
+            try? await Task.sleep(for: .seconds(0.3))
+            check("a Size between the old steps works, and the taskbar's height is whole points", panel?.frame.height == 66, "\(panel?.frame.height ?? 0)")
             // Left in the store for the --after-restart run.
             restartPins.forEach(model.pin)
 

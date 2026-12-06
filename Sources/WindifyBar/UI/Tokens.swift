@@ -7,15 +7,16 @@ enum Win11 {
     /// The Size setting: 1 is Windows 11's own size.
     static var scale: CGFloat { TaskbarSettings.shared.scale }
 
-    static var barHeight: CGFloat { 48 * scale }
+    /// Whole points, so the taskbar's edge stays sharp at any Size.
+    static var barHeight: CGFloat { (48 * scale).rounded() }
     /// One app icon's cell. Cell plus gap is the 44 pt pitch of Windows 11.
     static var cell: CGFloat { 40 * scale }
     static var cellMin: CGFloat { 28 * scale }
     static var cellGap: CGFloat { 4 * scale }
     static var cellRadius: CGFloat { 4 * scale }
     /// Mac icons carry their own margin, so 32 pt shows about 27 pt of art.
-    /// The Icon size setting picks 28, 32, or 36 pt at 100%.
-    static var icon: CGFloat { TaskbarSettings.shared.iconSize.points * scale }
+    /// The Icon size setting picks 24 to 38 pt at 100%.
+    static var icon: CGFloat { TaskbarSettings.shared.iconPoints * scale }
     static var pillHeight: CGFloat { 3 * scale }
     static var pillRunning: CGFloat { 6 * scale }
     static var pillActive: CGFloat { 16 * scale }

@@ -23,7 +23,7 @@ buttons in Settings and Permissions use Mac title case.
 | Taskbar settings | WindifyBar's Settings window ("Taskbar settings" in the menu, "Taskbar Settings" as the window title) | preferences, options |
 | Attention | An app icon flashing orange because its badge appeared or changed in the background | alert, notification |
 | Size | How large the taskbar and its app icons are, as a percentage of Windows 11's own size | scale, zoom |
-| Icon size | How large the app icons are inside the taskbar: Small, Medium, or Large | icon scale |
+| Icon size | How large the app icons are inside the taskbar, in points at 100% Size | icon scale |
 | Appearance | Whether the taskbar is light, dark, or follows the Mac (System) | theme, mode |
 | Widget | A small live tool on the right end of the main taskbar, such as the clock | gadget, tray item, applet |
 | Widget drawer | The panel that lists every available widget, opened with "Widgets…" | gallery, store, picker |
