@@ -40,4 +40,6 @@ final class RecordingActions: WindowActing {
     func minimize(_ window: WindowInfo) { log.append("minimize \(window.id)") }
     func restore(_ window: WindowInfo) { log.append("restore \(window.id)") }
     func open(bundleID: String) { log.append("open \(bundleID)") }
+    func close(_ window: WindowInfo) { log.append("close \(window.id)") }
+    func newWindow(of entry: AppEntry) { log.append("new window \(entry.bundleID)") }
 }

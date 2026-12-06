@@ -21,6 +21,28 @@ enum Win11 {
     static let pressScale: CGFloat = 0.86
     static let edge: CGFloat = 1
 
+    // The thumbnail picker. These do not follow the Size setting.
+    static let flyoutGap: CGFloat = 12
+    static let flyoutPad: CGFloat = 8
+    static let flyoutRadius: CGFloat = 8
+    static let cardWidth: CGFloat = 208
+    static let cardMinWidth: CGFloat = 120
+    static let cardPad: CGFloat = 8
+    static let cardHeader: CGFloat = 24
+    static let thumbHeight: CGFloat = 116
+    static let titleIcon: CGFloat = 16
+    static let closeButton: CGFloat = 20
+    static let titleFont = Font.system(size: 12)
+    static let hoverDelay = Duration.milliseconds(400)
+    static let leaveDelay = Duration.milliseconds(200)
+    static let peekDelay = Duration.milliseconds(500)
+    static let peekDim = 0.45
+    static let closeHover = Color(red: 0.77, green: 0.17, blue: 0.11)
+
+    static func thumbFill(_ scheme: ColorScheme) -> Color {
+        scheme == .dark ? Color.white.opacity(0.05) : Color.black.opacity(0.05)
+    }
+
     static let motion = Animation.easeOut(duration: 0.15)
     static let pulse = Animation.easeInOut(duration: 0.6).repeatForever(autoreverses: true)
 

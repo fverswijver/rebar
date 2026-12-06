@@ -14,7 +14,7 @@ enum SelfTest {
     private static var count = 0
     private static let restartPins = ["com.apple.Notes", "com.apple.finder", "com.apple.mail"]
 
-    static func runIfRequested(model: TaskbarModel, pins: PinStore) {
+    static func runIfRequested(model: TaskbarModel, pins: PinStore, flyout: FlyoutController) {
         guard requested else { return }
         // Print each line at once, so a crash keeps the lines before it.
         setvbuf(stdout, nil, _IOLBF, 0)
@@ -71,6 +71,44 @@ enum SelfTest {
 
             model.apply(windows: [], active: nil)
             check("with no windows and no pins the taskbar is empty", model.entries.isEmpty)
+            // Thumbnail picker
+            model.apply(windows: SeedData.windows, active: SeedData.safari)
+            let before = actions.log.count
+            if let app = entry(SeedData.safari) { model.click(app) }
+            try? await Task.sleep(for: .seconds(0.3))
+            check("a click on a multi-window app opens the picker and touches no window",
+                  model.flyout?.isPinned == true && actions.log.count == before && flyout.panel.isVisible)
+            check("the picker has one thumbnail per window", model.flyoutWindows.map(\.id) == [21, 22, 23])
+            model.hoverFlyout(true); model.hoverFlyout(false)
+            try? await Task.sleep(for: .seconds(0.5))
+            check("a picker opened by a click stays when the pointer leaves", model.flyout != nil)
+            if let window = model.flyoutWindows.last { model.pick(window) }
+            try? await Task.sleep(for: .seconds(0.2))
+            check("a click on a thumbnail focuses that window and closes the picker",
+                  actions.log.last == "focus 23" && model.flyout == nil && !flyout.panel.isVisible, actions.log.last ?? "")
+
+            if let app = entry(finder) { model.hover(app, true) }
+            check("hover does not open the picker at once", model.flyout == nil)
+            try? await Task.sleep(for: .seconds(0.6))
+            check("hover opens the picker after a moment", model.flyout?.bundleID == finder && model.flyout?.isPinned == false)
+            model.hoveredWindow = 11
+            model.middleClick()
+            check("a middle-click on a thumbnail closes that window", actions.log.last == "close 11", actions.log.last ?? "")
+            model.apply(windows: SeedData.windows.filter { $0.bundleID != finder }, active: SeedData.safari)
+            check("the picker closes when its last window is gone", model.flyout == nil)
+
+            model.apply(windows: SeedData.windows, active: SeedData.safari)
+            if let app = entry(SeedData.safari) { model.hover(app, true) }
+            try? await Task.sleep(for: .seconds(0.6))
+            if let app = entry(SeedData.safari) { model.hover(app, false) }
+            try? await Task.sleep(for: .seconds(0.4))
+            check("a hover picker closes after the pointer leaves", model.flyout == nil)
+
+            if let app = entry(SeedData.safari) { model.click(app, modifiers: .command) }
+            check("Command-click goes to the app's next window with no picker", actions.log.last == "focus 23" && model.flyout == nil, actions.log.last ?? "")
+            if let app = entry(SeedData.safari) { model.click(app, modifiers: .shift) }
+            check("Shift-click asks for a new window", actions.log.last == "new window \(SeedData.safari)", actions.log.last ?? "")
+
             let settings = TaskbarSettings.shared
             check("the Size defaults to 125%", settings.scale == 1.25 && panel?.frame.height == 60, "\(panel?.frame.height ?? 0)")
             settings.scale = 1.5

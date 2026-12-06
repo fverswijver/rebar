@@ -8,6 +8,8 @@ protocol WindowActing: AnyObject {
     func minimize(_ window: WindowInfo)
     func restore(_ window: WindowInfo)
     func open(bundleID: String)
+    func close(_ window: WindowInfo)
+    func newWindow(of entry: AppEntry)
 }
 
 /// The strip of the main display the taskbar reserves, in Accessibility
@@ -143,6 +145,20 @@ final class LiveWindows: WindowActing {
     func open(bundleID: String) {
         guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else { return }
         NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
+    }
+
+    func close(_ window: WindowInfo) {
+        scanner.close(window.id) { [weak self] _ in
+            Task { @MainActor in self?.scheduleScan() }
+        }
+    }
+
+    func newWindow(of entry: AppEntry) {
+        guard let pid = entry.windows.first?.pid else { return }
+        NSRunningApplication(processIdentifier: pid)?.activate()
+        scanner.newWindow(pid: pid) { [weak self] _ in
+            Task { @MainActor in self?.scheduleScan() }
+        }
     }
 
     // MARK: - Reserved strip

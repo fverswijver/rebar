@@ -14,7 +14,8 @@ Sidebar (the Dock replacement in use today). The macOS Dock stays hidden.
    - One window: click focuses it; click again when active minimizes it;
      click when minimized restores it.
    - Several windows: click opens the thumbnail picker, which stays until a
-     window is picked. Ctrl+click cycles the windows.
+     window is picked. Command-click cycles the windows (Control-click is a
+     right-click on a Mac).
    - Hover: live thumbnails with title, close button, and peek.
    - Middle-click or Shift+click opens a new window; middle-click a
      thumbnail closes that window.

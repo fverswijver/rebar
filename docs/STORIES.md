@@ -239,7 +239,8 @@ Depends: S-001
 Acceptance:
 - [snap] The permissions window lists Screen Recording with its state.
 - [snap] Without it, thumbnails show the app icon and window title on a plain card.
-Status: todo
+Check: [snap] lines pass. Needs a person: allow Screen Recording and see real window pictures.
+Status: doing
 
 ### S-012 Hover an icon to see window thumbnails
 As the user, I rest the pointer on a running app's icon and a flyout shows
@@ -250,7 +251,8 @@ Acceptance:
 - [snap] The flyout appears centered above the icon after 400 ms, one card per window, title and app icon on top.
 - [self] Thumbnails refresh at least once a second while the flyout is open.
 - [manual] Moving the pointer from the icon into the flyout keeps it open; leaving both closes it.
-Status: todo
+Check: [snap] passes with sample pictures; open and close timing passes in the self-test. Needs a person with Screen Recording allowed: live pictures that refresh.
+Status: doing
 
 ### S-013 Click a thumbnail to switch to that window
 As the user, I click a thumbnail and that exact window comes forward.
@@ -259,7 +261,8 @@ Depends: S-012
 Acceptance:
 - [self] Only the picked window is raised, and it is unminimized first if needed.
 - [self] The flyout closes after the click.
-Status: todo
+Check: [self] lines pass with recorded actions. Needs a person: the picked real window comes forward.
+Status: doing
 
 ### S-014 Click a multi-window icon to open the picker
 As the user, I click the icon of an app with several windows and the
@@ -269,7 +272,8 @@ Depends: S-013
 Acceptance:
 - [unit] Click on an app with two or more windows resolves to "open picker", never focus or minimize.
 - [manual] The picker stays open when the pointer leaves it; a click elsewhere or Escape closes it.
-Status: todo
+Check: [unit] and the self-test pass (stays open when the pointer leaves, closes on pick). Needs a person: Escape and a click elsewhere close it.
+Status: doing
 
 ### S-015 Close a window from its thumbnail
 As the user, I hover a thumbnail and click its close button, or
@@ -279,7 +283,8 @@ Depends: S-012
 Acceptance:
 - [snap] A close button shows in the hovered card's top-right corner, red on hover.
 - [self] The window closes and its card leaves the flyout; the flyout closes when no cards remain.
-Status: todo
+Check: the self-test covers close and middle-click with recorded actions. Needs a person: the close button shows on hover, red under the pointer, and a real window closes.
+Status: doing
 
 ### S-016 Peek at a window by hovering its thumbnail
 As the user, I hover a thumbnail and see that window at full size in
@@ -289,17 +294,19 @@ Depends: S-012
 Acceptance:
 - [manual] After 500 ms on a card, the window shows at its real position and other windows fade out.
 - [self] Moving off the card restores the previous view and focus.
-Status: todo
+Check: built as a dimmed overlay with the window's live picture at its real place; nothing is focused or moved. Needs a person with Screen Recording allowed.
+Status: doing
 
-### S-017 Ctrl+click to cycle an app's windows
-As the user, I Ctrl+click a multi-window icon and each click brings the
+### S-017 Command-click to cycle an app's windows
+As the user, I Command-click a multi-window icon and each click brings the
 app's next window forward.
 Screens: bar-active.png
 Depends: S-014
 Acceptance:
 - [unit] The cycle follows most-recently-used order and wraps.
-- [self] No picker opens on Ctrl+click.
-Status: todo
+- [self] No picker opens on Command-click.
+Check: [unit] and [self] pass. Built as Command-click: on a Mac, Control-click is a right-click and opens the jump menu. Needs a person: real windows cycle.
+Status: doing
 
 ## M3 Displays and Spaces
 

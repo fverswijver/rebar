@@ -96,6 +96,42 @@ nonisolated final class WindowScanner: @unchecked Sendable {
         }
     }
 
+    /// Presses the window's close button, as a click on it would.
+    func close(_ id: CGWindowID, completion: @escaping @Sendable (Bool) -> Void) {
+        queue.async { [self] in
+            guard let window = elements[id] else { return completion(false) }
+            var raw: CFTypeRef?
+            guard AXUIElementCopyAttributeValue(window, kAXCloseButtonAttribute as CFString, &raw) == .success,
+                  let raw, CFGetTypeID(raw) == AXUIElementGetTypeID() else { return completion(false) }
+            completion(AXUIElementPerformAction(raw as! AXUIElement, kAXPressAction as CFString) == .success)
+        }
+    }
+
+    /// Chooses the app's Command-N menu item, whatever it is called in the
+    /// app's language. False when the app has no such item.
+    func newWindow(pid: pid_t, completion: @escaping @Sendable (Bool) -> Void) {
+        queue.async { [self] in
+            let app = AXUIElementCreateApplication(pid)
+            AXUIElementSetMessagingTimeout(app, 0.5)
+            var raw: CFTypeRef?
+            guard AXUIElementCopyAttributeValue(app, kAXMenuBarAttribute as CFString, &raw) == .success,
+                  let raw, CFGetTypeID(raw) == AXUIElementGetTypeID(),
+                  let menus: [AXUIElement] = value(raw as! AXUIElement, kAXChildrenAttribute) else { return completion(false) }
+            // The first menu is the Apple menu.
+            for menu in menus.dropFirst() {
+                guard let lists: [AXUIElement] = value(menu, kAXChildrenAttribute), let list = lists.first,
+                      let items: [AXUIElement] = value(list, kAXChildrenAttribute) else { continue }
+                for item in items {
+                    guard let key: String = value(item, kAXMenuItemCmdCharAttribute), key == "N",
+                          let modifiers: Int = value(item, kAXMenuItemCmdModifiersAttribute), modifiers == 0,
+                          value(item, kAXEnabledAttribute) ?? true else { continue }
+                    return completion(AXUIElementPerformAction(item, kAXPressAction as CFString) == .success)
+                }
+            }
+            completion(false)
+        }
+    }
+
     /// Shrinks a window to `shrunk`. If the app refuses and the window still
     /// reaches below `limit`, moves it up instead, not above `top`. Reports
     /// the frame the window ended with.

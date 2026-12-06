@@ -43,6 +43,7 @@ struct TaskbarView: View {
             }
             Win11.barEdge(scheme).frame(height: Win11.edge)
         }
+        .onTapGesture { model.closeFlyout() }
         .contextMenu {
             Button("Taskbar settings") { model.showSettings() }
             Button("Permissions…") { model.showPermissions() }
@@ -65,7 +66,7 @@ struct AppIconCell: View {
     private var name: String { AppCatalog.shared.name(for: entry.bundleID) }
 
     var body: some View {
-        Button { model.click(entry) } label: {
+        Button { model.click(entry, modifiers: NSEvent.modifierFlags) } label: {
             Image(nsImage: AppCatalog.shared.icon(for: entry.bundleID))
                 .resizable()
                 .interpolation(.high)
@@ -73,8 +74,15 @@ struct AppIconCell: View {
         }
         .buttonStyle(CellButtonStyle(size: size, fill: fill, stroke: entry.isActive ? Win11.cellStroke(scheme) : .clear))
         .overlay(alignment: .bottom) { indicator }
-        .onHover { hovering = $0 }
-        .help(name)
+        .onHover { inside in
+            hovering = inside
+            model.hover(entry, inside)
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).midX } action: { middle in
+            model.anchors[entry.bundleID] = middle
+        }
+        // A running app shows its thumbnails instead of a tooltip, as on Windows 11.
+        .help(entry.isRunning ? "" : name)
         .contextMenu {
             if model.isPinned(entry.bundleID) {
                 Button("Unpin from taskbar") { model.unpin(entry.bundleID) }
