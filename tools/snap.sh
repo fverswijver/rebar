@@ -9,6 +9,8 @@ store=/tmp/WindifyBar-test.store
 shots=/tmp/WindifyBar-shots
 # A crashed run leaves saved window state, and the next launch would wait on a "reopen windows?" alert.
 rm -rf ~/Library/Saved\ Application\ State/com.verswfi.windifybar.savedState
+# Test runs keep their settings in their own defaults domain. Start it empty.
+defaults delete com.verswfi.windifybar.test >/dev/null 2>&1
 # Seed data only fills an empty store, so start from nothing.
 rm -f $store $store-shm $store-wal
 rm -rf $shots

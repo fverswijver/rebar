@@ -23,10 +23,15 @@ enum SelfTest {
             finish(code: 1)
             return
         }
+        let panel = NSApp.windows.first { $0 is TaskbarPanel }
         // Second run of tools/selftest.sh: the pin the first run left must still be there.
         if CommandLine.arguments.contains("--after-restart") {
             check("pinned apps and their order survive a restart", model.pinned == restartPins, "\(model.pinned)")
             check("a pinned app shows after a restart with no windows", model.entries.map(\.bundleID) == restartPins)
+            check("the Size is kept after a restart", TaskbarSettings.shared.scale == 1.75, "\(TaskbarSettings.shared.scale)")
+            check("the Appearance is kept after a restart", TaskbarSettings.shared.appearance == .dark)
+            check("the taskbar starts at the saved Size", panel?.frame.height == 84, "\(panel?.frame.height ?? 0)")
+            check("the taskbar starts with the saved Appearance", panel?.appearance?.name == .darkAqua)
             print(failures == 0 ? "SELFTEST PASS \(count) checks" : "SELFTEST FAIL \(failures) of \(count) checks")
             finish(code: failures == 0 ? 0 : 1)
             return
@@ -66,6 +71,17 @@ enum SelfTest {
 
             model.apply(windows: [], active: nil)
             check("with no windows and no pins the taskbar is empty", model.entries.isEmpty)
+            let settings = TaskbarSettings.shared
+            check("the Size defaults to 125%", settings.scale == 1.25 && panel?.frame.height == 60, "\(panel?.frame.height ?? 0)")
+            settings.scale = 1.5
+            try? await Task.sleep(for: .seconds(0.3))
+            check("a new Size resizes the taskbar at once", panel?.frame.height == 72, "\(panel?.frame.height ?? 0)")
+            check("the reserved strip follows the Size", ReservedStrip.main.map { $0.display.height - $0.limit } == 72)
+            check("the Appearance defaults to System", settings.appearance == .system && panel?.appearance == nil)
+            settings.appearance = .dark
+            try? await Task.sleep(for: .seconds(0.3))
+            check("Dark applies at once", panel?.appearance?.name == .darkAqua)
+            settings.scale = 1.75
             // Left in the store for the --after-restart run.
             restartPins.forEach(model.pin)
 

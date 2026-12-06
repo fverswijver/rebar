@@ -44,6 +44,7 @@ struct TaskbarView: View {
             Win11.barEdge(scheme).frame(height: Win11.edge)
         }
         .contextMenu {
+            Button("Taskbar settings") { model.showSettings() }
             Button("Permissions…") { model.showPermissions() }
             Divider()
             Button("Quit WindifyBar") { NSApp.terminate(nil) }

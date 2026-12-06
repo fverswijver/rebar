@@ -27,6 +27,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private(set) var permissions = Permissions()
     private var taskbar: TaskbarController!
     private var permissionsWindow: PermissionsWindow!
+    private let settingsWindow = AuxWindow(title: "Taskbar Settings") { SettingsView() }
     private var live: LiveWindows?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -37,6 +38,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model = TaskbarModel(pins: pins)
         permissionsWindow = PermissionsWindow(permissions: permissions)
         model.showPermissions = { [weak self] in self?.permissionsWindow.show() }
+        model.showSettings = { [weak self] in self?.settingsWindow.show() }
         taskbar = TaskbarController(model: model)
 
         if Store.isOverridden {
@@ -57,7 +59,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         taskbar.show()
 
-        Snapshot.runIfRequested(model: model, permissions: permissions, taskbar: taskbar.panel, permissionsWindow: permissionsWindow)
+        Snapshot.runIfRequested(model: model, permissions: permissions, taskbar: taskbar.panel,
+                                permissionsWindow: permissionsWindow, settingsWindow: settingsWindow)
         SelfTest.runIfRequested(model: model, pins: pins)
     }
 

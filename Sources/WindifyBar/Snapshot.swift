@@ -18,11 +18,15 @@ enum Snapshot {
         case barActive = "bar-active"
         case barLaunching = "bar-launching"
         case barCrowded = "bar-crowded"
+        case barLarge = "bar-large"
+        case barForcedDark = "bar-forced-dark"
+        case settings
         case permissions
         case permissionsAllowed = "permissions-allowed"
     }
 
-    static func runIfRequested(model: TaskbarModel, permissions: Permissions, taskbar: NSWindow, permissionsWindow: PermissionsWindow) {
+    static func runIfRequested(model: TaskbarModel, permissions: Permissions, taskbar: NSWindow,
+                               permissionsWindow: PermissionsWindow, settingsWindow: AuxWindow<SettingsView>) {
         let env = ProcessInfo.processInfo.environment
         guard let dir = env["APP_SNAPSHOT"], !dir.isEmpty else { return }
         // Snapshots never run against the real database or real windows.
@@ -43,11 +47,14 @@ enum Snapshot {
             try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
             try? await Task.sleep(for: .seconds(1))
             let pinned = model.pinned
+            let saved = (TaskbarSettings.shared.scale, TaskbarSettings.shared.appearance)
             for mode in ["light", "dark"] {
                 NSApp.appearance = NSAppearance(named: mode == "light" ? .aqua : .darkAqua)
                 for page in Page.allCases where only?.contains(page.rawValue) ?? true {
                     var window = taskbar
                     pinned.forEach(model.pin)
+                    TaskbarSettings.shared.scale = 1
+                    TaskbarSettings.shared.appearance = .system
                     switch page {
                     case .barEmpty:
                         pinned.forEach(model.unpin)
@@ -61,6 +68,16 @@ enum Snapshot {
                         if let safari = model.entries.first(where: { $0.bundleID == SeedData.safari }) { model.click(safari) }
                     case .barCrowded:
                         model.apply(windows: crowd, active: SeedData.safari)
+                    case .barLarge:
+                        TaskbarSettings.shared.scale = 1.5
+                        model.apply(windows: SeedData.windows, active: SeedData.safari)
+                    case .barForcedDark:
+                        TaskbarSettings.shared.appearance = .dark
+                        model.apply(windows: SeedData.windows, active: SeedData.safari)
+                    case .settings:
+                        TaskbarSettings.shared.scale = TaskbarSettings.defaultSize
+                        settingsWindow.show()
+                        window = settingsWindow.window ?? taskbar
                     case .permissions, .permissionsAllowed:
                         permissions.override = page == .permissionsAllowed
                         permissionsWindow.show()
@@ -69,8 +86,10 @@ enum Snapshot {
                     try? await Task.sleep(for: .seconds(0.8))
                     capture(window, to: "\(dir)/\(page.rawValue)-\(mode).png")
                     permissionsWindow.window?.orderOut(nil)
+                    settingsWindow.window?.orderOut(nil)
                 }
             }
+            (TaskbarSettings.shared.scale, TaskbarSettings.shared.appearance) = saved
             print("SNAPSHOT done \(dir)")
             NSApp.terminate(nil)
         }

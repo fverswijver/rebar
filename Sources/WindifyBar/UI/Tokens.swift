@@ -1,19 +1,23 @@
 import SwiftUI
 
-/// Sizes, colors, and timing of the Windows 11 taskbar. Views read these and
+/// Sizes, colors, and timing of the Windows 11 taskbar. Sizes are given at
+/// 100% and follow the Size setting. Views read these and
 /// never hard-code a number or a gray.
 enum Win11 {
-    static let barHeight: CGFloat = 48
+    /// The Size setting: 1 is Windows 11's own size.
+    static var scale: CGFloat { TaskbarSettings.shared.scale }
+
+    static var barHeight: CGFloat { 48 * scale }
     /// One app icon's cell. Cell plus gap is the 44 pt pitch of Windows 11.
-    static let cell: CGFloat = 40
-    static let cellMin: CGFloat = 28
-    static let cellGap: CGFloat = 4
-    static let cellRadius: CGFloat = 4
+    static var cell: CGFloat { 40 * scale }
+    static var cellMin: CGFloat { 28 * scale }
+    static var cellGap: CGFloat { 4 * scale }
+    static var cellRadius: CGFloat { 4 * scale }
     /// Mac icons carry their own margin, so 28 pt shows about 24 pt of art.
-    static let icon: CGFloat = 28
-    static let pillHeight: CGFloat = 3
-    static let pillRunning: CGFloat = 6
-    static let pillActive: CGFloat = 16
+    static var icon: CGFloat { 28 * scale }
+    static var pillHeight: CGFloat { 3 * scale }
+    static var pillRunning: CGFloat { 6 * scale }
+    static var pillActive: CGFloat { 16 * scale }
     static let pressScale: CGFloat = 0.86
     static let edge: CGFloat = 1
 
