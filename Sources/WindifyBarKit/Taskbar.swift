@@ -52,21 +52,44 @@ public enum Taskbar {
     /// window gets an icon only when it is pinned.
     public static func entries(pinned: [String], firstSeen: [String], windows: [WindowInfo],
                                activeBundleID: String?, launching: Set<String> = []) -> [AppEntry] {
+        entries(order: pinned + firstSeen, pinned: Set(pinned), windows: windows,
+                activeBundleID: activeBundleID, launching: launching)
+    }
+
+    /// The app icons in the taskbar's own order, which the user can change by
+    /// dragging. An app shows when it has a window or is pinned.
+    public static func entries(order: [String], pinned: Set<String>, windows: [WindowInfo],
+                               activeBundleID: String?, launching: Set<String> = []) -> [AppEntry] {
         let byApp = Dictionary(grouping: windows, by: \.bundleID)
-        func entry(_ id: String, pinned: Bool) -> AppEntry {
+        var seen = Set<String>()
+        return (order + byApp.keys.sorted()).compactMap { id in
+            guard seen.insert(id).inserted else { return nil }
             let own = byApp[id] ?? []
-            return AppEntry(bundleID: id, isPinned: pinned, isActive: id == activeBundleID && !own.isEmpty,
+            guard !own.isEmpty || pinned.contains(id) else { return nil }
+            return AppEntry(bundleID: id, isPinned: pinned.contains(id), isActive: id == activeBundleID && !own.isEmpty,
                             isLaunching: own.isEmpty && launching.contains(id), windows: own)
         }
-        var seen = Set<String>()
-        var result: [AppEntry] = []
-        for id in pinned where seen.insert(id).inserted {
-            result.append(entry(id, pinned: true))
+    }
+
+    /// The taskbar's order after a change in windows or pins: what was there
+    /// stays in place, apps with no window and no pin leave, new pins and
+    /// newly opened apps join at the end.
+    public static func order(previous: [String], pinned: [String], windows: [WindowInfo]) -> [String] {
+        let keep = Set(pinned).union(windows.map(\.bundleID))
+        var result: [String] = []
+        var known = Set<String>()
+        for id in previous + pinned + windows.map(\.bundleID) where keep.contains(id) && known.insert(id).inserted {
+            result.append(id)
         }
-        let unpinned = firstSeen + byApp.keys.sorted()
-        for id in unpinned where byApp[id] != nil && seen.insert(id).inserted {
-            result.append(entry(id, pinned: false))
-        }
+        return result
+    }
+
+    /// The order after dragging one app icon to another place.
+    public static func moved(_ order: [String], _ id: String, to index: Int) -> [String] {
+        guard let from = order.firstIndex(of: id) else { return order }
+        var result = order
+        result.remove(at: from)
+        result.insert(id, at: min(max(index, 0), result.count))
         return result
     }
 
@@ -88,9 +111,14 @@ public enum Taskbar {
     /// main taskbar. Pinned apps with no window there are left out.
     public static func secondaryEntries(display: Int, displays: [CGRect], pinned: [String], firstSeen: [String],
                                         windows: [WindowInfo], activeBundleID: String?) -> [AppEntry] {
+        secondaryEntries(display: display, displays: displays, order: pinned + firstSeen, pinned: Set(pinned),
+                         windows: windows, activeBundleID: activeBundleID)
+    }
+
+    public static func secondaryEntries(display: Int, displays: [CGRect], order: [String], pinned: Set<String>,
+                                        windows: [WindowInfo], activeBundleID: String?) -> [AppEntry] {
         let here = windows.filter { owner(of: $0.frame, displays: displays) == display }
-        return entries(pinned: pinned, firstSeen: firstSeen, windows: here, activeBundleID: activeBundleID)
-            .filter(\.isRunning)
+        return entries(order: order, pinned: pinned, windows: here, activeBundleID: activeBundleID).filter(\.isRunning)
     }
 
     /// Keeps the order apps first showed a window, and forgets apps that have none left.
@@ -128,5 +156,46 @@ public enum Click {
         guard entry.windows.count == 1 else { return .openPicker }
         if first.isMinimized { return .restore(first.id) }
         return entry.isActive ? .minimize(first.id) : .focus(first.id)
+    }
+}
+
+/// What the taskbar knows about a running app when it decides whether to quit it.
+public struct QuitCandidate: Equatable, Sendable {
+    /// The app showed a window at some point, so it is not still launching
+    /// and is not an app that never has windows.
+    public var hadWindow: Bool
+    /// Standard windows on the Spaces now showing, minimized ones included.
+    public var windowsHere: Int
+    /// Windows on any other Space, full screen ones included.
+    public var windowsElsewhere: Int
+    /// On the Keep running list.
+    public var isKept: Bool
+    /// How long the app has had no window anywhere.
+    public var emptyFor: TimeInterval
+
+    public init(hadWindow: Bool, windowsHere: Int, windowsElsewhere: Int, isKept: Bool, emptyFor: TimeInterval) {
+        self.hadWindow = hadWindow
+        self.windowsHere = windowsHere
+        self.windowsElsewhere = windowsElsewhere
+        self.isKept = isKept
+        self.emptyFor = emptyFor
+    }
+}
+
+/// An app quits when its last window has been closed for a few seconds, as on Windows.
+public enum QuitRule {
+    public static let delay: TimeInterval = 3
+
+    public static func shouldQuit(_ app: QuitCandidate) -> Bool {
+        app.hadWindow && !app.isKept && app.windowsHere == 0 && app.windowsElsewhere == 0 && app.emptyFor >= delay
+    }
+}
+
+/// Decides when an app's unread badge counts as asking for attention.
+public enum Attention {
+    /// A badge that appears or changes while the app is not the active one.
+    public static func wants(old: String?, new: String?, isActive: Bool) -> Bool {
+        guard !isActive, let new, !new.isEmpty else { return false }
+        return new != old
     }
 }

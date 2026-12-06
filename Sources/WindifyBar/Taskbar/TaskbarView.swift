@@ -66,6 +66,7 @@ struct AppIconCell: View {
     let size: CGFloat
     @State private var hovering = false
     @State private var pulsing = false
+    @State private var flashing = false
 
     private var name: String { AppCatalog.shared.name(for: entry.bundleID) }
 
@@ -87,11 +88,29 @@ struct AppIconCell: View {
         }
         // A running app shows its thumbnails instead of a tooltip, as on Windows 11.
         .help(entry.isRunning ? "" : name)
+        .overlay(alignment: .bottomTrailing) { badge }
+        .scaleEffect(isDragged ? Win11.liftScale : 1)
+        .offset(x: isDragged ? model.dragOffset : 0) // grid: ok follows the pointer while dragging
+        .zIndex(isDragged ? 1 : 0)
+        .simultaneousGesture(reorder)
         .contextMenu {
+            Button(name) {
+                if entry.isRunning { model.newWindow(entry) } else { model.click(entry, on: display) }
+            }
+            Divider()
             if model.isPinned(entry.bundleID) {
                 Button("Unpin from taskbar") { model.unpin(entry.bundleID) }
             } else {
                 Button("Pin to taskbar") { model.pin(entry.bundleID) }
+            }
+            if entry.isRunning {
+                Button(entry.windows.count == 1 ? "Close window" : "Close all windows") { model.closeAll(entry.bundleID) }
+            }
+        }
+        .onChange(of: wantsAttention, initial: true) { _, wants in
+            flashing = false
+            if wants && !reduceMotion {
+                withAnimation(Win11.flash) { flashing = true }
             }
         }
         .accessibilityLabel(name)
@@ -104,7 +123,35 @@ struct AppIconCell: View {
         }
     }
 
+    private var isDragged: Bool { model.dragging == entry.bundleID }
+    private var wantsAttention: Bool { model.attention.contains(entry.bundleID) }
+
+    /// Only the main taskbar's app icons can be dragged to a new place.
+    private var reorder: some Gesture {
+        DragGesture(minimumDistance: display == model.mainDisplay ? Win11.dragStart : .infinity)
+            .onChanged { model.drag(entry, translation: $0.translation.width, pitch: size + Win11.cellGap) }
+            .onEnded { _ in model.endDrag() }
+    }
+
+    @ViewBuilder
+    private var badge: some View {
+        if let text = model.badges[entry.bundleID], !text.isEmpty {
+            Text(text)
+                .font(Win11.badgeFont)
+                .foregroundStyle(.white)
+                .lineLimit(1)
+                .padding(.horizontal, Win11.badgeHeight / 4)
+                .frame(minWidth: Win11.badgeHeight, minHeight: Win11.badgeHeight)
+                .background(Win11.badgeFill, in: Capsule())
+                .padding(Win11.cellGap)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+    }
+
     private var fill: Color {
+        // Reduce Motion: steady orange, no flashing.
+        if wantsAttention { return Win11.attention.opacity(reduceMotion || flashing ? 1 : 0.3) }
         if entry.isActive { return Win11.cellActive(scheme) }
         return hovering ? Win11.cellHover(scheme) : .clear
     }
@@ -123,9 +170,11 @@ struct AppIconCell: View {
 
     /// What VoiceOver reads after the app's name.
     private var status: String {
+        if wantsAttention { return "wants attention" }
         if entry.isLaunching { return "opening" }
         guard entry.isRunning else { return "not running" }
-        let count = entry.windows.count == 1 ? "1 window" : "\(entry.windows.count) windows"
+        var count = entry.windows.count == 1 ? "1 window" : "\(entry.windows.count) windows"
+        if let badge = model.badges[entry.bundleID], !badge.isEmpty { count += ", badge \(badge)" }
         if entry.windows.allSatisfy(\.isMinimized) { return "\(count), minimized" }
         return entry.isActive ? "\(count), active" : "\(count), running"
     }

@@ -22,6 +22,9 @@ enum Snapshot {
         case barForcedDark = "bar-forced-dark"
         case settings
         case barSecondary = "bar-secondary"
+        case barBadge = "bar-badge"
+        case barAttention = "bar-attention"
+        case barDrag = "bar-drag"
         case flyoutSecondary = "flyout-secondary"
         case flyoutOne = "flyout-one"
         case flyoutMany = "flyout-many"
@@ -60,6 +63,8 @@ enum Snapshot {
                     var window: NSWindow = taskbar
                     flyout.thumbnails.samples = true
                     model.closeFlyout()
+                    model.endDrag()
+                    model.setBadges([:])
                     try? await Task.sleep(for: .milliseconds(200))
                     model.entries.forEach { model.hover($0, false) }
                     pinned.forEach(model.pin)
@@ -97,6 +102,16 @@ enum Snapshot {
                             if page == .flyoutOne { model.hover(entry, true) } else { model.click(entry) }
                         }
                         window = flyout.panel
+                    case .barBadge, .barAttention:
+                        model.apply(windows: SeedData.windows, active: SeedData.safari)
+                        model.setBadges(page == .barBadge ? [:] : ["com.apple.mail": "2"])
+                        model.apply(windows: SeedData.windows, active: page == .barBadge ? "com.apple.mail" : SeedData.safari)
+                        model.setBadges(["com.apple.mail": "3", "com.apple.finder": "128"])
+                    case .barDrag:
+                        model.apply(windows: SeedData.windows, active: nil)
+                        if let mail = model.entries.first(where: { $0.bundleID == "com.apple.mail" }) {
+                            model.drag(mail, translation: -70, pitch: Win11.cell + Win11.cellGap)
+                        }
                     case .barSecondary, .flyoutSecondary:
                         bars.showSecondSample()
                         model.apply(windows: SeedData.windows, active: SeedData.safari)

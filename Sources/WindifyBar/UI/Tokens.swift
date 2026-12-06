@@ -21,6 +21,14 @@ enum Win11 {
     static let pressScale: CGFloat = 0.86
     static let edge: CGFloat = 1
 
+    static var badgeHeight: CGFloat { 12 * scale }
+    static var badgeFont: Font { .system(size: 8 * scale, weight: .semibold) }
+    static let badgeFill = Color(red: 0.77, green: 0.17, blue: 0.11)
+    static let attention = Color(red: 0.93, green: 0.55, blue: 0.16).opacity(0.75)
+    static let flash = Animation.easeInOut(duration: 0.35).repeatCount(7, autoreverses: true)
+    static let liftScale: CGFloat = 1.12
+    static let dragStart: CGFloat = 6
+
     // The thumbnail picker. These do not follow the Size setting.
     static let flyoutGap: CGFloat = 12
     static let flyoutPad: CGFloat = 8

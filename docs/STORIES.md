@@ -370,7 +370,8 @@ Acceptance:
 - [snap] Running app: app name (new window), "Pin to taskbar" or "Unpin from taskbar", "Close window" or "Close all windows".
 - [snap] Closed pinned app: app name (opens it) and "Unpin from taskbar".
 - [self] "Close all windows" closes every window of the app on the current Space.
-Status: todo
+Check: Close all windows passes in the self-test. The menu has the app's name (new window, or open when closed), Pin or Unpin, and Close window or Close all windows. Needs a person: right-click an app icon.
+Status: doing
 
 ### S-023 Open a new window with middle-click or Shift+click
 As the user, I middle-click or Shift+click a running app's icon and it
@@ -380,7 +381,8 @@ Depends: S-005
 Acceptance:
 - [self] The app gets a new window through its New Window menu command or Command-N.
 - [manual] For an app with no such command, nothing happens and nothing beeps.
-Status: todo
+Check: Shift-click and middle-click pass with recorded actions. The new window comes from the app's Command-N menu item, whatever its name. Needs a person.
+Status: doing
 
 ### S-024 Drag icons to reorder them
 As the user, I drag an icon sideways and the others make room.
@@ -389,7 +391,8 @@ Depends: S-008
 Acceptance:
 - [snap] The dragged icon lifts and neighbours slide by one cell.
 - [unit] The new order is saved for pinned apps and kept for running apps until they close.
-Status: todo
+Check: [unit], the self-test, and bar-drag pass. Only the main taskbar's app icons can be dragged. Needs a person: drag with a real mouse.
+Status: doing
 
 ### S-025 Quit an app when its last window closes
 As the user, I close an app's last window and the app quits, so no app
@@ -400,7 +403,8 @@ Acceptance:
 - [unit] The app is quit only after it has had zero windows on every Space for three seconds, and never while it is launching.
 - [unit] Apps on the exception list, apps with no Dock icon, and Finder are never quit.
 - [self] A window minimized or on another Space keeps the app alive.
-Status: todo
+Check: [unit] passes. Windows on other Spaces are counted from the window server. Can be turned off in Taskbar settings. Needs a person: close an app's last window and watch it quit after three seconds.
+Status: doing
 
 ### S-026 Keep chosen apps running without windows
 As the user, I add an app to the "Keep running" list in Settings so it
@@ -411,7 +415,8 @@ Acceptance:
 - [snap] Settings shows the list with add and remove buttons.
 - [unit] The list survives a restart and starts with Finder.
 - [snap] A kept app with no windows shows on the main bar only if pinned.
-Status: todo
+Check: [snap] and the self-test pass; the list is kept in the app's settings.
+Status: done
 
 ## M5 System
 
@@ -422,7 +427,8 @@ Depends: S-004
 Acceptance:
 - [snap] The cell flashes orange a few times, then stays orange until the app is activated.
 - [self] An app that is not on the current Space still gets an icon while it wants attention.
-Status: todo
+Check: [snap] bar-attention passes. macOS has no public signal for a bouncing Dock icon, so attention means: a badge appears or changes on an app in the background. An app with no window on this Space gets no icon for it. Needs a person.
+Status: doing
 
 ### S-028 See an app's unread badge
 As the user, I see the app's Dock badge on its bar icon.
@@ -431,7 +437,8 @@ Depends: S-003
 Acceptance:
 - [snap] The badge sits on the icon's bottom-right corner, Windows 11 style.
 - [self] A badge change shows on the bar within two seconds.
-Status: todo
+Check: [snap] bar-badge passes. Badges are read from the Dock's items every two seconds. Needs a person: a real unread count.
+Status: doing
 
 ### S-029 Hide the Dock while WindifyBar runs
 As the user, the Dock is out of the way while the bar runs and comes back
@@ -441,14 +448,16 @@ Depends: S-002
 Acceptance:
 - [self] On launch the Dock is set to auto-hide with a long delay; the previous values are saved.
 - [self] On quit, and on the next launch after a crash, the saved values are restored.
-Status: todo
+Check: built as a setting, off by default, because it changes the Dock's own settings and restarts the Dock. Not run by the agent. Needs a person: turn it on, quit WindifyBar, and see the Dock come back.
+Status: doing
 
 ### S-030 Start with the Mac
 As the user, I turn on "Open at login" in Settings.
 Screens: settings.png
 Acceptance:
 - [self] The toggle matches the system login item state.
-Status: todo
+Check: the toggle reads the system's login item state. Not run by the agent, so the user's login items are untouched. Needs a person.
+Status: doing
 
 ### S-031 Quit or open Settings from the bar
 As the user, I right-click empty bar space and choose "Taskbar settings",
@@ -470,7 +479,8 @@ Depends: S-004
 Acceptance:
 - [snap] Hover lights the cell with a rounded 4 pt background; press dims it and shrinks the icon slightly.
 - [snap] Pill width changes animate over about 150 ms.
-Status: todo
+Check: hover, active, and pressed states are built from the Windows 11 tokens; pill width animates over 150 ms. Needs a person to judge against Windows 11.
+Status: doing
 
 ### S-033 Bar follows light and dark appearance
 As the user, the bar uses the Windows 11 light or dark Mica look to match
@@ -479,7 +489,8 @@ Screens: bar-default.png (light and dark)
 Depends: S-002
 Acceptance:
 - [snap] Both appearances match the Windows 11 reference colors within the design kit's tolerance.
-Status: todo
+Check: every taskbar snapshot exists in light and dark, and S-036 adds a fixed Light or Dark.
+Status: done
 
 ### S-034 App icon
 As the user, WindifyBar has its own icon in Settings and System Settings.

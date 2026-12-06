@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 import Testing
 @testable import WindifyBarKit
 
@@ -113,4 +114,42 @@ func filtersSecondary() {
     #expect(Click.resolve(main[2]) == .openPicker)
     #expect(second[1].windows.map(\.id) == [2])
     #expect(Click.resolve(second[1]) == .minimize(2))
+}
+
+@Test("Dragging an app icon changes the order, and the order survives window changes")
+func reorders() {
+    let order = ["a", "b", "c", "d"]
+    #expect(Taskbar.moved(order, "a", to: 2) == ["b", "c", "a", "d"])
+    #expect(Taskbar.moved(order, "d", to: 0) == ["d", "a", "b", "c"])
+    #expect(Taskbar.moved(order, "b", to: 99) == ["a", "c", "d", "b"])
+    #expect(Taskbar.moved(order, "x", to: 0) == order)
+    // "b" closes and is not pinned, "e" opens, pinned "c" stays where it was dragged.
+    let next = Taskbar.order(previous: ["d", "c", "a", "b"], pinned: ["c"], windows: [window(1, "a"), window(2, "d"), window(3, "e")])
+    #expect(next == ["d", "c", "a", "e"])
+    let entries = Taskbar.entries(order: next, pinned: ["c"], windows: [window(1, "a"), window(2, "d"), window(3, "e")], activeBundleID: nil)
+    #expect(entries.map(\.bundleID) == ["d", "c", "a", "e"])
+    #expect(entries[1].isPinned && !entries[1].isRunning)
+}
+
+@Test("An app quits only after its last window has been gone everywhere for three seconds")
+func quitsOnLastWindow() {
+    func app(had: Bool = true, here: Int = 0, elsewhere: Int = 0, kept: Bool = false, empty: TimeInterval = 3) -> QuitCandidate {
+        QuitCandidate(hadWindow: had, windowsHere: here, windowsElsewhere: elsewhere, isKept: kept, emptyFor: empty)
+    }
+    #expect(QuitRule.shouldQuit(app()))
+    #expect(!QuitRule.shouldQuit(app(empty: 2.9)))
+    #expect(!QuitRule.shouldQuit(app(had: false)))
+    #expect(!QuitRule.shouldQuit(app(here: 1)))
+    #expect(!QuitRule.shouldQuit(app(elsewhere: 1)))
+    #expect(!QuitRule.shouldQuit(app(kept: true)))
+}
+
+@Test("A new or changed badge on an app in the background asks for attention")
+func detectsAttention() {
+    #expect(Attention.wants(old: nil, new: "1", isActive: false))
+    #expect(Attention.wants(old: "1", new: "2", isActive: false))
+    #expect(!Attention.wants(old: "2", new: "2", isActive: false))
+    #expect(!Attention.wants(old: nil, new: "1", isActive: true))
+    #expect(!Attention.wants(old: "1", new: nil, isActive: false))
+    #expect(!Attention.wants(old: "1", new: "", isActive: false))
 }

@@ -28,6 +28,7 @@ nonisolated final class WindowScanner: @unchecked Sendable {
     private var elements: [CGWindowID: AXUIElement] = [:]
     private var observers: [pid_t: AXObserver] = [:]
     private var watched: Set<CGWindowID> = []
+    private var bundleIDs: [URL: String] = [:]
 
     private static let appNotifications = [
         kAXWindowCreatedNotification, kAXFocusedWindowChangedNotification, kAXMainWindowChangedNotification,
@@ -93,6 +94,27 @@ nonisolated final class WindowScanner: @unchecked Sendable {
             guard let window = elements[id] else { return completion(false) }
             let value: CFBoolean = minimized ? kCFBooleanTrue : kCFBooleanFalse
             completion(AXUIElementSetAttributeValue(window, kAXMinimizedAttribute as CFString, value) == .success)
+        }
+    }
+
+    /// Each app's unread badge, read from the Dock's own items. The Dock
+    /// knows every badge even while it is hidden.
+    func badges(dock: pid_t, completion: @escaping @Sendable ([String: String]) -> Void) {
+        queue.async { [self] in
+            let app = AXUIElementCreateApplication(dock)
+            AXUIElementSetMessagingTimeout(app, 0.5)
+            var result: [String: String] = [:]
+            let lists: [AXUIElement] = value(app, kAXChildrenAttribute) ?? []
+            for list in lists {
+                let items: [AXUIElement] = value(list, kAXChildrenAttribute) ?? []
+                for item in items {
+                    guard let label: String = value(item, "AXStatusLabel"), !label.isEmpty,
+                          let url: URL = value(item, kAXURLAttribute) else { continue }
+                    if bundleIDs[url] == nil { bundleIDs[url] = Bundle(url: url)?.bundleIdentifier ?? "" }
+                    if let id = bundleIDs[url], !id.isEmpty { result[id] = label }
+                }
+            }
+            completion(result)
         }
     }
 

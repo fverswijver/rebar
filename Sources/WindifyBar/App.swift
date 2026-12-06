@@ -59,6 +59,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 self?.permissionsWindow.closeIfDone()
             }
             permissions.startWatching()
+            DockHider.sync()
+            trackDock()
             // Screen Recording only improves thumbnails, so only Accessibility opens the window by itself.
             if !permissions.accessibility { permissionsWindow.show() }
         }
@@ -69,10 +71,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         SelfTest.runIfRequested(model: model, pins: pins, flyout: flyout, taskbar: taskbar)
     }
 
+    /// Hides or shows the Dock when the setting changes.
+    private func trackDock() {
+        withObservationTracking {
+            _ = TaskbarSettings.shared.hideDock
+        } onChange: { [weak self] in
+            Task { @MainActor in
+                DockHider.sync()
+                self?.trackDock()
+            }
+        }
+    }
+
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
     /// The self-test's result becomes the exit code, after a normal quit.
     func applicationWillTerminate(_ notification: Notification) {
+        DockHider.restore()
         if SelfTest.requested { exit(SelfTest.exitCode) }
     }
 }
