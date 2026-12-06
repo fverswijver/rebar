@@ -709,13 +709,231 @@ Acceptance:
 Check: snapshot and self-test lines pass (2026-12-07); the user tried it on 2026-12-07.
 Status: done
 
+## M8 Start
+
+From the user's idea on 2026-12-07. A Start button at the left of the app
+icons opens Start, built to look like the Windows 11 Start menu of the 2025
+redesign: one scrolling page with Pinned, Recommended, and All, and a
+bottom bar with the account and the power button. Ends with: the user
+opens apps and recent files from Start, and can turn the Start button off.
+
+Decided with the user: Start has no search box and no keyboard shortcut.
+The user opens apps by name with Raycast on the Windows key, and WindifyBar
+leaves that key alone. The Start button shows WindifyBar's own icon; a
+setting swaps it for the Windows 11 logo.
+
+Seed data for snapshots: six apps pinned to Start, six recommended items
+(four files, two recently added apps), and about thirty apps in All across
+five categories.
+
+### S-051 See the Start button on the taskbar
+As the user, I see a Start button at the left of the app icons on every
+taskbar. It shows WindifyBar's icon.
+Screens: bar-start.png, bar-start-large.png, bar-secondary.png
+Acceptance:
+- [snap] The Start button is the first cell of the centered group, the same size as an app icon, with no indicator.
+- [snap] It has the same hover and pressed states as an app icon, and follows Size and Icon size.
+- [snap] Each secondary taskbar has its own Start button.
+- [unit] The centered group stays centered with the Start button counted in, and still clears the widgets.
+- [snap] VoiceOver and the tooltip call it "Start".
+Status: todo
+
+### S-052 Click the Start button to open and close Start
+As the user, I click the Start button and Start opens above it. A second
+click, Escape, or a click anywhere else closes it.
+Screens: start-default.png, bar-start-open.png
+Depends: S-051
+Acceptance:
+- [snap] Start is a rounded panel centered on the display, just above the taskbar, with the taskbar's material and the Appearance setting.
+- [snap] From top to bottom: Pinned, Recommended, All, then a bottom bar. No search box.
+- [snap] While Start is open, the Start button shows its pressed-in state.
+- [self] A second click on the Start button, Escape, a click outside, or opening an app from Start closes it.
+- [self] Opening Start closes the thumbnail picker and any widget popup, and the other way round.
+- [self] Start opens on the display whose Start button was clicked.
+- [manual] Start slides up and fades in, and closes the same way in reverse; with Reduce Motion it appears at once. The first frame shows within 100 ms of the click.
+- [manual] Start never takes focus from the app in front.
+Status: todo
+
+### S-053 Open a pinned app from Start
+As the user, I click an app under Pinned and it opens, or comes to the
+front when it is already running.
+Screens: start-default.png, start-pinned-empty.png
+Depends: S-052
+Acceptance:
+- [snap] Pinned is a grid of app icons with the name under each, two lines at most, centered.
+- [snap] A cell has Windows 11's hover and pressed states.
+- [self] A click opens the app, or focuses it when it is running, and closes Start.
+- [snap] With nothing pinned, Pinned says how to pin an app.
+- [unit] On a fresh install, Pinned starts with the apps pinned to the taskbar.
+Status: todo
+
+### S-054 Pin an app to Start
+As the user, I right-click an app on the taskbar or in All and choose
+"Pin to Start". The app appears at the end of Pinned.
+Screens: start-default.png, jump-menu.png, start-app-menu.png
+Depends: S-053
+Acceptance:
+- [self] The jump menu of an app icon has "Pin to Start", or "Unpin from Start" when it is pinned.
+- [self] Right-clicking an app in All shows "Pin to Start" and "Pin to taskbar", each turned into its unpin form when it applies.
+- [unit] Pins to Start are their own list: pinning to Start does not pin to the taskbar.
+- [unit] A new pin goes to the end, and an app is never pinned twice.
+- [manual] The pins survive a restart.
+Status: todo
+
+### S-055 Unpin an app from Start
+As the user, I right-click a pinned app in Start and choose "Unpin from
+Start".
+Screens: start-app-menu.png
+Depends: S-054
+Acceptance:
+- [snap] The menu of a pinned app has "Unpin from Start", then "Pin to taskbar" or "Unpin from taskbar".
+- [self] The app leaves Pinned at once, and the cells after it move up.
+- [unit] A pinned app that is no longer installed is left out of Pinned.
+Status: todo
+
+### S-056 Drag pinned apps to reorder them
+As the user, I drag an app in Pinned to another place.
+Screens: start-pinned-drag.png
+Depends: S-053
+Acceptance:
+- [snap] The dragged cell follows the pointer, and the other cells move aside to show where it will land.
+- [unit] Dropping inserts the app at that place and keeps the order of the others.
+- [self] A drag that ends outside Pinned puts the app back.
+- [manual] The order survives a restart.
+Status: todo
+
+### S-057 Show all pinned apps
+As the user, with more pinned apps than fit in two rows, I click "Show
+all" to see every one, and "Show less" to go back to two rows.
+Screens: start-default.png, start-pinned-all.png
+Depends: S-053
+Acceptance:
+- [snap] Pinned shows two rows. "Show all" sits at the right of its header only when more apps are pinned than fit.
+- [self] "Show all" grows Pinned to every row and turns into "Show less".
+- [unit] The number of apps in two rows follows the width of Start.
+- [manual] The choice survives closing and reopening Start.
+Status: todo
+
+### S-058 Open a recent file from Recommended
+As the user, I see the files I opened last under Recommended, and click
+one to open it.
+Screens: start-default.png, start-recommended-empty.png
+Depends: S-052
+Acceptance:
+- [snap] Recommended is two columns of three rows: the file's icon, its name, and when it was last opened ("2h ago", "Yesterday at 14:10").
+- [unit] The six most recently opened files of the user come first to last by time. Apps, folders, and files inside Library or hidden folders are left out.
+- [self] A click opens the file in its default app and closes Start.
+- [self] Right-clicking a file offers "Open file location", which shows it in the Finder, and "Remove from list".
+- [unit] A file removed from the list stays out until it is opened again.
+- [snap] With no recent files, Recommended says so in one line and takes one row.
+- [manual] The list on the real Mac matches the files the user opened last, and is up to date each time Start opens.
+Status: todo
+
+### S-059 See recently added apps in Recommended
+As the user, I see an app I installed in the last week in Recommended,
+marked "Recently added".
+Screens: start-default.png
+Depends: S-058
+Acceptance:
+- [snap] A recently added app shows its icon, its name, and "Recently added" where a file shows its time.
+- [unit] Apps added to the Applications folders in the last seven days count, two at most, newest first, ahead of the files.
+- [self] A click opens the app and closes Start.
+Status: todo
+
+### S-060 Browse every app under All
+As the user, I scroll down in Start to All and see every app on the Mac,
+grouped by category. I click an app to open it.
+Screens: start-all-category.png
+Depends: S-052
+Acceptance:
+- [snap] All shows one card per category (such as Productivity, Developer Tools, Utilities), each with the icons of its first apps.
+- [self] A click on an icon in a card opens that app. A click on a card with more apps than it shows opens the whole category.
+- [unit] All lists every app in the Applications folders, the user's included, once each. The category comes from the app itself; apps without one go under Other.
+- [unit] Categories with fewer than three apps go under Other.
+- [self] Start scrolls as one page: Pinned and Recommended scroll away above All. Reopening Start starts at the top.
+- [manual] An app installed or removed while WindifyBar runs shows up or goes without a restart.
+Status: todo
+
+### S-061 Switch All between Category, Grid, and List
+As the user, I choose how All is shown from the view menu in its header.
+Screens: start-all-category.png, start-all-grid.png, start-all-list.png, start-all-view-menu.png
+Depends: S-060
+Acceptance:
+- [snap] The header of All has a view menu with Category, Grid, and List, and a check mark on the current one.
+- [snap] Grid shows every app as an icon with its name, A to Z, under letter headers.
+- [snap] List shows one app per row, A to Z, under letter headers.
+- [unit] Names sort the way the Finder sorts them, and apps starting with a digit or symbol go under "#".
+- [manual] The view survives a restart.
+Status: todo
+
+### S-062 Lock the Mac or log out from the account button
+As the user, I click my name at the left of Start's bottom bar and choose
+"Lock" or "Sign out".
+Screens: start-default.png, start-account-menu.png
+Depends: S-052
+Acceptance:
+- [snap] The bottom bar shows the Mac account's picture and full name at the left.
+- [snap] The menu has "Lock", "Sign out", and "Change account settings".
+- [self] Each item sends its command and closes Start. In test runs the command is only recorded.
+- [manual] "Lock" shows the lock screen. "Sign out" shows the Mac's own confirmation. "Change account settings" opens Users & Groups in System Settings.
+Status: todo
+
+### S-063 Sleep, restart, or shut down from the power button
+As the user, I click the power button at the right of Start's bottom bar
+and choose "Sleep", "Restart", or "Shut down".
+Screens: start-default.png, start-power-menu.png
+Depends: S-052
+Acceptance:
+- [snap] The power button sits at the right of the bottom bar. Its menu lists "Sleep", "Shut down", and "Restart", in Windows 11's order.
+- [self] Each item sends its command and closes Start. In test runs the command is only recorded.
+- [manual] "Restart" and "Shut down" show the Mac's own confirmation, so open documents are never lost.
+- [manual] If macOS asks for permission to send these commands and the user refuses, the menu says so.
+Status: todo
+
+### S-064 Turn the Start button off
+As the user, I turn off "Show Start button" in Taskbar settings and the
+Start button leaves every taskbar.
+Screens: settings.png, bar-default.png
+Depends: S-051
+Acceptance:
+- [snap] Taskbar Settings has a Start section with "Show Start button", on by default.
+- [self] With it off, no taskbar has a Start button, the app icons re-center, and an open Start closes.
+- [self] With it off, the jump menu has no "Pin to Start".
+- [manual] The choice survives a restart.
+Status: todo
+
+### S-065 Use the Windows logo as the Start button
+As the user, I turn on "Use the Windows logo" in Taskbar settings, and the
+Start button shows the Windows 11 logo in place of WindifyBar's icon.
+Screens: settings.png, bar-start-windows.png
+Depends: S-064
+Acceptance:
+- [snap] The Start section has "Use the Windows logo", off by default, and dimmed while "Show Start button" is off.
+- [snap] With it on, the Start button shows the four blue squares of Windows 11 at Windows 11's size, in light and dark.
+- [self] The Start button changes at once on every taskbar.
+- [manual] The choice survives a restart.
+Status: todo
+
+### S-066 Hide Recommended
+As the user, I turn off "Show Recommended" in Taskbar settings, and Start
+shows Pinned and All only.
+Screens: settings.png, start-no-recommended.png
+Depends: S-058
+Acceptance:
+- [snap] The Start section has "Show Recommended", on by default.
+- [snap] With it off, Start has no Recommended section and All moves up.
+- [self] With it off, WindifyBar does not look for recent files.
+Status: todo
+
 ## Dropped
 - Accounts, sync, sharing, analytics, onboarding tour: one user, one Mac.
 - Windows jump list of recent files and tasks: needs per-app integrations.
+- Search box in Start and a keyboard shortcut for Start: the user opens apps by name with Raycast on the Windows key.
+- Phone Link panel, Microsoft account and OneDrive in the account menu, promoted apps in Recommended: they exist for the vendor.
 
 ## Later
 - Overflow chevron when app icons do not fit even at the smallest cell size.
-- Start button, launcher, and search.
+- Start: folders in Pinned, a More page for Recommended, the Start button's own right-click menu, and a choice of which folders show next to the power button.
 - Tray area and show-desktop corner.
 - Media widget for apps other than Music and Spotify (browsers, other players): needs a private-framework workaround the user chose not to rely on.
 - Widgets on secondary taskbars; more widgets (weather, battery, system stats).
