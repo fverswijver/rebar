@@ -31,6 +31,11 @@ Sidebar (the Dock replacement in use today). The macOS Dock stays hidden.
 4. **Show attention.** The icon flashes orange when an app asks for
    attention and shows the app's unread badge.
 
+5. **Add widgets to the taskbar (added after version one).** Opt-in, on
+   the main taskbar's right end, placed and removed by dragging from a
+   drawer. First two: a clock with a calendar and events, and a media
+   player for Music and Spotify.
+
 ## Data
 - PinnedApp: bundle id, position.
 - QuitException: bundle id (apps not quit on last window).
@@ -50,6 +55,8 @@ under it get nudged up so nothing sits behind it.
 - Accessibility: read, focus, minimize, close, and move other apps' windows.
 - Screen Recording: live window thumbnails.
 - Login item: starts with the Mac.
+- Calendar access: events in the clock's calendar (widgets).
+- Automation for Music and Spotify: the media widget (widgets).
 - Hides the Dock while running, restores it on quit (decided by the agent).
 
 ## Reference
@@ -63,7 +70,7 @@ Own parts, not Apple's. Mac app icons as they are.
 
 ## Not in version one
 - Start button, launcher, and search.
-- Clock, tray area, and show-desktop corner (the menu bar keeps these).
+- Tray area and show-desktop corner (the menu bar keeps these).
 - Number shortcuts (Win+1 style).
 - Auto-hide, left alignment, top or side placement.
 - "All Spaces" mode, and never-combine or labelled buttons.
