@@ -31,6 +31,48 @@ enum Win11 {
     static let liftScale: CGFloat = 1.12
     static let dragStart: CGFloat = 6
 
+    // Widgets on the taskbar. These follow the Size setting.
+    static var widgetGap: CGFloat { 4 * scale }
+    /// Between the last widget and the taskbar's right edge, and between app icons and widgets.
+    static var widgetPad: CGFloat { 8 * scale }
+    static var widgetInset: CGFloat { 8 * scale }
+    static var clockWidth: CGFloat { 84 * scale }
+    static var widgetFont: Font { .system(size: 12 * scale) }
+    static var widgetTitleFont: Font { .system(size: 12 * scale, weight: .medium) }
+    static var widgetSubFont: Font { .system(size: 11 * scale) }
+    static var mediaIconCell: CGFloat { 32 * scale }
+    static var mediaIcon: CGFloat { 24 * scale }
+    static var mediaText: CGFloat { 112 * scale }
+    static var mediaIdleText: CGFloat { 84 * scale }
+    static var mediaButton: CGFloat { 28 * scale }
+    static var mediaSymbol: Font { .system(size: 12 * scale, weight: .medium) }
+    static var dropZone: CGFloat { 120 * scale }
+    static func mediaWidth(idle: Bool) -> CGFloat {
+        mediaIconCell + (idle ? mediaIdleText : mediaText) + widgetGap + 3 * mediaButton
+    }
+    /// How far above the taskbar a dragged widget still counts as on it.
+    static let dropSlack: CGFloat = 24
+    static let dragFade = 0.35
+    static let dimmed = 0.35
+
+    // Widget popups (drawer, calendar, media). These do not follow the Size setting.
+    static let popupPad: CGFloat = 16
+    static let popupRadius: CGFloat = 8
+    static let drawerCard: CGFloat = 264
+    static let drawerPreview: CGFloat = 64
+    static let dayCell: CGFloat = 40
+    static let calendarWidth: CGFloat = 7 * dayCell
+    static let dayRow: CGFloat = 36
+    static let dayMark: CGFloat = 28
+    static let eventDot: CGFloat = 4
+    static let eventBar: CGFloat = 4
+    static let eventRow: CGFloat = 32
+    static let eventsShown = 4
+    static let artwork: CGFloat = 96
+    static let mediaPopup: CGFloat = 360
+    static let popupButton: CGFloat = 28
+    static let popupFade: TimeInterval = 0.14
+
     // The thumbnail picker. These do not follow the Size setting.
     static let flyoutGap: CGFloat = 12
     static let flyoutPad: CGFloat = 8

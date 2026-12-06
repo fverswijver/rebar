@@ -30,6 +30,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let settingsWindow = AuxWindow(title: "Taskbar Settings") { SettingsView() }
     private var live: LiveWindows?
     private var flyout: FlyoutController!
+    private var widgets: WidgetStore!
+    private var popups: WidgetPopups!
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         if CommandLine.arguments.contains("--windows") { return WindowDump.run() }
@@ -37,10 +39,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let pins = PinStore(container: container)
         if SeedData.isRequested, Store.isOverridden, pins.load().isEmpty { pins.save(SeedData.pinned) }
         model = TaskbarModel(pins: pins)
-        permissionsWindow = PermissionsWindow(permissions: permissions)
+        widgets = WidgetStore(widgets: WidgetRegistry.make(host: WidgetHost(bringForward: { [weak self] id in
+            self?.model.bringForward(id)
+        })))
+        permissionsWindow = PermissionsWindow(permissions: permissions, widgets: widgets)
         model.showPermissions = { [weak self] in self?.permissionsWindow.show() }
         model.showSettings = { [weak self] in self?.settingsWindow.show() }
-        taskbar = TaskbarController(model: model)
+        taskbar = TaskbarController(model: model, widgets: widgets)
+        widgets.barFrame = { [weak self] in self?.taskbar.mainPanel?.frame ?? .zero }
+        widgets.willOpenPopup = { [weak self] in self?.model.closeFlyout() }
+        popups = WidgetPopups(store: widgets)
         flyout = FlyoutController(model: model) { [weak self] display in self?.taskbar.frame(on: display) ?? .zero }
         flyout.thumbnails.samples = Store.isOverridden
 
@@ -69,8 +77,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         taskbar.show()
 
         Snapshot.runIfRequested(model: model, permissions: permissions, taskbar: taskbar,
-                                permissionsWindow: permissionsWindow, settingsWindow: settingsWindow, flyout: flyout)
-        SelfTest.runIfRequested(model: model, pins: pins, flyout: flyout, taskbar: taskbar)
+                                permissionsWindow: permissionsWindow, settingsWindow: settingsWindow, flyout: flyout,
+                                widgets: widgets, popups: popups)
+        SelfTest.runIfRequested(model: model, pins: pins, flyout: flyout, taskbar: taskbar, widgets: widgets, popups: popups)
     }
 
     /// Hides or shows the Dock when the setting changes.

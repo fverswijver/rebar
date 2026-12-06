@@ -64,6 +64,8 @@ extension Permissions {
 /// button that opens the right pane of System Settings.
 struct PermissionsView: View {
     @Environment(Permissions.self) private var permissions
+    /// Permissions that widgets need, each listed by its own widget.
+    var widgets: WidgetStore?
 
     var body: some View {
         Form {
@@ -76,6 +78,10 @@ struct PermissionsView: View {
                     yes: "Thumbnails show what is in each window.",
                     no: "Not allowed. Without it, thumbnails show the app's icon in place of the window.",
                     isDefault: permissions.accessibility) { permissions.openScreenRecordingSettings() }
+                ForEach(widgets?.all.compactMap(\.permission) ?? [], id: \.title) { extra in
+                    row(extra.title, symbol: extra.symbol, allowed: extra.allowed, yes: extra.yes, no: extra.no,
+                        isDefault: false, button: extra.button, open: extra.ask)
+                }
             } footer: {
                 if !permissions.allAllowed {
                     Text("In System Settings, turn on WindifyBar under Privacy & Security. This window updates by itself; macOS may ask to reopen WindifyBar for Screen Recording.")
@@ -91,15 +97,15 @@ struct PermissionsView: View {
 
 extension PermissionsView {
     private func row(_ title: String, symbol: String, allowed: Bool, yes: String, no: String,
-                     isDefault: Bool, open: @escaping () -> Void) -> some View {
+                     isDefault: Bool, button: String = "Open System Settings", open: @escaping () -> Void) -> some View {
         LabeledContent {
             if allowed {
                 Label("Allowed", systemImage: "checkmark.circle.fill")
                     .foregroundStyle(.secondary)
             } else if isDefault {
-                Button("Open System Settings", action: open).keyboardShortcut(.defaultAction)
+                Button(button, action: open).keyboardShortcut(.defaultAction)
             } else {
-                Button("Open System Settings", action: open)
+                Button(button, action: open)
             }
         } label: {
             Label {
@@ -116,15 +122,17 @@ extension PermissionsView {
 /// Shows the Permissions window, and closes it once everything is allowed.
 final class PermissionsWindow {
     private let permissions: Permissions
+    private let widgets: WidgetStore
     private(set) var window: NSWindow?
 
-    init(permissions: Permissions) {
+    init(permissions: Permissions, widgets: WidgetStore) {
         self.permissions = permissions
+        self.widgets = widgets
     }
 
     func show() {
         if window == nil {
-            let host = NSHostingController(rootView: PermissionsView().environment(permissions))
+            let host = NSHostingController(rootView: PermissionsView(widgets: widgets).environment(permissions))
             let window = NSWindow(contentViewController: host)
             window.title = "Permissions"
             window.styleMask = [.titled, .closable]

@@ -290,6 +290,19 @@ final class TaskbarModel {
         }
     }
 
+    /// Brings an app forward by its bundle id, as the Media widget's player icon does:
+    /// focus a window, restore a minimized one, or open the app.
+    func bringForward(_ bundleID: String) {
+        let own = windows.filter { $0.bundleID == bundleID }
+        if let window = own.first(where: { !$0.isMinimized }) {
+            actions?.focus(window)
+        } else if let window = own.first {
+            actions?.restore(window)
+        } else {
+            actions?.open(bundleID: bundleID)
+        }
+    }
+
     // MARK: - Pins
 
     func isPinned(_ bundleID: String) -> Bool { pinned.contains(bundleID) }

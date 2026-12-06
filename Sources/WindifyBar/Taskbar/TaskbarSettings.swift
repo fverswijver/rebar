@@ -89,6 +89,11 @@ final class TaskbarSettings {
         didSet { defaults.set(hideDock, forKey: "system.hideDock") }
     }
 
+    /// The widgets on the main taskbar, left to right. None until the user adds one.
+    var widgets: [String] {
+        didSet { defaults.set(widgets, forKey: "widgets.placed") }
+    }
+
     /// What the Dock's own settings were before WindifyBar hid it.
     @ObservationIgnored var savedDock: [String: Any]? {
         get { defaults.dictionary(forKey: "system.savedDock") }
@@ -104,6 +109,7 @@ final class TaskbarSettings {
         quitOnLastWindow = defaults.object(forKey: "apps.quitOnLastWindow") as? Bool ?? true
         keepRunning = defaults.stringArray(forKey: "apps.keepRunning") ?? ["com.apple.finder"]
         hideDock = defaults.bool(forKey: "system.hideDock")
+        widgets = defaults.stringArray(forKey: "widgets.placed") ?? []
     }
 }
 

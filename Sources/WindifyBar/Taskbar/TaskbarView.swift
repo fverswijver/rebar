@@ -6,29 +6,48 @@ struct TaskbarView: View {
     @Environment(TaskbarModel.self) private var model
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(WidgetStore.self) private var widgets
     let display: UInt32
 
     private var entries: [AppEntry] { model.entries(on: display) }
 
     var body: some View {
         GeometryReader { proxy in
+            // Widgets take the right end of the main taskbar. The app icons stay
+            // centered on the taskbar and move left only when they would touch the widgets.
+            let bar = proxy.size.width
+            let widgetWidth = showsWidgets ? widgets.areaWidth : 0
+            let size = cellSize(for: WidgetLayout.roomForIcons(bar: bar, widgets: widgetWidth, gap: Win11.widgetPad))
+            let icons = max(CGFloat(entries.count) * (size + Win11.cellGap) - Win11.cellGap, 0)
+            let limit = widgetWidth > 0 ? max(bar - widgetWidth - Win11.widgetPad, 0) : bar
+            let left = WidgetLayout.iconsLeft(bar: bar, icons: icons, widgets: widgetWidth, gap: Win11.widgetPad)
             HStack(spacing: Win11.cellGap) {
-                let size = cellSize(for: proxy.size.width)
                 ForEach(entries) { entry in
                     AppIconCell(entry: entry, display: display, size: size)
                         .transition(.opacity)
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            // When even the smallest cells do not fit beside the widgets, the first app icons stay whole.
+            .frame(width: min(icons, limit), alignment: widgetWidth > 0 ? .leading : .center)
+            .frame(maxHeight: .infinity)
             .clipped()
+            .padding(.leading, left)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .animation(Win11.motion, value: entries.map(\.id))
+            .animation(Win11.motion, value: left)
         }
         .frame(height: Win11.barHeight)
+        .overlay(alignment: .trailing) { if showsWidgets { WidgetArea() } }
         .overlay(alignment: .leading) { if !model.canSeeWindows { accessNotice } }
         .background { background }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Taskbar")
     }
+
+    /// Only the main taskbar has widgets.
+    private var showsWidgets: Bool { Self.showsWidgets(on: display, main: model.mainDisplay) }
+
+    static func showsWidgets(on display: UInt32, main: UInt32) -> Bool { display == main }
 
     /// Without Accessibility the taskbar looks broken, so it says why and offers the fix.
     private var accessNotice: some View {
@@ -64,6 +83,8 @@ struct TaskbarView: View {
         }
         .onTapGesture { model.closeFlyout() }
         .contextMenu {
+            Button("Widgets…") { widgets.open(.drawer) }
+            Divider()
             Button("Taskbar settings") { model.showSettings() }
             Button("Permissions…") { model.showPermissions() }
             Divider()
