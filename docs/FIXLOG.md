@@ -30,3 +30,14 @@ will come. The picker fades and rises in, fades out, and glides between
 app icons.
 Rule: a placeholder is for content that will not come, never for content
 that is a moment away; keep the last good content on screen until then.
+
+## 2026-12-07 A minimized app lost its app icon
+Minimizing WhatsApp with its own yellow button removed it from the taskbar.
+Cause: the scanner kept only windows whose Accessibility subrole is
+AXStandardWindow, and WhatsApp reports its main window as AXDialog once it is
+minimized. Found with `WindifyBar --windows`, which now lists every window
+with its role, subrole, and minimized state, asking the running copy when the
+terminal has no Accessibility.
+Fix: `WindowRule.counts` also keeps a minimized dialog and any window that
+counted before and still exists.
+Rule: Never trust one Accessibility attribute to stay the same across a window's states; when a window goes missing, list the raw attributes first.

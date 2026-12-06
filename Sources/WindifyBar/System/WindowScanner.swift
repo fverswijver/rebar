@@ -48,9 +48,11 @@ nonisolated final class WindowScanner: @unchecked Sendable {
                 let observer = observe(app.pid, element)
                 guard let windows: [AXUIElement] = value(element, kAXWindowsAttribute) else { continue }
                 for window in windows {
-                    guard let subrole: String = value(window, kAXSubroleAttribute), subrole == kAXStandardWindowSubrole else { continue }
                     var id: CGWindowID = 0
                     guard _AXUIElementGetWindow(window, &id) == .success, id != 0 else { continue }
+                    let minimized: Bool = value(window, kAXMinimizedAttribute) ?? false
+                    guard WindowRule.counts(subrole: value(window, kAXSubroleAttribute), isMinimized: minimized,
+                                            countedBefore: elements[id] != nil) else { continue }
                     live[id] = window
                     if let observer, watched.insert(id).inserted {
                         AXObserverAddNotification(observer, window, kAXUIElementDestroyedNotification as CFString, nil)
@@ -59,7 +61,7 @@ nonisolated final class WindowScanner: @unchecked Sendable {
                         id: id, pid: app.pid, bundleID: app.bundleID,
                         title: value(window, kAXTitleAttribute) ?? "",
                         frame: frame(window) ?? .zero,
-                        isMinimized: value(window, kAXMinimizedAttribute) ?? false,
+                        isMinimized: minimized,
                         isFullScreen: value(window, "AXFullScreen") ?? false))
                 }
             }
@@ -71,6 +73,32 @@ nonisolated final class WindowScanner: @unchecked Sendable {
                 observers[pid] = nil
             }
             completion(found)
+        }
+    }
+
+    /// Every window Accessibility reports, kept or not, one line each: for
+    /// finding out why a window is missing from the taskbar. No titles.
+    func describe(apps: [AppRef], completion: @escaping @Sendable (String) -> Void) {
+        queue.async { [self] in
+            var lines: [String] = []
+            for app in apps {
+                let element = AXUIElementCreateApplication(app.pid)
+                AXUIElementSetMessagingTimeout(element, 0.5)
+                var raw: CFTypeRef?
+                let status = AXUIElementCopyAttributeValue(element, kAXWindowsAttribute as CFString, &raw)
+                let windows = raw as? [AXUIElement] ?? []
+                lines.append("\(app.bundleID)\tpid \(app.pid)\twindows \(windows.count)\tstatus \(status.rawValue)")
+                for window in windows {
+                    var id: CGWindowID = 0
+                    let got = _AXUIElementGetWindow(window, &id)
+                    let role: String = value(window, kAXRoleAttribute) ?? "none"
+                    let subrole: String = value(window, kAXSubroleAttribute) ?? "none"
+                    let minimized: Bool? = value(window, kAXMinimizedAttribute)
+                    let size = frame(window)?.size ?? .zero
+                    lines.append("\t\(role)\t\(subrole)\tid \(id) (\(got.rawValue))\tminimized \(minimized.map(String.init) ?? "none")\t\(Int(size.width))x\(Int(size.height))")
+                }
+            }
+            completion(lines.joined(separator: "\n"))
         }
     }
 

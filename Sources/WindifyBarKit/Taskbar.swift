@@ -182,6 +182,21 @@ public struct QuitCandidate: Equatable, Sendable {
     }
 }
 
+/// Which of the windows Accessibility reports belong on the taskbar.
+public enum WindowRule {
+    public static let standard = "AXStandardWindow"
+    public static let dialog = "AXDialog"
+
+    /// A standard window counts. So does a window that counted before and
+    /// still exists, and a minimized dialog: some apps (WhatsApp) report
+    /// their main window as a dialog once it is minimized, and a minimized
+    /// app must keep its app icon.
+    public static func counts(subrole: String?, isMinimized: Bool, countedBefore: Bool) -> Bool {
+        if subrole == standard || countedBefore { return true }
+        return isMinimized && subrole == dialog
+    }
+}
+
 /// An app quits when its last window has been closed for a few seconds, as on Windows.
 public enum QuitRule {
     public static let delay: TimeInterval = 3

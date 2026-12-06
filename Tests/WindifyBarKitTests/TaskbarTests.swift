@@ -153,3 +153,16 @@ func detectsAttention() {
     #expect(!Attention.wants(old: "1", new: nil, isActive: false))
     #expect(!Attention.wants(old: "1", new: "", isActive: false))
 }
+
+@Test("A minimized app keeps its app icon, even when its window turns into a dialog")
+func keepsMinimizedWindows() {
+    #expect(WindowRule.counts(subrole: WindowRule.standard, isMinimized: false, countedBefore: false))
+    #expect(WindowRule.counts(subrole: WindowRule.standard, isMinimized: true, countedBefore: false))
+    // WhatsApp reports its minimized main window as a dialog.
+    #expect(WindowRule.counts(subrole: WindowRule.dialog, isMinimized: true, countedBefore: false))
+    // An open dialog, a sheet, or a desktop is not a window of its own.
+    #expect(!WindowRule.counts(subrole: WindowRule.dialog, isMinimized: false, countedBefore: false))
+    #expect(!WindowRule.counts(subrole: nil, isMinimized: false, countedBefore: false))
+    // A window that counted keeps counting while it exists, whatever it says now.
+    #expect(WindowRule.counts(subrole: "AXUnknown", isMinimized: true, countedBefore: true))
+}
