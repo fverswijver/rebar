@@ -200,7 +200,10 @@ struct AppIconCell: View {
                 .frame(width: Win11.profileMark, height: Win11.profileMark)
                 .background(Win11.profileMarks[mark.color % Win11.profileMarks.count], in: Circle())
                 .overlay { Circle().strokeBorder(Win11.profileMarkText, lineWidth: Win11.edge) }
-                .offset(x: Win11.profileMarkOverhang, y: Win11.profileMarkOverhang) // grid: ok reaches past the icon's corner, as on Windows
+                // Reaches past the icon's corner, as on Windows, but never out of
+                // the cell: the row of app icons is clipped at its ends.
+                .offset(x: min(Win11.profileMarkOverhang, (size - min(Win11.icon, size)) / 2), // grid: ok
+                        y: Win11.profileMarkOverhang) // grid: ok
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
         }

@@ -30,6 +30,7 @@ enum Snapshot {
         case barAttention = "bar-attention"
         case barDrag = "bar-drag"
         case barProfiles = "bar-profiles"
+        case barProfilesLarge = "bar-profiles-large"
         case flyoutSecondary = "flyout-secondary"
         case flyoutOne = "flyout-one"
         case flyoutMany = "flyout-many"
@@ -181,8 +182,10 @@ enum Snapshot {
                         model.setBadges(page == .barBadge ? [:] : ["com.apple.mail": "2"])
                         model.apply(windows: SeedData.windows, active: page == .barBadge ? "com.apple.mail" : SeedData.safari)
                         model.setBadges(["com.apple.mail": "3", "com.apple.finder": "128"])
-                    case .barProfiles:
-                        model.apply(windows: SeedData.profileWindows, active: SeedData.edge)
+                    case .barProfiles, .barProfilesLarge:
+                        // Large icons leave little room in the cell; the last profile icon's mark must not be cut.
+                        if page == .barProfilesLarge { TaskbarSettings.shared.iconPoints = 38 }
+                        model.apply(windows: SeedData.profileWindows.filter { $0.bundleID != "com.apple.mail" }, active: SeedData.edge)
                     case .barDrag:
                         model.apply(windows: SeedData.windows, active: nil)
                         if let mail = model.entries.first(where: { $0.bundleID == "com.apple.mail" }) {
