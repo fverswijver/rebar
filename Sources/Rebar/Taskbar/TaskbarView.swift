@@ -196,15 +196,26 @@ struct AppIconCell: View {
             .onEnded { _ in model.endDrag() }
     }
 
-    /// A browser profile's mark: a colored circle with the profile's first letter.
+    /// A browser profile's mark: the profile's picture, or a colored circle
+    /// with the profile's first letter.
     @ViewBuilder
     private var profileMark: some View {
         if let mark = model.profileMark(entry) {
-            Text(mark.letter)
-                .font(Win11.profileMarkFont)
-                .foregroundStyle(Win11.profileMarkText)
+            Group {
+                if let picture = mark.picture {
+                    Image(decorative: picture, scale: 1)
+                        .resizable()
+                        .interpolation(.high)
+                        .clipShape(Circle())
+                } else {
+                    Text(mark.letter)
+                        .font(Win11.profileMarkFont)
+                        .foregroundStyle(Win11.profileMarkText)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background(Win11.profileMarks[mark.color % Win11.profileMarks.count], in: Circle())
+                }
+            }
                 .frame(width: Win11.profileMark, height: Win11.profileMark)
-                .background(Win11.profileMarks[mark.color % Win11.profileMarks.count], in: Circle())
                 .overlay { Circle().strokeBorder(Win11.profileMarkText, lineWidth: Win11.edge) }
                 // Reaches past the icon's corner, as on Windows, but never out of
                 // the cell: the row of app icons is clipped at its ends.

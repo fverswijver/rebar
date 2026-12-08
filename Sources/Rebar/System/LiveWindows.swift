@@ -106,6 +106,12 @@ final class LiveWindows: WindowActing {
         }
     }
 
+    /// Profile marks show pictures: take each profile's picture once per run.
+    private func takePictures(_ windows: [WindowInfo]) {
+        guard TaskbarSettings.shared.profilePictures, TaskbarSettings.shared.separateProfiles else { return }
+        model.pictures.take(from: windows, scanner: scanner)
+    }
+
     /// A new Size moves the reserved strip, so windows are checked again.
     private func trackSize() {
         withObservationTracking {
@@ -113,6 +119,8 @@ final class LiveWindows: WindowActing {
             _ = TaskbarSettings.shared.isAdjusting
             // Profiles merged or split again: read the windows again.
             _ = TaskbarSettings.shared.separateProfiles
+            // Pictures asked for: take them from the windows open now.
+            _ = TaskbarSettings.shared.profilePictures
         } onChange: { [weak self] in
             Task { @MainActor in
                 // While the Size slider is dragged, windows stay where they are.
@@ -148,6 +156,7 @@ final class LiveWindows: WindowActing {
         scanner.scan(apps: apps, separateProfiles: TaskbarSettings.shared.separateProfiles) { [weak self] windows in
             Task { @MainActor in
                 self?.model.apply(windows: windows, active: active)
+                self?.takePictures(windows)
                 self?.keepClear(windows)
                 self?.quitWindowless(apps, windows)
             }

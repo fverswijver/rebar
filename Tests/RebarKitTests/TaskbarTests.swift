@@ -452,3 +452,26 @@ func profileMarkColors() {
     let full = BrowserProfiles.marks(for: ["C"], saved: ["A": 0, "B": 1], colors: 2)
     #expect(full["C"] != nil)
 }
+
+@Test("A profile's picture is the middle of a square profile button, or the start of a wide one")
+func profilePictureRect() {
+    // Edge: a 32 pt square button with a 23 pt picture in its middle.
+    let edgeButton = CGRect(x: 100, y: 40, width: 32, height: 32)
+    let picture = BrowserProfiles.pictureRect(in: edgeButton)
+    #expect(picture.width == 22 && picture.height == 22)
+    #expect(abs(picture.midX - edgeButton.midX) <= 0.5 && abs(picture.midY - edgeButton.midY) <= 0.5)
+    #expect(edgeButton.contains(picture))
+    // Chrome with the profile's name: the picture sits at the button's start.
+    let chromeButton = CGRect(x: 100, y: 40, width: 90, height: 28)
+    let chromePicture = BrowserProfiles.pictureRect(in: chromeButton)
+    #expect(chromePicture.midX < chromeButton.minX + 20 && chromeButton.contains(chromePicture))
+    #expect(BrowserProfiles.isProfileButton(classes: ["EdgeAvatarToolbarButton"]))
+    #expect(!BrowserProfiles.isProfileButton(classes: ["BrowserAppMenuButton"]))
+}
+
+@Test("A profile's picture is taken once per run, with a few tries")
+func profilePictureTries() {
+    #expect(BrowserProfiles.takesPicture(taken: false, tries: 0))
+    #expect(!BrowserProfiles.takesPicture(taken: true, tries: 0))
+    #expect(!BrowserProfiles.takesPicture(taken: false, tries: BrowserProfiles.pictureTries))
+}

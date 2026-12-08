@@ -124,8 +124,10 @@ private struct AppIconsPage: View {
             }
             Section {
                 Toggle("Show browser profiles as separate icons", isOn: $settings.separateProfiles)
+                Toggle("Show profile pictures instead of letters", isOn: $settings.profilePictures)
+                    .disabled(!settings.separateProfiles)
             } footer: {
-                Text("Each profile of Edge, Chrome, Brave, Vivaldi, or Arc gets its own app icon with the profile's first letter, as on Windows 11.")
+                Text("Each profile of Edge, Chrome, Brave, Vivaldi, or Arc gets its own app icon with the profile's first letter, as on Windows 11. Pictures come from the profile button in the browser's windows and need Screen Recording, as thumbnails do.")
             }
         }
     }

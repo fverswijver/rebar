@@ -331,6 +331,29 @@ nonisolated final class WindowScanner: @unchecked Sendable {
     /// The buttons of a browser window's toolbars, nil when it has none.
     /// Never reads tabs, page content, or the address field's value: only
     /// the labels and view classes of buttons.
+    /// Where a browser window shows its profile picture, in the window's own
+    /// points (origin at its top left). Nil when the window has no profile button.
+    func profilePicture(of id: CGWindowID, completion: @escaping @Sendable (CGRect?) -> Void) {
+        queue.async { [self] in
+            guard let window = elements[id], let windowFrame = frame(window) else { return completion(nil) }
+            var visited = 0
+            func find(_ element: AXUIElement, depth: Int) -> AXUIElement? {
+                visited += 1
+                guard depth < 14, visited < 600 else { return nil }
+                if BrowserProfiles.isProfileButton(classes: value(element, "AXDOMClassList") ?? []) { return element }
+                let role: String = value(element, kAXRoleAttribute) ?? ""
+                if role == "AXWebArea" || role == kAXTabGroupRole { return nil }
+                for child: AXUIElement in value(element, kAXChildrenAttribute) ?? [] {
+                    if let found = find(child, depth: depth + 1) { return found }
+                }
+                return nil
+            }
+            guard let button = find(window, depth: 0), let buttonFrame = frame(button) else { return completion(nil) }
+            let local = buttonFrame.offsetBy(dx: -windowFrame.minX, dy: -windowFrame.minY)
+            completion(BrowserProfiles.pictureRect(in: local))
+        }
+    }
+
     private func toolbarButtons(_ window: AXUIElement) -> [ToolbarButton]? {
         var toolbars: [AXUIElement] = []
         var visited = 0

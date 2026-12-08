@@ -116,6 +116,11 @@ final class TaskbarSettings {
         didSet { defaults.set(separateProfiles, forKey: "taskbar.separateProfiles") }
     }
 
+    /// A profile icon's mark shows the profile's picture instead of its letter.
+    var profilePictures: Bool {
+        didSet { defaults.set(profilePictures, forKey: "profiles.pictures") }
+    }
+
     /// The page Taskbar Settings shows; it opens on the one used last.
     var settingsPage: SettingsPage {
         didSet { defaults.set(settingsPage.rawValue, forKey: "settings.page") }
@@ -155,6 +160,7 @@ final class TaskbarSettings {
         useWindowsLogo = defaults.bool(forKey: "start.windowsLogo")
         showRecommended = defaults.object(forKey: "start.showRecommended") as? Bool ?? true
         separateProfiles = defaults.object(forKey: "taskbar.separateProfiles") as? Bool ?? true
+        profilePictures = defaults.bool(forKey: "profiles.pictures")
         settingsPage = SettingsPage(rawValue: defaults.string(forKey: "settings.page") ?? "") ?? .taskbar
         profileMarks = defaults.dictionary(forKey: "profiles.marks") as? [String: [String: Int]] ?? [:]
     }
