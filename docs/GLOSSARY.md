@@ -15,6 +15,9 @@ buttons in Settings and Permissions use Mac title case.
 | Indicator | The pill under an app icon: short gray when running, wide accent when active | dot, underline, badge |
 | Badge | The app's unread count on its app icon | counter, bubble |
 | Pinned app | An app whose icon stays on the taskbar when it is closed | favorite, kept app |
+| Profile | One of a browser's separate sets of tabs, history, and sign-ins, such as Work or Personal | account, persona, user |
+| Profile icon | An app icon for one profile of a browser and that profile's windows | profile button (that is the browser's own) |
+| Profile mark | The small circle with a profile's first letter at the lower right of a profile icon | badge (that is the unread count), avatar |
 | Thumbnail | A live preview card of one window | preview, tile |
 | Thumbnail picker | The flyout of thumbnails above an app icon | flyout, switcher, popup |
 | Jump menu | The right-click menu of an app icon | context menu, jump list |
