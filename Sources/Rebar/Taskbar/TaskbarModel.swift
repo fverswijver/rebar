@@ -86,9 +86,22 @@ final class TaskbarModel {
         rebuild()
     }
 
+    /// Profiles of a browser get their own app icons (Taskbar settings).
+    private var separate: Bool { TaskbarSettings.shared.separateProfiles }
+
+    /// The pins as the taskbar shows them: while profiles share one icon, a
+    /// pinned profile shows as a pin of its browser.
+    private var shownPins: [String] { separate ? pinned : Taskbar.mergedPins(pinned) }
+
     /// Takes a fresh list of windows and the frontmost app.
     func apply(windows: [WindowInfo], active: String?) {
-        self.windows = windows
+        // With profiles merged, a window's profile plays no part.
+        self.windows = separate ? windows : windows.map { window in
+            var merged = window
+            merged.profile = nil
+            return merged
+        }
+        let windows = self.windows
         self.active = active
         if let active { attention.remove(active) }
         for id in arriving {
@@ -98,7 +111,7 @@ final class TaskbarModel {
         }
         launching.subtract(windows.map(\.iconID))
         let migrated = Taskbar.migratedPins(pinned, windows: windows)
-        if migrated != pinned {
+        if separate, migrated != pinned {
             pinned = migrated
             pins.save(pinned)
         }
@@ -107,8 +120,8 @@ final class TaskbarModel {
 
     private func rebuild() {
         rememberProfiles()
-        order = Taskbar.order(previous: order, pinned: pinned, windows: windows)
-        let pins = Set(pinned)
+        order = Taskbar.order(previous: order, pinned: shownPins, windows: windows)
+        let pins = Set(shownPins)
         let next = Taskbar.entries(order: order, pinned: pins, windows: windows,
                                    activeBundleID: active, launching: launching)
         if next != entries { entries = next }
@@ -270,8 +283,7 @@ final class TaskbarModel {
         dragging = nil
         dragOffset = 0
         // Pinned apps keep the order they were dragged into.
-        let pins = Set(pinned)
-        let next = order.filter(pins.contains)
+        let next = Taskbar.reorderedPins(pinned, order: order, merged: !separate)
         if next != pinned {
             pinned = next
             self.pins.save(pinned)
@@ -371,17 +383,18 @@ final class TaskbarModel {
 
     /// Pins are icon ids: an app's bundle ID, or for a browser profile the
     /// bundle ID and the profile.
-    func isPinned(_ iconID: String) -> Bool { pinned.contains(iconID) }
+    func isPinned(_ iconID: String) -> Bool { shownPins.contains(iconID) }
 
     func pin(_ iconID: String) {
-        guard !pinned.contains(iconID) else { return }
+        guard !shownPins.contains(iconID) else { return }
         pinned.append(iconID)
         pins.save(pinned)
         rebuild()
     }
 
     func unpin(_ iconID: String) {
-        pinned.removeAll { $0 == iconID }
+        // With profiles merged, unpinning the browser unpins its profiles too.
+        pinned.removeAll { $0 == iconID || !separate && AppEntry.parts(of: $0).bundleID == iconID }
         pins.save(pinned)
         rebuild()
     }

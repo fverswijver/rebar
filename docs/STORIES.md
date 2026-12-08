@@ -1072,7 +1072,8 @@ Acceptance:
 - [snap] The Taskbar section of Taskbar settings has the switch "Show browser profiles as separate icons", on by default.
 - [unit] With it off, windows group by app as before, and pinned profiles show as one pin of their browser.
 - [self] With it off, Rebar reads no profile buttons.
-Status: todo
+Check: [unit], the self-test, and settings pass (2026-12-08). Pins stay saved per profile while profiles are merged, so turning the switch on again brings the pinned profiles back; with it off, dragging keeps them, and Unpin from taskbar on the browser unpins them all. Needs a person: turn the switch off and on with Edge open.
+Status: done
 
 ## Dropped
 - Accounts, sync, sharing, analytics, onboarding tour: one user, one Mac.
