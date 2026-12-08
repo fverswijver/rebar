@@ -117,18 +117,29 @@ nonisolated final class WindowScanner: @unchecked Sendable {
         }
     }
 
-    /// Brings one window to the front and makes its app the active one.
+    /// Brings one window to the front and makes its app the active one,
+    /// leaving the app's other windows where they are, on every display.
+    /// True when only that window came forward; false when the caller still
+    /// has to activate the app.
     func focus(_ id: CGWindowID, pid: pid_t, completion: @escaping @Sendable (Bool) -> Void) {
         queue.async { [self] in
-            guard let window = elements[id] else { return completion(false) }
-            if value(window, kAXMinimizedAttribute) == true {
+            let window = elements[id]
+            if let window, value(window, kAXMinimizedAttribute) == true {
                 AXUIElementSetAttributeValue(window, kAXMinimizedAttribute as CFString, kCFBooleanFalse)
             }
-            let raised = AXUIElementPerformAction(window, kAXRaiseAction as CFString) == .success
+            // Activating the app the usual way (AXFrontmost, or activate())
+            // also brings forward its key window, which may sit on another
+            // display over whatever the person was using there.
+            if FrontWindow.activate(id, pid: pid) {
+                if let window { AXUIElementPerformAction(window, kAXRaiseAction as CFString) }
+                return completion(true)
+            }
+            guard let window else { return completion(false) }
+            AXUIElementPerformAction(window, kAXRaiseAction as CFString)
             AXUIElementSetAttributeValue(window, kAXMainAttribute as CFString, kCFBooleanTrue)
             let app = AXUIElementCreateApplication(pid)
             AXUIElementSetAttributeValue(app, kAXFrontmostAttribute as CFString, kCFBooleanTrue)
-            completion(raised)
+            completion(false)
         }
     }
 
