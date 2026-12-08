@@ -335,11 +335,18 @@ final class AppCatalog {
     private var icons: [String: NSImage] = [:]
     private var names: [String: String] = [:]
 
+    /// Rebar's own icon, for the Start button. It comes from the same place as
+    /// every other app's icon: the picture in the app's own resources is drawn
+    /// a little smaller at some sizes, and the Start button then looks shrunk.
+    private(set) lazy var ownIcon: NSImage = Bundle.main.bundlePath.hasSuffix(".app")
+        ? NSWorkspace.shared.icon(forFile: Bundle.main.bundlePath)
+        : NSApp.applicationIconImage
+
     func icon(for bundleID: String) -> NSImage {
         if let icon = icons[bundleID] { return icon }
         let icon: NSImage
         if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) {
-            icon = NSWorkspace.shared.icon(forFile: url.path)
+            icon = AppIcons.icon(forApp: url.path)
         } else {
             // The app was deleted while it was still pinned.
             icon = NSImage(systemSymbolName: "questionmark.app.dashed", accessibilityDescription: nil) ?? NSImage()

@@ -228,3 +228,30 @@ public enum Attention {
         return new != old
     }
 }
+
+/// The shape of an app's own icon picture.
+public enum IconShape {
+    /// True when the art fills its whole square picture, corners included.
+    /// macOS shrinks such an icon onto a gray plate, so it looks smaller than
+    /// its neighbors. `alpha` is the picture's alpha, `side` by `side` pixels.
+    public static func fillsItsPicture(alpha: [UInt8], side: Int) -> Bool {
+        guard side > 1, alpha.count >= side * side else { return false }
+        let last = side - 1
+        return [0, last, last * side, last * side + last].allSatisfy { alpha[$0] > 250 }
+    }
+
+    /// The square that solid art covers (alpha over half), as left, top, and
+    /// side in pixels. Soft shadows do not count. Nil for an empty picture.
+    public static func artBox(alpha: [UInt8], side: Int) -> (left: Int, top: Int, width: Int, height: Int)? {
+        guard side > 0, alpha.count >= side * side else { return nil }
+        var left = side, right = -1, top = side, bottom = -1
+        for y in 0..<side {
+            for x in 0..<side where alpha[y * side + x] > 127 {
+                left = min(left, x); right = max(right, x)
+                top = min(top, y); bottom = max(bottom, y)
+            }
+        }
+        guard right >= left else { return nil }
+        return (left, top, right - left + 1, bottom - top + 1)
+    }
+}

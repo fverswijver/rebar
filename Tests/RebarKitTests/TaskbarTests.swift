@@ -187,3 +187,22 @@ func asksAgainAfterARefusedNudge() {
     // A window that will not move is left alone in the end.
     #expect(Nudge.settles(under, limit: 1032, tries: Nudge.tries))
 }
+
+@Test("An icon that fills its whole picture is told apart from one with Apple's shape")
+func iconShape() {
+    // 8 by 8: solid everywhere.
+    let full = [UInt8](repeating: 255, count: 64)
+    #expect(IconShape.fillsItsPicture(alpha: full, side: 8))
+    // Rounded: the corners are clear.
+    var rounded = full
+    for corner in [0, 7, 56, 63] { rounded[corner] = 0 }
+    #expect(!IconShape.fillsItsPicture(alpha: rounded, side: 8))
+    #expect(!IconShape.fillsItsPicture(alpha: [], side: 8))
+
+    // Solid art 4 wide and 6 high inside a faint shadow.
+    var alpha = [UInt8](repeating: 40, count: 64)
+    for y in 1..<7 { for x in 2..<6 { alpha[y * 8 + x] = 255 } }
+    let box = IconShape.artBox(alpha: alpha, side: 8)
+    #expect(box?.left == 2 && box?.top == 1 && box?.width == 4 && box?.height == 6)
+    #expect(IconShape.artBox(alpha: [UInt8](repeating: 0, count: 64), side: 8) == nil)
+}
