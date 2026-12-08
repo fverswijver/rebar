@@ -109,12 +109,12 @@ The steps:
    ad hoc and I must grant every permission again after each build.
 4. Clone the repository and go into its folder.
 5. Run `./build.sh --open`. It builds a release, installs
-   `~/Applications/Rebar.app`, and opens it. Check that the last line says
+   `/Applications/Rebar.app`, and opens it. Check that the last line says
    "signed: Apple Development: ..." and that the build shows no errors.
 6. Rebar opens its Permissions window. Guide me to allow Rebar under
    System Settings > Privacy & Security > Accessibility (required), then
    Screen Recording (for thumbnails). macOS may ask to reopen Rebar.
-7. Verify: run `~/Applications/Rebar.app/Contents/MacOS/Rebar --windows`.
+7. Verify: run `/Applications/Rebar.app/Contents/MacOS/Rebar --windows`.
    It must list my open windows. If every app shows "windows 0", the
    Accessibility permission is not active yet.
 8. Tell me what to expect: the Dock hides while Rebar runs, right-click the
@@ -183,7 +183,7 @@ cd rebar
 ./build.sh --open
 ```
 
-This builds a release, installs `~/Applications/Rebar.app`, and opens it.
+This builds a release, installs `/Applications/Rebar.app`, and opens it.
 The last line shows how it was signed, for example
 `signed: Apple Development: you@example.com (ABCDE12345)`. If it says
 `signed: -`, go back to step 2.
@@ -208,7 +208,7 @@ Rebar opens its Permissions window on first run.
 Check that Rebar sees your windows:
 
 ```bash
-~/Applications/Rebar.app/Contents/MacOS/Rebar --windows
+/Applications/Rebar.app/Contents/MacOS/Rebar --windows
 ```
 
 #### 6. Use it

@@ -6,7 +6,9 @@ rm -rf ~/Library/Saved\ Application\ State/com.verswfi.rebar.savedState
 defaults delete com.verswfi.rebar.test >/dev/null 2>&1
 store=/tmp/Rebar-self.store
 rm -f $store $store-shm $store-wal
-app=~/Applications/Rebar.app/Contents/MacOS/Rebar
+# Where build.sh installs it.
+app=/Applications/Rebar.app/Contents/MacOS/Rebar
+[[ -w /Applications ]] || app=~/Applications/Rebar.app/Contents/MacOS/Rebar
 APP_STORE=$store $app --selftest || exit 1
 # The same store again: what the first run pinned must have survived the restart.
 APP_STORE=$store $app --selftest --after-restart
