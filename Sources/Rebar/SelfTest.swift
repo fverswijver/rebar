@@ -33,6 +33,9 @@ enum SelfTest {
             check("the Size is kept after a restart", TaskbarSettings.shared.scale == 1.37, "\(TaskbarSettings.shared.scale)")
             check("the Appearance is kept after a restart", TaskbarSettings.shared.appearance == .dark)
             check("the Icon size is kept after a restart", TaskbarSettings.shared.iconPoints == 35 && Win11.icon == 35 * 1.37, "\(Win11.icon)")
+            check("the Icon spacing and Icon lift are kept after a restart",
+                  TaskbarSettings.shared.iconSpacing == 9 && TaskbarSettings.shared.iconLift == 3,
+                  "\(TaskbarSettings.shared.iconSpacing) \(TaskbarSettings.shared.iconLift)")
             check("the placed widgets and their order survive a restart", widgets.placed == ["media", "clock"], "\(widgets.placed)")
             check("the apps pinned to Start and their order survive a restart, apart from the taskbar's pins",
                   start.start.pinned == startPins, "\(start.start.pinned)")
@@ -172,6 +175,19 @@ enum SelfTest {
             check("the Icon size defaults to 32 pt in a 40 pt cell at 100%", settings.iconPoints == 32 && Win11.icon / Win11.scale == 32)
             settings.iconPoints = 35
             check("a new Icon size applies at once: 35 pt at 100%", Win11.icon / Win11.scale == 35)
+            check("the Icon spacing defaults to Windows 11's 4 pt and the Icon lift to 2 pt",
+                  settings.iconSpacing == 4 && settings.iconLift == 2 && Win11.iconGap == Win11.cellGap)
+            // The largest icon is 38 pt in a 40 pt cell whose bottom 3 pt is the indicator.
+            check("with the default Icon lift the largest icon ends above the indicator",
+                  (40 + 38) / 2 - settings.iconLift <= 40 - 3)
+            settings.iconSpacing = 9
+            settings.iconLift = 3
+            check("a new Icon spacing and Icon lift apply at once and follow Size",
+                  Win11.iconGap == 9 * Win11.scale && Win11.iconLift == 3 * Win11.scale)
+            check("a crowded taskbar gives up the extra Icon spacing before its cells shrink",
+                  StartLayout.iconGap(room: 480, cells: 10, cell: 40, wanted: 9, least: 4) < 9
+                  && StartLayout.iconGap(room: 300, cells: 10, cell: 40, wanted: 9, least: 4) == 4
+                  && StartLayout.iconGap(room: 900, cells: 10, cell: 40, wanted: 9, least: 4) == 9)
             // Any point between 100% and 200%, not only the quarters.
             settings.scale = 1.37
             try? await Task.sleep(for: .seconds(0.3))
@@ -477,8 +493,8 @@ enum SelfTest {
         start.toggle(on: main)
         check("with the Start button off, Start does not open", !start.isOpen)
         check("the app icons re-center without the Start button",
-              StartLayout.groupWidth(apps: 5, startButton: false, cell: Win11.cell, gap: Win11.cellGap)
-              < StartLayout.groupWidth(apps: 5, startButton: true, cell: Win11.cell, gap: Win11.cellGap))
+              StartLayout.groupWidth(apps: 5, startButton: false, cell: Win11.cell, gap: Win11.iconGap)
+              < StartLayout.groupWidth(apps: 5, startButton: true, cell: Win11.cell, gap: Win11.iconGap))
         settings.showStartButton = true
         settings.useWindowsLogo = true
         check("the Windows logo is off until asked for, and is saved", settings.defaults.bool(forKey: "start.windowsLogo"))

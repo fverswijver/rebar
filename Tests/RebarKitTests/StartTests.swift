@@ -132,3 +132,14 @@ func sortsApps() {
     #expect(sections[1].apps.map(\.name) == ["App 2", "app 10"])
     #expect(sections[2].apps.map(\.name) == ["eBay", "Étoile"])
 }
+
+@Test("A crowded taskbar gives up the extra Icon spacing before its cells shrink")
+func iconGapFits() {
+    // Roomy: the chosen spacing.
+    #expect(StartLayout.iconGap(room: 900, cells: 10, cell: 40, wanted: 12, least: 4) == 12)
+    // Tight: what fits, with a gap at each end.
+    #expect(StartLayout.iconGap(room: 488, cells: 10, cell: 40, wanted: 12, least: 4) == 8)
+    // Too tight: never under Windows 11's own gap; the cells shrink from here.
+    #expect(StartLayout.iconGap(room: 300, cells: 10, cell: 40, wanted: 12, least: 4) == 4)
+    #expect(StartLayout.iconGap(room: 300, cells: 0, cell: 40, wanted: 12, least: 4) == 12)
+}

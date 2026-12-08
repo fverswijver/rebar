@@ -247,6 +247,26 @@ UX:
 Check: all lines pass in the self-test (across a restart) and the snapshots. From the user's comment on 2026-12-07 that the icons were a little small for the taskbar; Medium is larger than the first build's 28 pt.
 Status: done
 
+### S-067 Give large app icons room: Icon spacing and Icon lift
+As the user, I set how far apart the app icons are and how high they sit,
+so large icons at a small Size do not press against the indicator or each other.
+Screens: settings.png, bar-icons-large.png, bar-icons-spaced.png
+Depends: S-037
+Acceptance:
+- [snap] Settings has an "Icon spacing" slider from 4 to 16 pt (4 pt, Windows 11's own, is the default) and an "Icon lift" slider from 0 to 6 pt (2 pt is the default), each in steps of 1 pt with the value beside it.
+- [snap] With the default Icon lift the largest icon (38 pt) ends above the indicator.
+- [snap] Icon lift moves the icons and the Start button's picture up inside their cells; the cells, the indicator, and the taskbar's height do not change.
+- [self] Both choices apply at once, scale with Size, and are kept after a restart.
+- [unit] A crowded taskbar gives up the extra Icon spacing first; cells shrink only after the gap is back to 4 pt.
+UX:
+- Flow: Taskbar settings -> Icon spacing or Icon lift -> the taskbar follows while the slider moves; the old value is the way back
+- Surface: inline sliders in the Settings window, under Icon size
+- States: a crowded taskbar shows less spacing than chosen
+- Words: labels "Icon spacing", "Icon lift"; values in pt
+- Access: standard sliders; VoiceOver "Icon spacing, 8 pt"
+Check: all lines pass in the unit tests, the self-test (across a restart), and the snapshots. From the user's comment on 2026-12-08 that large icons at 100% Size pushed against the indicator.
+Status: done
+
 ## M2 Many windows: thumbnails
 
 Ends with: apps with several windows are as easy to switch as on Windows 11.

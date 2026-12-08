@@ -68,6 +68,15 @@ public enum StartLayout {
         let cells = CGFloat(apps + (startButton ? 1 : 0))
         return max(cells * (cell + gap) - gap, 0)
     }
+
+    /// The gap between app icons: the Icon spacing the user chose while full
+    /// cells fit in `room` with a gap at each end, and less, down to `least`,
+    /// when they do not. Only after that do the cells themselves shrink.
+    public static func iconGap(room: CGFloat, cells: Int, cell: CGFloat, wanted: CGFloat, least: CGFloat) -> CGFloat {
+        guard cells > 0, wanted > least else { return wanted }
+        let fits = (room - CGFloat(cells) * cell) / CGFloat(cells + 1)
+        return min(wanted, max(least, fits))
+    }
 }
 
 /// A file the user opened, for Recommended.

@@ -17,6 +17,11 @@ enum Win11 {
     /// Mac icons carry their own margin, so 32 pt shows about 27 pt of art.
     /// The Icon size setting picks 24 to 38 pt at 100%.
     static var icon: CGFloat { TaskbarSettings.shared.iconPoints * scale }
+    /// The Icon spacing setting: the gap between neighboring app icons, 4 to 16 pt at 100%.
+    static var iconGap: CGFloat { TaskbarSettings.shared.iconSpacing * scale }
+    /// The Icon lift setting: how far the icons sit above the middle of their cell,
+    /// so a large icon stays clear of the indicator. 0 to 6 pt at 100%.
+    static var iconLift: CGFloat { TaskbarSettings.shared.iconLift * scale }
     static var pillHeight: CGFloat { 3 * scale }
     static var pillRunning: CGFloat { 6 * scale }
     static var pillActive: CGFloat { 16 * scale }

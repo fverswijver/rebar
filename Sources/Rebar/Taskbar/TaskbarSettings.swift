@@ -39,6 +39,12 @@ final class TaskbarSettings {
     /// Icon size in points at 100% Size, inside the 40 pt cell.
     static let iconRange = 24.0...38.0
     static let defaultIcon = 32.0
+    /// The gap between neighboring app icons in points at 100% Size. 4 pt is Windows 11's own.
+    static let spacingRange = 4.0...16.0
+    static let defaultSpacing = 4.0
+    /// How far the icons sit above the middle of their cell, in points at 100% Size.
+    static let liftRange = 0.0...6.0
+    static let defaultLift = 2.0
 
     /// Where settings are kept. Widgets keep their own settings here too.
     @ObservationIgnored let defaults: UserDefaults
@@ -51,6 +57,16 @@ final class TaskbarSettings {
     /// How large the app icons are inside the taskbar: their side in points at 100% Size.
     var iconPoints: Double {
         didSet { defaults.set(iconPoints, forKey: "taskbar.iconPoints") }
+    }
+
+    /// The gap between neighboring app icons: points at 100% Size.
+    var iconSpacing: Double {
+        didSet { defaults.set(iconSpacing, forKey: "taskbar.iconSpacing") }
+    }
+
+    /// How far the icons sit above the middle of their cell, clear of the indicator: points at 100% Size.
+    var iconLift: Double {
+        didSet { defaults.set(iconLift, forKey: "taskbar.iconLift") }
     }
 
     /// True while a slider is being dragged. The taskbar follows the slider
@@ -110,6 +126,10 @@ final class TaskbarSettings {
         let old = ["small": 28.0, "medium": 32.0, "large": 36.0][defaults.string(forKey: "taskbar.iconSize") ?? ""]
         let points = defaults.object(forKey: "taskbar.iconPoints") as? Double ?? old ?? Self.defaultIcon
         iconPoints = Self.iconRange.contains(points) ? points : Self.defaultIcon
+        let spacing = defaults.object(forKey: "taskbar.iconSpacing") as? Double ?? Self.defaultSpacing
+        iconSpacing = Self.spacingRange.contains(spacing) ? spacing : Self.defaultSpacing
+        let lift = defaults.object(forKey: "taskbar.iconLift") as? Double ?? Self.defaultLift
+        iconLift = Self.liftRange.contains(lift) ? lift : Self.defaultLift
         appearance = BarAppearance(rawValue: defaults.string(forKey: "taskbar.appearance") ?? "") ?? .system
         quitOnLastWindow = defaults.object(forKey: "apps.quitOnLastWindow") as? Bool ?? true
         keepRunning = defaults.stringArray(forKey: "apps.keepRunning") ?? ["com.apple.finder"]
@@ -138,6 +158,12 @@ struct SettingsView: View {
                 slider("Icon size", value: $settings.iconPoints, in: TaskbarSettings.iconRange, step: 1,
                        shows: "\(Int(settings.iconPoints.rounded())) pt",
                        help: "How large the app icons are inside the taskbar")
+                slider("Icon spacing", value: $settings.iconSpacing, in: TaskbarSettings.spacingRange, step: 1,
+                       shows: "\(Int(settings.iconSpacing.rounded())) pt",
+                       help: "How much room there is between app icons: 4 pt is Windows 11's own")
+                slider("Icon lift", value: $settings.iconLift, in: TaskbarSettings.liftRange, step: 1,
+                       shows: "\(Int(settings.iconLift.rounded())) pt",
+                       help: "How far the app icons sit above the middle of the taskbar, clear of the indicator")
                 Picker("Appearance", selection: $settings.appearance) {
                     ForEach(BarAppearance.allCases) { choice in
                         Text(choice.title).tag(choice)

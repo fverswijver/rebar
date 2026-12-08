@@ -104,7 +104,7 @@
     view: 'Category', openCat: null,
     widgets: ['media', 'clock'],
     quitOnLast: true,
-    scale: 1, iconPx: 32,
+    scale: 1, iconPx: 32, iconGap: 4, iconLift: 2,
     appearance: 'system',
     playing: false, track: 0, progress: 0,
     tour: new Set(),
@@ -783,11 +783,15 @@
       }), sizeOut),
       h('label', { for: 'set-icon' }, 'Icon size'),
       range('set-icon', 24, 38, 2, S.iconPx, (v) => { S.iconPx = v; root.style.setProperty('--icon', v + 'px'); }),
+      h('label', { for: 'set-gap' }, 'Icon spacing'),
+      range('set-gap', 4, 16, 1, S.iconGap, (v) => { S.iconGap = v; root.style.setProperty('--icon-gap', v + 'px'); }),
+      h('label', { for: 'set-lift' }, 'Icon lift'),
+      range('set-lift', 0, 6, 1, S.iconLift, (v) => { S.iconLift = v; root.style.setProperty('--icon-lift', v + 'px'); }),
       h('label', { for: 'set-appearance' }, 'Appearance'), h('div', {}, appearance),
       h('label', { class: 'wide', style: 'text-align:left' },
         h('input', { type: 'checkbox', checked: S.quitOnLast, onchange: (e) => { S.quitOnLast = e.target.checked; } }),
         ' Quit an app when its last window closes'));
-    settingsWin = openWin('rebar', { title: 'Taskbar Settings', w: 400, h: 260, body });
+    settingsWin = openWin('rebar', { title: 'Taskbar Settings', w: 400, h: 324, body });
   }
 
   // ---------- The tour ----------
