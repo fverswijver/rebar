@@ -255,3 +255,18 @@ public enum IconShape {
         return (left, top, right - left + 1, bottom - top + 1)
     }
 }
+
+/// Browsers built on Chromium, which run every profile in one process: all
+/// their windows share one bundle ID, whatever profile each belongs to.
+public enum BrowserProfiles {
+    /// Bundle IDs and the prefixes of their Beta, Dev, and Canary builds.
+    /// Installed web apps add `.app.` and an id: each is its own app.
+    static let families = [
+        "com.microsoft.edgemac", "com.google.Chrome", "com.brave.Browser",
+        "com.vivaldi.Vivaldi", "company.thebrowser.Browser",
+    ]
+
+    public static func hasProfiles(_ bundleID: String) -> Bool {
+        families.contains { bundleID == $0 || bundleID.hasPrefix($0 + ".") && !bundleID.hasPrefix($0 + ".app.") }
+    }
+}
