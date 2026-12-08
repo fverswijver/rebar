@@ -97,7 +97,7 @@ final class LiveWindows: WindowActing {
         }
         let path = WindowDump.path
         // What the taskbar shows, to compare with what Accessibility reports.
-        let shown = model.entries.map { "\($0.bundleID) \($0.windows.count)\($0.windows.allSatisfy(\.isMinimized) && $0.isRunning ? " minimized" : "")" }
+        let shown = model.entries.map { "\($0.id) \($0.windows.count)\($0.windows.allSatisfy(\.isMinimized) && $0.isRunning ? " minimized" : "")" }
         scanner.describe(apps: apps) { raw in
             let text = raw + "\n\napp icons: " + shown.joined(separator: ", ")
             try? text.write(toFile: path, atomically: true, encoding: .utf8)

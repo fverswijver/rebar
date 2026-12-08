@@ -1004,7 +1004,8 @@ Acceptance:
 - [self] A profile icon's thumbnail picker lists only that profile's windows, and Command-click cycles only them.
 - [unit] Profile icons can be dragged and keep their place like any app icon, and secondary taskbars split profiles the same way.
 - [manual] With Edge's Work and Personal windows open, the taskbar shows two Edge icons, and `Rebar --windows` names each window's profile.
-Status: todo
+Check: [unit], the self-test, and bar-profiles pass (2026-12-08). The profile button is found by its view class (`EdgeAvatarToolbarButton`, Chromium's `AvatarToolbarButton`), not by its words. The English Edge toolbar is recorded; the Dutch Edge and Chrome toolbars are built from it and from Chromium's class names, not recorded. On the user's Mac, `Rebar --windows` reads "Work Profile" and "Personal Profile" and the running Rebar shows two Edge icons. Until S-072, "Pin to taskbar" on a profile icon pins the browser itself. Needs a person: look at the two Edge icons and use them.
+Status: done
 
 ### S-069 Tell profile icons apart
 As the user, I see which profile each browser icon stands for without

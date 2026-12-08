@@ -116,7 +116,7 @@ enum SelfTest {
             if let app = entry(finder) { model.hover(app, true) }
             check("hover does not open the picker at once", model.flyout == nil)
             try? await Task.sleep(for: .seconds(0.6))
-            check("hover opens the picker after a moment", model.flyout?.bundleID == finder && model.flyout?.isPinned == false)
+            check("hover opens the picker after a moment", model.flyout?.iconID == finder && model.flyout?.isPinned == false)
             model.hoveredWindow = 11
             model.middleClick()
             check("a middle-click on a thumbnail closes that window", actions.log.last == "close 11", actions.log.last ?? "")
@@ -157,6 +157,24 @@ enum SelfTest {
             model.apply(windows: SeedData.windows, active: mail)
             check("attention ends when the app becomes active", !model.attention.contains(mail))
             model.setBadges([:])
+
+            // Browser profiles
+            let edge = SeedData.edge
+            let work = AppEntry.iconID(bundleID: edge, profile: SeedData.work)
+            let personal = AppEntry.iconID(bundleID: edge, profile: SeedData.personal)
+            let icon: (String) -> AppEntry? = { id in model.entries.first { $0.id == id } }
+            model.apply(windows: SeedData.profileWindows, active: edge)
+            check("Edge windows in two profiles make one app icon per profile",
+                  model.entries.filter { $0.bundleID == edge }.map(\.id) == [work, personal], "\(model.entries.map(\.id))")
+            check("the active indicator sits on the profile in front, the other profile shows as running",
+                  icon(work)?.isActive == true && icon(personal)?.isActive == false && icon(personal)?.isRunning == true)
+            if let app = icon(work) { model.click(app) }
+            check("a profile's picker lists only that profile's windows", model.flyoutWindows.map(\.id) == [61, 62], "\(model.flyoutWindows.map(\.id))")
+            model.closeFlyout()
+            if let app = icon(work) { model.click(app, modifiers: .command) }
+            check("Command-click cycles only that profile's windows", actions.log.last == "focus 62", actions.log.last ?? "")
+            model.closeAll(personal)
+            check("Close all windows on a profile closes only that profile's windows", actions.log.last == "close 63" && !actions.log.contains("close 61"), actions.log.last ?? "")
 
             await testWidgets(model: model, actions: actions, widgets: widgets, popups: popups)
             await testStart(model: model, actions: actions, widgets: widgets, taskbar: taskbar, controller: start)

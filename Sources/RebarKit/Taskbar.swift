@@ -14,9 +14,16 @@ public struct WindowInfo: Identifiable, Equatable, Sendable {
     /// Known only from the window server, because the app refuses
     /// Accessibility: the window can be seen but not moved, minimized, or closed.
     public var isSeenOnly: Bool
+    /// The browser profile the window belongs to, as its profile button names
+    /// it ("Work Profile"). Nil for other apps and when it cannot be read.
+    public var profile: String?
+
+    /// The app icon this window belongs to: its app, or its app and profile.
+    public var iconID: String { AppEntry.iconID(bundleID: bundleID, profile: profile) }
 
     public init(id: UInt32, pid: Int32, bundleID: String, title: String = "", frame: CGRect = .zero,
-                isMinimized: Bool = false, isFullScreen: Bool = false, isSeenOnly: Bool = false) {
+                isMinimized: Bool = false, isFullScreen: Bool = false, isSeenOnly: Bool = false,
+                profile: String? = nil) {
         self.id = id
         self.pid = pid
         self.bundleID = bundleID
@@ -25,24 +32,35 @@ public struct WindowInfo: Identifiable, Equatable, Sendable {
         self.isMinimized = isMinimized
         self.isFullScreen = isFullScreen
         self.isSeenOnly = isSeenOnly
+        self.profile = profile
     }
 }
 
-/// One app icon on the taskbar: an app and all its windows.
+/// One app icon on the taskbar: an app and all its windows, or for a
+/// browser, one profile and its windows.
 public struct AppEntry: Identifiable, Equatable, Sendable {
     public let bundleID: String
+    /// The browser profile this icon stands for; nil for an app's own icon.
+    public let profile: String?
     public var isPinned: Bool
     public var isActive: Bool
     public var isLaunching: Bool
     /// Front to back.
     public var windows: [WindowInfo]
 
-    public var id: String { bundleID }
+    public var id: String { Self.iconID(bundleID: bundleID, profile: profile) }
     public var isRunning: Bool { !windows.isEmpty }
 
-    public init(bundleID: String, isPinned: Bool = false, isActive: Bool = false,
+    /// An app's own icon has its bundle ID as id; a profile icon adds the profile.
+    public static func iconID(bundleID: String, profile: String?) -> String {
+        guard let profile else { return bundleID }
+        return bundleID + "#" + profile
+    }
+
+    public init(bundleID: String, profile: String? = nil, isPinned: Bool = false, isActive: Bool = false,
                 isLaunching: Bool = false, windows: [WindowInfo] = []) {
         self.bundleID = bundleID
+        self.profile = profile
         self.isPinned = isPinned
         self.isActive = isActive
         self.isLaunching = isLaunching
@@ -61,16 +79,32 @@ public enum Taskbar {
     }
 
     /// The app icons in the taskbar's own order, which the user can change by
-    /// dragging. An app shows when it has a window or is pinned.
+    /// dragging. An app shows when it has a window or is pinned. A browser's
+    /// windows split by profile, one app icon each. `order` and `pinned` hold
+    /// icon ids.
     public static func entries(order: [String], pinned: Set<String>, windows: [WindowInfo],
                                activeBundleID: String?, launching: Set<String> = []) -> [AppEntry] {
-        let byApp = Dictionary(grouping: windows, by: \.bundleID)
+        entries(order: order, pinned: pinned, windows: windows,
+                activeIconID: activeIconID(activeBundleID, windows: windows), launching: launching)
+    }
+
+    /// The icon of the active app's front window: for a browser, the profile
+    /// the person is using. Windows are front to back per app.
+    public static func activeIconID(_ activeBundleID: String?, windows: [WindowInfo]) -> String? {
+        guard let activeBundleID else { return nil }
+        return windows.first { $0.bundleID == activeBundleID }?.iconID ?? activeBundleID
+    }
+
+    static func entries(order: [String], pinned: Set<String>, windows: [WindowInfo],
+                        activeIconID: String?, launching: Set<String>) -> [AppEntry] {
+        let byIcon = Dictionary(grouping: windows, by: \.iconID)
         var seen = Set<String>()
-        return (order + byApp.keys.sorted()).compactMap { id in
+        return (order + byIcon.keys.sorted()).compactMap { id in
             guard seen.insert(id).inserted else { return nil }
-            let own = byApp[id] ?? []
+            let own = byIcon[id] ?? []
             guard !own.isEmpty || pinned.contains(id) else { return nil }
-            return AppEntry(bundleID: id, isPinned: pinned.contains(id), isActive: id == activeBundleID && !own.isEmpty,
+            return AppEntry(bundleID: own.first?.bundleID ?? id, profile: own.first?.profile,
+                            isPinned: pinned.contains(id), isActive: id == activeIconID && !own.isEmpty,
                             isLaunching: own.isEmpty && launching.contains(id), windows: own)
         }
     }
@@ -79,10 +113,10 @@ public enum Taskbar {
     /// stays in place, apps with no window and no pin leave, new pins and
     /// newly opened apps join at the end.
     public static func order(previous: [String], pinned: [String], windows: [WindowInfo]) -> [String] {
-        let keep = Set(pinned).union(windows.map(\.bundleID))
+        let keep = Set(pinned).union(windows.map(\.iconID))
         var result: [String] = []
         var known = Set<String>()
-        for id in previous + pinned + windows.map(\.bundleID) where keep.contains(id) && known.insert(id).inserted {
+        for id in previous + pinned + windows.map(\.iconID) where keep.contains(id) && known.insert(id).inserted {
             result.append(id)
         }
         return result
@@ -122,16 +156,18 @@ public enum Taskbar {
     public static func secondaryEntries(display: Int, displays: [CGRect], order: [String], pinned: Set<String>,
                                         windows: [WindowInfo], activeBundleID: String?) -> [AppEntry] {
         let here = windows.filter { owner(of: $0.frame, displays: displays) == display }
-        return entries(order: order, pinned: pinned, windows: here, activeBundleID: activeBundleID).filter(\.isRunning)
+        // The active profile is the one in front, wherever that window is.
+        return entries(order: order, pinned: pinned, windows: here,
+                       activeIconID: activeIconID(activeBundleID, windows: windows), launching: []).filter(\.isRunning)
     }
 
-    /// Keeps the order apps first showed a window, and forgets apps that have none left.
+    /// Keeps the order app icons first showed a window, and forgets those with none left.
     public static func firstSeen(previous: [String], windows: [WindowInfo]) -> [String] {
-        let open = Set(windows.map(\.bundleID))
+        let open = Set(windows.map(\.iconID))
         var result = previous.filter(open.contains)
         var known = Set(result)
-        for window in windows where known.insert(window.bundleID).inserted {
-            result.append(window.bundleID)
+        for window in windows where known.insert(window.iconID).inserted {
+            result.append(window.iconID)
         }
         return result
     }
@@ -268,5 +304,40 @@ public enum BrowserProfiles {
 
     public static func hasProfiles(_ bundleID: String) -> Bool {
         families.contains { bundleID == $0 || bundleID.hasPrefix($0 + ".") && !bundleID.hasPrefix($0 + ".app.") }
+    }
+
+    /// The window's profile: the label of its profile button. Chromium names
+    /// the button's view class `AvatarToolbarButton` (Edge:
+    /// `EdgeAvatarToolbarButton`), whatever the browser's language, so the
+    /// class finds it and the label, the user's own profile name, keys it.
+    public static func profile(in buttons: [ToolbarButton]) -> String? {
+        let button = buttons.first { $0.classes.contains { $0.hasSuffix("AvatarToolbarButton") } }
+        guard let label = button?.label.trimmingCharacters(in: .whitespacesAndNewlines), !label.isEmpty else { return nil }
+        return label
+    }
+
+    /// How many scans may look for a window's profile. A new window may
+    /// not have built its toolbar yet; a window with no toolbar (DevTools,
+    /// a pop-up) never will, and is then left as the browser's own.
+    public static let tries = 3
+
+    /// Whether a scan should look for this window's profile: a profile once
+    /// read is kept until the window closes.
+    public static func shouldRead(known: Bool, tries done: Int) -> Bool {
+        !known && done < tries
+    }
+}
+
+/// A button in a browser window's toolbar, as Accessibility reports it.
+public struct ToolbarButton: Equatable, Sendable {
+    public var role: String
+    /// Chromium's view class names (`AXDOMClassList`).
+    public var classes: [String]
+    public var label: String
+
+    public init(role: String, classes: [String], label: String) {
+        self.role = role
+        self.classes = classes
+        self.label = label
     }
 }

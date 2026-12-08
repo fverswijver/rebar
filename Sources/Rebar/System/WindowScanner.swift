@@ -29,6 +29,9 @@ nonisolated final class WindowScanner: @unchecked Sendable {
     private var observers: [pid_t: AXObserver] = [:]
     private var watched: Set<CGWindowID> = []
     private var bundleIDs: [URL: String] = [:]
+    /// Each browser window's profile, read once, and how often it was tried.
+    private var profiles: [CGWindowID: String] = [:]
+    private var profileTries: [CGWindowID: Int] = [:]
 
     private static let appNotifications = [
         kAXWindowCreatedNotification, kAXFocusedWindowChangedNotification, kAXMainWindowChangedNotification,
@@ -69,11 +72,14 @@ nonisolated final class WindowScanner: @unchecked Sendable {
                         title: value(window, kAXTitleAttribute) ?? "",
                         frame: frame(window) ?? .zero,
                         isMinimized: minimized,
-                        isFullScreen: value(window, "AXFullScreen") ?? false))
+                        isFullScreen: value(window, "AXFullScreen") ?? false,
+                        profile: BrowserProfiles.hasProfiles(app.bundleID) ? profile(of: window, id: id) : nil))
                 }
             }
             elements = live
             watched.formIntersection(live.keys)
+            profiles = profiles.filter { live[$0.key] != nil }
+            profileTries = profileTries.filter { live[$0.key] != nil }
             let pids = Set(apps.map(\.pid))
             for (pid, observer) in observers where !pids.contains(pid) {
                 CFRunLoopRemoveSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(observer), .defaultMode)
@@ -112,7 +118,9 @@ nonisolated final class WindowScanner: @unchecked Sendable {
                     let canSize = AXUIElementIsAttributeSettable(window, kAXSizeAttribute as CFString, &settable) == .success && settable.boolValue
                     lines.append("\t\(role)\t\(subrole)\tid \(id) (\(got.rawValue))\tminimized \(minimized.map(String.init) ?? "none")\t\(Int(size.width))x\(Int(size.height))\(canSize ? "" : "\tfixed size")")
                     if BrowserProfiles.hasProfiles(app.bundleID), subrole == WindowRule.standard {
-                        lines.append("\t\ttoolbar\t" + toolbarDescription(window, app: element))
+                        let buttons = toolbarButtons(window)
+                        lines.append("\t\tprofile\t" + (buttons.flatMap(BrowserProfiles.profile(in:)) ?? "none"))
+                        lines.append("\t\ttoolbar\t" + (buttons.map(Self.describe) ?? "none found"))
                     }
                 }
             }
@@ -255,22 +263,30 @@ nonisolated final class WindowScanner: @unchecked Sendable {
 
     // MARK: - Queue only
 
-    /// The labels of a browser window's toolbar buttons, one of which names
-    /// the window's profile. Chromium may build its tree only once asked
-    /// with AXManualAccessibility, so a window with no toolbar is asked
-    /// once and read again; that stays on until the browser quits.
-    private func toolbarDescription(_ window: AXUIElement, app: AXUIElement) -> String {
-        if let labels = toolbarButtons(window) { return labels.joined(separator: " · ") }
-        let asked = AXUIElementSetAttributeValue(app, "AXManualAccessibility" as CFString, kCFBooleanTrue)
-        if let labels = toolbarButtons(window) {
-            return "after AXManualAccessibility: " + labels.joined(separator: " · ")
-        }
-        return "none found (AXManualAccessibility \(asked.rawValue))"
+    /// The window's browser profile: read from its toolbar until found, a
+    /// few scans at most, then kept until the window closes.
+    private func profile(of window: AXUIElement, id: CGWindowID) -> String? {
+        if let known = profiles[id] { return known }
+        let tries = profileTries[id, default: 0]
+        guard BrowserProfiles.shouldRead(known: false, tries: tries) else { return nil }
+        profileTries[id] = tries + 1
+        let found = toolbarButtons(window).flatMap(BrowserProfiles.profile(in:))
+        profiles[id] = found
+        return found
     }
 
-    /// Nil when the window has no toolbar. Never reads tabs, page content,
-    /// or the address field's value: only the labels of buttons.
-    private func toolbarButtons(_ window: AXUIElement) -> [String]? {
+    /// One line for `--windows`: each button's label, role, and view classes.
+    private static func describe(_ buttons: [ToolbarButton]) -> String {
+        buttons.map { button in
+            let label = button.label.replacingOccurrences(of: "\n", with: " ")
+            return "[\(label) {\(([button.role] + button.classes).joined(separator: " "))}]"
+        }.joined(separator: " · ")
+    }
+
+    /// The buttons of a browser window's toolbars, nil when it has none.
+    /// Never reads tabs, page content, or the address field's value: only
+    /// the labels and view classes of buttons.
+    private func toolbarButtons(_ window: AXUIElement) -> [ToolbarButton]? {
         var toolbars: [AXUIElement] = []
         var visited = 0
         func find(_ element: AXUIElement, depth: Int) {
@@ -283,23 +299,20 @@ nonisolated final class WindowScanner: @unchecked Sendable {
         }
         find(window, depth: 0)
         guard !toolbars.isEmpty else { return nil }
-        var labels: [String] = []
+        var buttons: [ToolbarButton] = []
         func collect(_ element: AXUIElement, depth: Int) {
             guard depth < 8 else { return }
             let role: String = value(element, kAXRoleAttribute) ?? ""
             if role == "AXWebArea" || role == kAXTextFieldRole || role == kAXTabGroupRole { return }
             if [kAXButtonRole, kAXPopUpButtonRole, kAXMenuButtonRole].contains(role) {
-                let parts = [kAXDescriptionAttribute, kAXTitleAttribute, kAXHelpAttribute]
-                    .compactMap { value(element, $0) as String? }.filter { !$0.isEmpty }
-                var unique: [String] = []
-                for part in parts where !unique.contains(part) { unique.append(part) }
-                let identifier: String = value(element, kAXIdentifierAttribute) ?? ""
-                if !unique.isEmpty { labels.append("[\(unique.joined(separator: " | "))\(identifier.isEmpty ? "" : " #" + identifier)]") }
+                let label = [kAXDescriptionAttribute, kAXTitleAttribute]
+                    .compactMap { value(element, $0) as String? }.first { !$0.isEmpty } ?? ""
+                buttons.append(ToolbarButton(role: role, classes: value(element, "AXDOMClassList") ?? [], label: label))
             }
             for child: AXUIElement in value(element, kAXChildrenAttribute) ?? [] { collect(child, depth: depth + 1) }
         }
         for toolbar in toolbars { collect(toolbar, depth: 0) }
-        return labels
+        return buttons
     }
 
     private func observe(_ pid: pid_t, _ app: AXUIElement) -> AXObserver? {

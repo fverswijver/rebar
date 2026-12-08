@@ -35,6 +35,25 @@ enum SeedData {
         ]
     }
 
+    static let edge = "com.microsoft.edgemac"
+    static let work = "Work Profile", personal = "Personal Profile"
+
+    /// Finder, Edge with two windows in a Work profile and one in a
+    /// Personal profile, and Mail. Work's windows come first: it is in front.
+    static var profileWindows: [WindowInfo] {
+        func window(_ id: UInt32, _ app: String, _ title: String, profile: String? = nil) -> WindowInfo {
+            WindowInfo(id: id, pid: Int32(id / 10), bundleID: app, title: title,
+                       frame: CGRect(x: 80, y: 80, width: 900, height: 600), profile: profile)
+        }
+        return [
+            window(11, "com.apple.finder", "Documents"),
+            window(61, edge, "Inbox", profile: work),
+            window(62, edge, "Planning", profile: work),
+            window(63, edge, "News", profile: personal),
+            window(31, "com.apple.mail", "Inbox"),
+        ]
+    }
+
     static var isRequested: Bool {
         ProcessInfo.processInfo.environment["APP_SEED"] == "1"
     }

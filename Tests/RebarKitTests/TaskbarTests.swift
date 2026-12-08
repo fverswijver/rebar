@@ -216,3 +216,120 @@ func knowsProfileBrowsers() {
     #expect(!BrowserProfiles.hasProfiles("com.microsoft.edgemacx"))
     #expect(!BrowserProfiles.hasProfiles("com.microsoft.edgemac.app.abcdef"))
 }
+
+// MARK: - Browser profiles
+
+private let edge = "com.microsoft.edgemac"
+
+private func browserWindow(_ id: UInt32, _ profile: String?, minimized: Bool = false) -> WindowInfo {
+    WindowInfo(id: id, pid: 9, bundleID: edge, isMinimized: minimized, profile: profile)
+}
+
+private func button(_ role: String, _ classes: String, _ label: String) -> ToolbarButton {
+    ToolbarButton(role: role, classes: classes.split(separator: " ").map(String.init), label: label)
+}
+
+/// Edge 2026-12, English, as `Rebar --windows` recorded it on the user's Mac.
+private let edgeEnglish = [
+    button("AXButton", "BackForwardButton", "Back"),
+    button("AXButton", "ReloadButton", "Refresh"),
+    button("AXButton", "HomeButton", "Home"),
+    button("AXPopUpButton", "ToolbarActionView", "Proton Pass: Free Password Manager\nNo access needed"),
+    button("AXPopUpButton", "EdgeExtensionsHubButton", "Extensions"),
+    button("AXButton", "EdgeAvatarToolbarButton", "Work Profile"),
+    button("AXButton", "BrowserAppMenuButton", "Settings and more"),
+    button("AXButton", "EdgeCopilotToolbarLabelButton", "Chat"),
+    button("AXPopUpButton", "BookmarkFolderButton", "Projects"),
+]
+
+/// The same toolbar with Edge in Dutch: only the labels change. Built from
+/// the English recording, not recorded.
+private let edgeDutch = [
+    button("AXButton", "BackForwardButton", "Vorige"),
+    button("AXButton", "ReloadButton", "Vernieuwen"),
+    button("AXPopUpButton", "EdgeExtensionsHubButton", "Extensies"),
+    button("AXButton", "HubToggleToolbarButton", "Favorieten"),
+    button("AXButton", "EdgeAvatarToolbarButton", "Profiel Persoonlijk"),
+    button("AXButton", "BrowserAppMenuButton", "Instellingen en meer"),
+]
+
+/// Chrome, from Chromium's view class names. Built, not recorded.
+private let chrome = [
+    button("AXButton", "BackForwardButton", "Back"),
+    button("AXButton", "ReloadButton", "Reload"),
+    button("AXPopUpButton", "ExtensionsToolbarButton", "Extensions"),
+    button("AXButton", "AvatarToolbarButton", "Work"),
+    button("AXButton", "BrowserAppMenuButton", "Chrome"),
+]
+
+@Test("The profile button is found by its view class, in any language")
+func findsProfileButton() {
+    #expect(BrowserProfiles.profile(in: edgeEnglish) == "Work Profile")
+    #expect(BrowserProfiles.profile(in: edgeDutch) == "Profiel Persoonlijk")
+    #expect(BrowserProfiles.profile(in: chrome) == "Work")
+    #expect(BrowserProfiles.profile(in: Array(edgeEnglish.prefix(3))) == nil)
+    #expect(BrowserProfiles.profile(in: [button("AXButton", "EdgeAvatarToolbarButton", "  ")]) == nil)
+}
+
+@Test("A window's profile is read until found, a few times at most, then kept")
+func readsProfileOnce() {
+    #expect(BrowserProfiles.shouldRead(known: false, tries: 0))
+    #expect(BrowserProfiles.shouldRead(known: false, tries: BrowserProfiles.tries - 1))
+    #expect(!BrowserProfiles.shouldRead(known: false, tries: BrowserProfiles.tries))
+    #expect(!BrowserProfiles.shouldRead(known: true, tries: 0))
+}
+
+@Test("A browser's windows make one app icon per profile, in the order profiles first showed")
+func splitsProfiles() {
+    let windows = [browserWindow(1, "Personal Profile"), browserWindow(2, "Work Profile"),
+                   browserWindow(3, "Personal Profile"), window(4, "a")]
+    let firstSeen = Taskbar.firstSeen(previous: [], windows: windows)
+    let entries = Taskbar.entries(pinned: [], firstSeen: firstSeen, windows: windows, activeBundleID: "a")
+    #expect(entries.map(\.id) == ["\(edge)#Personal Profile", "\(edge)#Work Profile", "a"])
+    #expect(entries.map(\.bundleID) == [edge, edge, "a"])
+    #expect(entries[0].profile == "Personal Profile")
+    #expect(entries[0].windows.map(\.id) == [1, 3])
+    #expect(entries[1].windows.map(\.id) == [2])
+}
+
+@Test("A browser window with no readable profile joins the browser's own icon")
+func unknownProfileJoinsBrowser() {
+    let windows = [browserWindow(1, "Work Profile"), browserWindow(2, nil)]
+    let entries = Taskbar.entries(pinned: [], firstSeen: [], windows: windows, activeBundleID: nil)
+    #expect(Set(entries.map(\.id)) == [edge, "\(edge)#Work Profile"])
+    #expect(entries.first { $0.id == edge }?.profile == nil)
+    #expect(entries.first { $0.id == edge }?.windows.map(\.id) == [2])
+}
+
+@Test("The active indicator goes to the profile of the browser's front window")
+func activeProfile() {
+    let windows = [browserWindow(2, "Work Profile"), browserWindow(1, "Personal Profile")]
+    let entries = Taskbar.entries(pinned: [], firstSeen: [], windows: windows, activeBundleID: edge)
+    #expect(entries.filter(\.isActive).map(\.id) == ["\(edge)#Work Profile"])
+    #expect(entries.allSatisfy { $0.isRunning })
+}
+
+@Test("Profile icons keep their place and can be dragged like app icons")
+func profileOrder() {
+    let windows = [browserWindow(1, "Work Profile"), browserWindow(2, "Personal Profile"), window(3, "a")]
+    let order = Taskbar.order(previous: [], pinned: [], windows: windows)
+    #expect(order == ["\(edge)#Work Profile", "\(edge)#Personal Profile", "a"])
+    let moved = Taskbar.moved(order, "\(edge)#Personal Profile", to: 0)
+    #expect(moved == ["\(edge)#Personal Profile", "\(edge)#Work Profile", "a"])
+    let closed = Taskbar.order(previous: moved, pinned: [], windows: Array(windows.dropFirst()))
+    #expect(closed == ["\(edge)#Personal Profile", "a"])
+}
+
+@Test("A secondary taskbar splits profiles too, and the active profile follows the front window anywhere")
+func secondaryProfiles() {
+    let main = CGRect(x: 0, y: 0, width: 1000, height: 800)
+    let other = CGRect(x: 1000, y: 0, width: 1000, height: 800)
+    var work = browserWindow(1, "Work Profile")
+    work.frame = CGRect(x: 100, y: 100, width: 400, height: 300)
+    var personal = browserWindow(2, "Personal Profile")
+    personal.frame = CGRect(x: 1100, y: 100, width: 400, height: 300)
+    let entries = Taskbar.secondaryEntries(display: 1, displays: [main, other], pinned: [], firstSeen: [],
+                                           windows: [work, personal], activeBundleID: edge)
+    #expect(entries.map(\.id) == ["\(edge)#Personal Profile"])
+    #expect(entries.allSatisfy { !$0.isActive })
+}
