@@ -42,11 +42,18 @@ nonisolated final class WindowScanner: @unchecked Sendable {
         queue.async { [self] in
             var found: [WindowInfo] = []
             var live: [CGWindowID: AXUIElement] = [:]
+            var onScreen: [[String: Any]]?
             for app in apps {
                 let element = AXUIElementCreateApplication(app.pid)
                 AXUIElementSetMessagingTimeout(element, 0.5)
                 let observer = observe(app.pid, element)
-                guard let windows: [AXUIElement] = value(element, kAXWindowsAttribute) else { continue }
+                var raw: CFTypeRef?
+                let status = AXUIElementCopyAttributeValue(element, kAXWindowsAttribute as CFString, &raw)
+                if status == .apiDisabled {
+                    found += Self.seenOnly(app, in: &onScreen)
+                    continue
+                }
+                guard status == .success, let windows = raw as? [AXUIElement] else { continue }
                 for window in windows {
                     var id: CGWindowID = 0
                     guard _AXUIElementGetWindow(window, &id) == .success, id != 0 else { continue }
@@ -88,6 +95,12 @@ nonisolated final class WindowScanner: @unchecked Sendable {
                 let status = AXUIElementCopyAttributeValue(element, kAXWindowsAttribute as CFString, &raw)
                 let windows = raw as? [AXUIElement] ?? []
                 lines.append("\(app.bundleID)\tpid \(app.pid)\twindows \(windows.count)\tstatus \(status.rawValue)")
+                if status == .apiDisabled {
+                    var onScreen: [[String: Any]]?
+                    for window in Self.seenOnly(app, in: &onScreen) {
+                        lines.append("\twindow server\tid \(window.id)\t\(Int(window.frame.width))x\(Int(window.frame.height))")
+                    }
+                }
                 for window in windows {
                     var id: CGWindowID = 0
                     let got = _AXUIElementGetWindow(window, &id)
@@ -201,6 +214,26 @@ nonisolated final class WindowScanner: @unchecked Sendable {
                 }
             }
             completion(frame(window))
+        }
+    }
+
+    /// The windows of an app that refuses Accessibility (Claude does), read
+    /// from the window server: front to back, on the Spaces now showing.
+    /// Minimized windows are not among them. `onScreen` is read once per scan.
+    private static func seenOnly(_ app: AppRef, in onScreen: inout [[String: Any]]?) -> [WindowInfo] {
+        if onScreen == nil {
+            onScreen = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+        }
+        return (onScreen ?? []).compactMap { info in
+            guard info[kCGWindowOwnerPID as String] as? pid_t == app.pid,
+                  let id = info[kCGWindowNumber as String] as? CGWindowID,
+                  let bounds = info[kCGWindowBounds as String] as? NSDictionary as CFDictionary?,
+                  let frame = CGRect(dictionaryRepresentation: bounds),
+                  WindowRule.counts(layer: info[kCGWindowLayer as String] as? Int ?? 0,
+                                    alpha: info[kCGWindowAlpha as String] as? Double ?? 1, size: frame.size) else { return nil }
+            // The name is only there with Screen Recording; without it the app's name shows.
+            return WindowInfo(id: id, pid: app.pid, bundleID: app.bundleID,
+                              title: info[kCGWindowName as String] as? String ?? "", frame: frame, isSeenOnly: true)
         }
     }
 

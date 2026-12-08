@@ -167,6 +167,11 @@ final class LiveWindows: WindowActing {
     }
 
     func minimize(_ window: WindowInfo) {
+        // A window that cannot be minimized leaves the screen with its app.
+        if window.isSeenOnly {
+            NSRunningApplication(processIdentifier: window.pid)?.hide()
+            return scheduleScan()
+        }
         scanner.setMinimized(window.id, true) { [weak self] _ in
             Task { @MainActor in self?.scheduleScan() }
         }
@@ -243,10 +248,11 @@ final class LiveWindows: WindowActing {
     private static func windowCount(pid: pid_t) -> Int {
         let list = CGWindowListCopyWindowInfo([.optionAll, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
         return list.count { info in
-            guard info[kCGWindowOwnerPID as String] as? pid_t == pid, info[kCGWindowLayer as String] as? Int == 0,
-                  info[kCGWindowAlpha as String] as? Double ?? 1 > 0,
+            guard info[kCGWindowOwnerPID as String] as? pid_t == pid,
                   let bounds = info[kCGWindowBounds as String] as? [String: Double] else { return false }
-            return bounds["Width"] ?? 0 >= 100 && bounds["Height"] ?? 0 >= 100
+            return WindowRule.counts(layer: info[kCGWindowLayer as String] as? Int ?? 0,
+                                     alpha: info[kCGWindowAlpha as String] as? Double ?? 1,
+                                     size: CGSize(width: bounds["Width"] ?? 0, height: bounds["Height"] ?? 0))
         }
     }
 
@@ -259,7 +265,7 @@ final class LiveWindows: WindowActing {
         let strips = ReservedStrip.all
         let frames = strips.map(\.display)
         let overlapping = windows.compactMap { window -> (WindowInfo, ReservedStrip)? in
-            guard !window.isMinimized, !window.isFullScreen, !nudging.contains(window.id),
+            guard !window.isMinimized, !window.isFullScreen, !window.isSeenOnly, !nudging.contains(window.id),
                   let index = Taskbar.owner(of: window.frame, displays: frames) else { return nil }
             let strip = strips[index]
             guard window.frame.maxY > strip.limit + 0.5,
