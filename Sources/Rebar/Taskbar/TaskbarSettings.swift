@@ -116,6 +116,11 @@ final class TaskbarSettings {
         didSet { defaults.set(separateProfiles, forKey: "taskbar.separateProfiles") }
     }
 
+    /// The page Taskbar Settings shows; it opens on the one used last.
+    var settingsPage: SettingsPage {
+        didSet { defaults.set(settingsPage.rawValue, forKey: "settings.page") }
+    }
+
     /// Each browser's profiles, by bundle ID: every profile label seen, with
     /// its profile mark color (an index into `Win11.profileMarks`).
     var profileMarks: [String: [String: Int]] {
@@ -150,149 +155,8 @@ final class TaskbarSettings {
         useWindowsLogo = defaults.bool(forKey: "start.windowsLogo")
         showRecommended = defaults.object(forKey: "start.showRecommended") as? Bool ?? true
         separateProfiles = defaults.object(forKey: "taskbar.separateProfiles") as? Bool ?? true
+        settingsPage = SettingsPage(rawValue: defaults.string(forKey: "settings.page") ?? "") ?? .taskbar
         profileMarks = defaults.dictionary(forKey: "profiles.marks") as? [String: [String: Int]] ?? [:]
-    }
-}
-
-/// The Taskbar Settings window.
-struct SettingsView: View {
-    @Bindable private var settings = TaskbarSettings.shared
-    @State private var openAtLogin = SMAppService.mainApp.status == .enabled
-    @State private var loginError: String?
-    /// Widgets list their own settings; this window does not know which widgets exist.
-    var widgets: WidgetStore?
-
-    var body: some View {
-        Form {
-            Section("Taskbar") {
-                slider("Size", value: $settings.scale, in: TaskbarSettings.sizeRange, step: nil,
-                       shows: "\(Int((settings.scale * 100).rounded()))%",
-                       help: "How large the taskbar is: 100% is Windows 11's own size")
-                slider("Icon size", value: $settings.iconPoints, in: TaskbarSettings.iconRange, step: 1,
-                       shows: "\(Int(settings.iconPoints.rounded())) pt",
-                       help: "How large the app icons are inside the taskbar")
-                slider("Icon spacing", value: $settings.iconSpacing, in: TaskbarSettings.spacingRange, step: 1,
-                       shows: "\(Int(settings.iconSpacing.rounded())) pt",
-                       help: "How much room there is between app icons: 4 pt is Windows 11's own")
-                slider("Icon lift", value: $settings.iconLift, in: TaskbarSettings.liftRange, step: 1,
-                       shows: "\(Int(settings.iconLift.rounded())) pt",
-                       help: "How far the app icons sit above the middle of the taskbar, clear of the indicator")
-                Picker("Appearance", selection: $settings.appearance) {
-                    ForEach(BarAppearance.allCases) { choice in
-                        Text(choice.title).tag(choice)
-                    }
-                }
-                .pickerStyle(.segmented)
-                Toggle("Show browser profiles as separate icons", isOn: $settings.separateProfiles)
-                    .help("Each profile of Edge, Chrome, Brave, Vivaldi, or Arc gets its own app icon, as on Windows 11")
-            }
-            Section {
-                Toggle("Quit an app when its last window closes", isOn: $settings.quitOnLastWindow)
-                if settings.quitOnLastWindow {
-                    ForEach(settings.keepRunning, id: \.self) { id in
-                        LabeledContent {
-                            Button("Remove") { settings.keepRunning.removeAll { $0 == id } }
-                                .accessibilityLabel("Remove \(AppCatalog.shared.name(for: id)) from the Keep running list")
-                        } label: {
-                            Label {
-                                Text(AppCatalog.shared.name(for: id))
-                            } icon: {
-                                Image(nsImage: AppCatalog.shared.icon(for: id)).resizable().frame(width: Space.xl, height: Space.xl)
-                            }
-                        }
-                    }
-                    Button("Add App…") { addKeptApp() }
-                }
-            } header: {
-                Text("Apps")
-            } footer: {
-                if settings.quitOnLastWindow {
-                    Text("Apps on this Keep running list stay open with no windows. Apps without a Dock icon are never quit.")
-                }
-            }
-            Section("Start") {
-                Toggle("Show Start button", isOn: $settings.showStartButton)
-                Toggle("Use the Windows logo", isOn: $settings.useWindowsLogo)
-                    .disabled(!settings.showStartButton)
-                    .help("The Start button shows the Windows 11 logo in place of Rebar's icon")
-                Toggle("Show Recommended", isOn: $settings.showRecommended)
-                    .disabled(!settings.showStartButton)
-                    .help("Recently opened files and recently added apps in Start")
-            }
-            if let widgets, widgets.all.contains(where: { $0.settings != nil }) {
-                Section("Widgets") {
-                    ForEach(widgets.all, id: \.id) { widget in
-                        if let rows = widget.settings { rows }
-                    }
-                }
-            }
-            Section("System") {
-                Toggle("Open at login", isOn: $openAtLogin)
-                    .onChange(of: openAtLogin) { _, on in setLoginItem(on) }
-                if let loginError {
-                    Text(loginError).foregroundStyle(.secondary)
-                }
-                Toggle("Hide the Dock while Rebar runs", isOn: $settings.hideDock)
-            }
-        }
-        .formStyle(.grouped)
-        .frame(width: 520)
-        .fixedSize(horizontal: false, vertical: true)
-        .noInitialFocus()
-    }
-
-    /// A slider with its value beside it. The taskbar follows while it is dragged.
-    private func slider(_ title: String, value: Binding<Double>, in range: ClosedRange<Double>, step: Double?,
-                        shows text: String, help: String) -> some View {
-        LabeledContent(title) {
-            HStack(spacing: Space.sm) {
-                Group {
-                    if let step {
-                        Slider(value: value, in: range, step: step) { editing in settings.isAdjusting = editing }
-                    } else {
-                        // No tick marks: the slider moves freely and the value is kept to whole percents.
-                        Slider(value: Binding { value.wrappedValue } set: { value.wrappedValue = ($0 * 100).rounded() / 100 },
-                               in: range) { editing in settings.isAdjusting = editing }
-                    }
-                }
-                    .frame(width: Self.sliderWidth)
-                    .accessibilityLabel(title)
-                    .accessibilityValue(text)
-                Text(text)
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
-                    .frame(width: Self.valueWidth, alignment: .trailing)
-            }
-        }
-        .help(help)
-    }
-
-    private static let sliderWidth: CGFloat = 200
-    private static let valueWidth: CGFloat = 44
-
-    private func addKeptApp() {
-        let panel = NSOpenPanel()
-        panel.allowedContentTypes = [.application]
-        panel.directoryURL = URL(fileURLWithPath: "/Applications")
-        panel.allowsMultipleSelection = true
-        panel.prompt = "Add"
-        guard panel.runModal() == .OK else { return }
-        for url in panel.urls {
-            if let id = Bundle(url: url)?.bundleIdentifier, !settings.keepRunning.contains(id) {
-                settings.keepRunning.append(id)
-            }
-        }
-    }
-
-    private func setLoginItem(_ on: Bool) {
-        guard !Store.isOverridden, on != (SMAppService.mainApp.status == .enabled) else { return }
-        do {
-            if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
-            loginError = nil
-        } catch {
-            loginError = "Unable to change the login item. Turn Rebar on or off in System Settings > General > Login Items."
-            openAtLogin = SMAppService.mainApp.status == .enabled
-        }
     }
 }
 
@@ -340,23 +204,34 @@ enum DockHider {
     }
 }
 
-/// A plain titled window around a SwiftUI view, for an app with no scenes of its own.
+/// A resizable window around a SwiftUI view with a sidebar, for an app with no scenes of its own.
 final class AuxWindow<Content: View> {
-    private let title: String
+    /// Read when the window opens; SwiftUI's navigation title takes over after.
+    private let title: () -> String
     private let content: () -> Content
     private(set) var window: NSWindow?
 
-    init(title: String, @ViewBuilder content: @escaping () -> Content) {
+    /// The size the window opens at; it can be resized from there.
+    private let size: NSSize
+
+    init(title: @escaping @autoclosure () -> String, size: NSSize, @ViewBuilder content: @escaping () -> Content) {
         self.title = title
+        self.size = size
         self.content = content
     }
 
     func show() {
         if window == nil {
-            let window = NSWindow(contentViewController: NSHostingController(rootView: content()))
-            window.title = title
-            window.styleMask = [.titled, .closable]
+            let host = NSHostingController(rootView: content())
+            // The page title and the sidebar's toolbar come from SwiftUI.
+            host.sceneBridgingOptions = [.toolbars, .title]
+            host.sizingOptions = [.minSize]
+            let window = NSWindow(contentViewController: host)
+            window.title = title()
+            window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
+            window.toolbarStyle = .unified
             window.isReleasedWhenClosed = false
+            window.setContentSize(size)
             window.center()
             self.window = window
         }
