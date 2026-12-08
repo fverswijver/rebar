@@ -105,3 +105,21 @@ func parsesPlayer() {
     #expect(PlayerPick.parse("stopped", bundleID: "m", durationInMilliseconds: false) == nil)
     #expect(PlayerPick.parse(["playing", "", "", "", "0", "0"].joined(separator: sep), bundleID: "m", durationInMilliseconds: false) == nil)
 }
+
+@Test("An event is over once it ends, and an all-day event once its day ends")
+func endsEvents() {
+    let now = Date(timeIntervalSince1970: 1_000_000)
+    #expect(EventRules.isOver(end: now.addingTimeInterval(-60), now: now))
+    #expect(EventRules.isOver(end: now, now: now))
+    #expect(!EventRules.isOver(end: now.addingTimeInterval(60), now: now))
+}
+
+@Test("An event links to the Calendar app, and a repeating one to its occurrence")
+func linksEvents() {
+    let start = Date(timeIntervalSince1970: 1_796_655_600) // 2026-12-07 15:00 UTC
+    #expect(EventRules.link(id: "ABC-123", start: start, repeats: false)?.absoluteString
+            == "ical://ekevent/ABC-123?method=show&options=more")
+    #expect(EventRules.link(id: "ABC-123", start: start, repeats: true)?.absoluteString
+            == "ical://ekevent/20261207T150000Z/ABC-123?method=show&options=more")
+    #expect(EventRules.link(id: "", start: start, repeats: false) == nil)
+}

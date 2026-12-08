@@ -84,6 +84,27 @@ public enum CalendarGrid {
 }
 
 /// The two lines of the Clock widget, in the user's own formats.
+/// A calendar event's rules: when it is over, and the link that shows it in the Calendar app.
+public enum EventRules {
+    /// An event is over once it ends; an all-day event once its last day ends.
+    public static func isOver(end: Date, now: Date) -> Bool { end <= now }
+
+    /// The Calendar app's link to one event. A repeating event names its
+    /// occurrence by the start, in UTC, so the right one opens.
+    public static func link(id: String, start: Date, repeats: Bool) -> URL? {
+        guard !id.isEmpty, let path = id.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) else { return nil }
+        var occurrence = ""
+        if repeats {
+            let format = DateFormatter()
+            format.locale = Locale(identifier: "en_US_POSIX")
+            format.timeZone = TimeZone(identifier: "UTC")
+            format.dateFormat = "yyyyMMdd'T'HHmmss'Z'"
+            occurrence = format.string(from: start) + "/"
+        }
+        return URL(string: "ical://ekevent/\(occurrence)\(path)?method=show&options=more")
+    }
+}
+
 public enum ClockText {
     public static func time(_ date: Date, locale: Locale, timeZone: TimeZone) -> String {
         var style = Date.FormatStyle(date: .omitted, time: .shortened)
