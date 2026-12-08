@@ -12,7 +12,8 @@ set -euo pipefail
 here=${0:A:h:h}
 name="Rebar"
 "$here/build.sh"
-app="$HOME/Applications/$name.app"
+app=/Applications/$name.app
+[[ -w /Applications ]] || app="$HOME/Applications/$name.app"
 version=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$app/Contents/Info.plist")
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT

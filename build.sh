@@ -1,5 +1,6 @@
 #!/bin/zsh
-# Builds Rebar and installs it to ~/Applications/Rebar.app.
+# Builds Rebar and installs it to /Applications/Rebar.app (~/Applications
+# when this account cannot write to /Applications).
 # Build products live in ~/Library/Developer/Rebar, outside the repo
 # (and outside Dropbox or iCloud, which would try to sync them).
 #
@@ -42,8 +43,21 @@ if [[ -n "$stale" ]]; then
   exit 1
 fi
 
-app="$HOME/Applications/$name.app"
-mkdir -p "$HOME/Applications"
+# One copy, where the dmg puts it: /Applications, or ~/Applications for an
+# account that cannot write there. A copy in the other folder goes, so the
+# Mac never has two Rebars.
+folder=/Applications
+[[ -w "$folder" ]] || folder="$HOME/Applications"
+app="$folder/$name.app"
+lsregister=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+for other in /Applications "$HOME/Applications"; do
+  if [[ "$other" != "$folder" && -d "$other/$name.app" && -w "$other" ]]; then
+    "$lsregister" -u "$other/$name.app" 2>/dev/null || true
+    rm -rf "$other/$name.app"
+    echo "removed the older copy in $other"
+  fi
+done
+mkdir -p "$folder"
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$bin" "$app/Contents/MacOS/$name"
@@ -62,10 +76,17 @@ if [[ -d "$here/Icon/AppIcon.icon" ]]; then
 fi
 xattr -cr "$app"
 codesign --force --sign "$identity" "$app" 2>&1 | grep -v "replacing existing signature" || true
+"$lsregister" -f "$app" 2>/dev/null || true
 echo "installed $app (signed: ${identity})"
 
 if [[ " $* " == *" --open "* ]]; then
-  osascript -e "quit app \"$name\"" 2>/dev/null || true
-  sleep 0.5
+  # Quit every running copy, wherever it was opened from, the normal way, so
+  # each puts the Dock back. By bundle id: a name finds only one copy.
+  bundle_id=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$app/Contents/Info.plist")
+  running() {
+    osascript -l JavaScript -e "ObjC.import('AppKit'); \$.NSRunningApplication.runningApplicationsWithBundleIdentifier('$bundle_id').count" 2>/dev/null || echo 0
+  }
+  osascript -l JavaScript -e "ObjC.import('AppKit'); var apps = \$.NSRunningApplication.runningApplicationsWithBundleIdentifier('$bundle_id'); for (var i = 0; i < apps.count; i++) apps.objectAtIndex(i).terminate" > /dev/null 2>&1 || true
+  for _ in {1..30}; do [[ "$(running)" == 0 ]] && break; sleep 0.2; done
   open "$app"
 fi
