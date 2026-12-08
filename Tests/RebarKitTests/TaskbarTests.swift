@@ -344,6 +344,25 @@ func newWindowInProfile() {
     #expect(Click.newWindowTarget(AppEntry(bundleID: "a", windows: [window(1, "a")])) == nil)
 }
 
+@Test("A browser quits only when the last window of all its profiles has closed")
+func profilesKeepBrowserRunning() {
+    let open = QuitRule.windowsByApp([browserWindow(1, "Work Profile"), browserWindow(2, "Personal Profile"), window(3, "a")])
+    #expect(open[9] == 2)
+    let workClosed = QuitRule.windowsByApp([browserWindow(2, "Personal Profile")])
+    let candidate = QuitCandidate(hadWindow: true, windowsHere: workClosed[9] ?? 0, windowsElsewhere: 0, isKept: false, emptyFor: 10)
+    #expect(!QuitRule.shouldQuit(candidate))
+    let allClosed = QuitRule.windowsByApp([])
+    #expect(QuitRule.shouldQuit(QuitCandidate(hadWindow: true, windowsHere: allClosed[9] ?? 0, windowsElsewhere: 0, isKept: false, emptyFor: 10)))
+}
+
+@Test("A browser's badge and attention show on its first icon only")
+func badgeOnFirstProfile() {
+    let windows = [browserWindow(1, "Work Profile"), browserWindow(2, "Personal Profile"), window(3, "a")]
+    let entries = Taskbar.entries(pinned: [], firstSeen: Taskbar.firstSeen(previous: [], windows: windows),
+                                  windows: windows, activeBundleID: nil)
+    #expect(Taskbar.badgeIcons(entries) == ["\(edge)#Work Profile", "a"])
+}
+
 @Test("A profile's short name drops the words all of the browser's profile labels share")
 func profileNames() {
     let labels = ["Work Profile", "Personal Profile"]

@@ -131,6 +131,12 @@ final class TaskbarModel {
         }
     }
 
+    /// Whether this app icon shows its app's badge and attention: only the
+    /// app's first icon on that taskbar does, so a browser's badge shows once.
+    func showsAppState(_ entry: AppEntry, on display: UInt32) -> Bool {
+        entry.profile == nil || Taskbar.badgeIcons(entries(on: display)).contains(entry.id)
+    }
+
     /// Nil for an app's own icon.
     func profileMark(_ entry: AppEntry) -> ProfileMark? {
         guard let profile = entry.profile else { return nil }
