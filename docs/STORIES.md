@@ -1100,7 +1100,8 @@ Acceptance:
 - [manual] With Screen Recording allowed, each profile's icon shows its picture, as bright as in Edge, once a window of that profile has been in front, and keeps it after Rebar restarts.
 Decided 2026-12-08: Edge saves each profile's picture as `Edge Profile Picture.png`, but names the profiles "Profile 1" and "Profile 2" in its files, and its menus call them Work and Personal in the user's language, so Rebar cannot tell which file is which profile. Reading those files also needs the user to allow Rebar access to other apps' data. The picture on the profile button in each profile's own window needs neither, works for every Chromium browser, and is captured even when other windows cover it.
 Fixed after the user tried it (2026-12-08): the pictures were dark blobs. Edge dims its toolbar, the picture too, in every window but the front one, so Rebar takes a profile's picture only from the browser's front window while the browser is the active app.
-Status: doing
+Confirmed: the user saw both Edge profiles' pictures on the taskbar on 2026-12-08.
+Status: done
 
 ## Dropped
 - Accounts, sync, sharing, analytics, onboarding tour: one user, one Mac.
