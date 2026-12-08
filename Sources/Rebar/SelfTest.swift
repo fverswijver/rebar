@@ -209,7 +209,25 @@ enum SelfTest {
             model.pin(edge)
             model.apply(windows: SeedData.profileWindows, active: edge)
             check("a browser pinned before profiles becomes the pin of the profile in front", pins.load() == [work], "\(pins.load())")
-            model.unpin(work)
+            let profileSettings = TaskbarSettings.shared
+            check("browser profiles have their own app icons by default", profileSettings.separateProfiles)
+            profileSettings.separateProfiles = false
+            model.apply(windows: SeedData.profileWindows, active: edge)
+            check("with Show browser profiles as separate icons off, a browser's profiles share one app icon",
+                  model.entries.filter { $0.bundleID == edge }.count == 1 && icon(edge)?.windows.count == 3 && icon(edge)?.profile == nil)
+            check("a pinned profile shows as a pin of its browser, and stays saved as the profile",
+                  icon(edge)?.isPinned == true && model.isPinned(edge) && pins.load() == [work], "\(pins.load())")
+            check("with it off, no profile button is read", !BrowserProfiles.readsProfiles(of: edge, separate: profileSettings.separateProfiles))
+            profileSettings.separateProfiles = true
+            model.apply(windows: SeedData.profileWindows, active: edge)
+            check("turned on again, profiles have their own icons and the pinned profile is back",
+                  icon(work)?.isPinned == true && icon(personal)?.isPinned == false && icon(edge) == nil)
+            profileSettings.separateProfiles = false
+            model.apply(windows: SeedData.profileWindows, active: edge)
+            model.unpin(edge)
+            check("with it off, Unpin from taskbar on the browser unpins its profiles", pins.load().isEmpty, "\(pins.load())")
+            profileSettings.separateProfiles = true
+            model.apply(windows: SeedData.profileWindows, active: edge)
             let workMark = icon(work).flatMap(model.profileMark), personalMark = icon(personal).flatMap(model.profileMark)
             check("each profile icon has a profile mark with its short name and first letter",
                   workMark?.name == "Work" && workMark?.letter == "W" && personalMark?.name == "Personal" && personalMark?.letter == "P",

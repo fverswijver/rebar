@@ -41,7 +41,8 @@ nonisolated final class WindowScanner: @unchecked Sendable {
 
     /// Lists the standard windows of `apps` that are on the current Space
     /// (minimized ones included), front to back per app.
-    func scan(apps: [AppRef], completion: @escaping @Sendable ([WindowInfo]) -> Void) {
+    /// With `separateProfiles` off, no browser window's profile is read.
+    func scan(apps: [AppRef], separateProfiles: Bool, completion: @escaping @Sendable ([WindowInfo]) -> Void) {
         queue.async { [self] in
             var found: [WindowInfo] = []
             var live: [CGWindowID: AXUIElement] = [:]
@@ -73,7 +74,8 @@ nonisolated final class WindowScanner: @unchecked Sendable {
                         frame: frame(window) ?? .zero,
                         isMinimized: minimized,
                         isFullScreen: value(window, "AXFullScreen") ?? false,
-                        profile: BrowserProfiles.hasProfiles(app.bundleID) ? profile(of: window, id: id) : nil))
+                        profile: BrowserProfiles.readsProfiles(of: app.bundleID, separate: separateProfiles)
+                            ? profile(of: window, id: id) : nil))
                 }
             }
             elements = live

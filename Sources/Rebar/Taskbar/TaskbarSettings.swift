@@ -111,6 +111,11 @@ final class TaskbarSettings {
         didSet { defaults.set(showRecommended, forKey: "start.showRecommended") }
     }
 
+    /// Each profile of a Chromium browser gets its own app icon, as on Windows 11.
+    var separateProfiles: Bool {
+        didSet { defaults.set(separateProfiles, forKey: "taskbar.separateProfiles") }
+    }
+
     /// Each browser's profiles, by bundle ID: every profile label seen, with
     /// its profile mark color (an index into `Win11.profileMarks`).
     var profileMarks: [String: [String: Int]] {
@@ -144,6 +149,7 @@ final class TaskbarSettings {
         showStartButton = defaults.object(forKey: "start.showButton") as? Bool ?? true
         useWindowsLogo = defaults.bool(forKey: "start.windowsLogo")
         showRecommended = defaults.object(forKey: "start.showRecommended") as? Bool ?? true
+        separateProfiles = defaults.object(forKey: "taskbar.separateProfiles") as? Bool ?? true
         profileMarks = defaults.dictionary(forKey: "profiles.marks") as? [String: [String: Int]] ?? [:]
     }
 }
@@ -177,6 +183,8 @@ struct SettingsView: View {
                     }
                 }
                 .pickerStyle(.segmented)
+                Toggle("Show browser profiles as separate icons", isOn: $settings.separateProfiles)
+                    .help("Each profile of Edge, Chrome, Brave, Vivaldi, or Arc gets its own app icon, as on Windows 11")
             }
             Section {
                 Toggle("Quit an app when its last window closes", isOn: $settings.quitOnLastWindow)

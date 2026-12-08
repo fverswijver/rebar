@@ -111,6 +111,8 @@ final class LiveWindows: WindowActing {
         withObservationTracking {
             _ = TaskbarSettings.shared.scale
             _ = TaskbarSettings.shared.isAdjusting
+            // Profiles merged or split again: read the windows again.
+            _ = TaskbarSettings.shared.separateProfiles
         } onChange: { [weak self] in
             Task { @MainActor in
                 // While the Size slider is dragged, windows stay where they are.
@@ -143,7 +145,7 @@ final class LiveWindows: WindowActing {
             return AppRef(pid: app.processIdentifier, bundleID: id)
         }
         let active = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
-        scanner.scan(apps: apps) { [weak self] windows in
+        scanner.scan(apps: apps, separateProfiles: TaskbarSettings.shared.separateProfiles) { [weak self] windows in
             Task { @MainActor in
                 self?.model.apply(windows: windows, active: active)
                 self?.keepClear(windows)

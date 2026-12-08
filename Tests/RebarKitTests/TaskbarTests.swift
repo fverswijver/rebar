@@ -401,6 +401,34 @@ func migratesBrowserPin() {
     #expect(Taskbar.migratedPins(["com.apple.Safari"], windows: windows) == ["com.apple.Safari"])
 }
 
+@Test("With profiles merged, pinned profiles show as one pin of their browser")
+func mergesPinnedProfiles() {
+    let pins = ["a", "\(edge)#Work Profile", "\(edge)#Personal Profile", edge]
+    #expect(Taskbar.mergedPins(pins) == ["a", edge])
+    #expect(Taskbar.mergedPins(["a", "b"]) == ["a", "b"])
+    let windows = [browserWindow(1, nil), browserWindow(2, nil)]
+    let merged = Taskbar.mergedPins(pins)
+    let order = Taskbar.order(previous: [], pinned: merged, windows: windows)
+    let entries = Taskbar.entries(order: order, pinned: Set(merged), windows: windows, activeBundleID: edge)
+    #expect(entries.map(\.id) == ["a", edge])
+    #expect(entries.last?.windows.count == 2 && entries.last?.isPinned == true && entries.last?.profile == nil)
+}
+
+@Test("Dragging app icons while profiles are merged keeps every pinned profile")
+func reordersMergedPins() {
+    let pins = ["a", "\(edge)#Work Profile", "b", "\(edge)#Personal Profile"]
+    #expect(Taskbar.reorderedPins(pins, order: [edge, "a", "b"], merged: true)
+            == ["\(edge)#Work Profile", "\(edge)#Personal Profile", "a", "b"])
+    #expect(Taskbar.reorderedPins(["a", "b"], order: ["b", "c", "a"], merged: false) == ["b", "a"])
+}
+
+@Test("Profiles are read only for browsers, and only while they have their own icons")
+func readsProfilesOnlyWhenSeparate() {
+    #expect(BrowserProfiles.readsProfiles(of: edge, separate: true))
+    #expect(!BrowserProfiles.readsProfiles(of: edge, separate: false))
+    #expect(!BrowserProfiles.readsProfiles(of: "com.apple.Safari", separate: true))
+}
+
 @Test("A profile's short name drops the words all of the browser's profile labels share")
 func profileNames() {
     let labels = ["Work Profile", "Personal Profile"]

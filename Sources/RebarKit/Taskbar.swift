@@ -182,6 +182,28 @@ public enum Taskbar {
         return result
     }
 
+    /// The pins as the taskbar shows them while browser profiles share one
+    /// app icon: a pinned profile shows as a pin of its browser. The saved
+    /// pins keep their profiles, for when profiles get their own icons again.
+    public static func mergedPins(_ pinned: [String]) -> [String] {
+        var result: [String] = []
+        for id in pinned {
+            let app = AppEntry.parts(of: id).bundleID
+            if !result.contains(app) { result.append(app) }
+        }
+        return result
+    }
+
+    /// The saved pins after the app icons were dragged into `order`. While
+    /// profiles share one icon, a browser's pinned profiles move together
+    /// to where its icon went, and none is lost.
+    public static func reorderedPins(_ pinned: [String], order: [String], merged: Bool) -> [String] {
+        guard merged else { return order.filter(Set(pinned).contains) }
+        let shown = order.filter(Set(mergedPins(pinned)).contains)
+        let place = { (id: String) in shown.firstIndex(of: AppEntry.parts(of: id).bundleID) ?? shown.count }
+        return pinned.enumerated().sorted { (place($0.element), $0.offset) < (place($1.element), $1.offset) }.map(\.element)
+    }
+
     /// The app icons that show their app's badge and attention: the app's
     /// first icon on a taskbar. A browser's badge belongs to the browser,
     /// not to one of its profiles.
@@ -347,6 +369,12 @@ public enum BrowserProfiles {
         "com.microsoft.edgemac", "com.google.Chrome", "com.brave.Browser",
         "com.vivaldi.Vivaldi", "company.thebrowser.Browser",
     ]
+
+    /// Whether the scanner reads a window's profile: only for a browser
+    /// with profiles, and only while profiles have their own app icons.
+    public static func readsProfiles(of bundleID: String, separate: Bool) -> Bool {
+        separate && hasProfiles(bundleID)
+    }
 
     public static func hasProfiles(_ bundleID: String) -> Bool {
         families.contains { bundleID == $0 || bundleID.hasPrefix($0 + ".") && !bundleID.hasPrefix($0 + ".app.") }
