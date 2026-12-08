@@ -11,9 +11,12 @@ public struct WindowInfo: Identifiable, Equatable, Sendable {
     public var frame: CGRect
     public var isMinimized: Bool
     public var isFullScreen: Bool
+    /// Known only from the window server, because the app refuses
+    /// Accessibility: the window can be seen but not moved, minimized, or closed.
+    public var isSeenOnly: Bool
 
     public init(id: UInt32, pid: Int32, bundleID: String, title: String = "", frame: CGRect = .zero,
-                isMinimized: Bool = false, isFullScreen: Bool = false) {
+                isMinimized: Bool = false, isFullScreen: Bool = false, isSeenOnly: Bool = false) {
         self.id = id
         self.pid = pid
         self.bundleID = bundleID
@@ -21,6 +24,7 @@ public struct WindowInfo: Identifiable, Equatable, Sendable {
         self.frame = frame
         self.isMinimized = isMinimized
         self.isFullScreen = isFullScreen
+        self.isSeenOnly = isSeenOnly
     }
 }
 
@@ -194,6 +198,16 @@ public enum WindowRule {
     public static func counts(subrole: String?, isMinimized: Bool, countedBefore: Bool) -> Bool {
         if subrole == standard || countedBefore { return true }
         return isMinimized && subrole == dialog
+    }
+
+    /// The smallest side of a window the window server lists that can be a real window.
+    public static let smallestSide: CGFloat = 100
+
+    /// Whether a window the window server lists is a real one: on the
+    /// ordinary layer, not see-through, and not a sliver. Apps keep many
+    /// helper windows that Accessibility never reports.
+    public static func counts(layer: Int, alpha: Double, size: CGSize) -> Bool {
+        layer == 0 && alpha > 0 && size.width >= smallestSide && size.height >= smallestSide
     }
 }
 

@@ -166,3 +166,13 @@ func keepsMinimizedWindows() {
     // A window that counted keeps counting while it exists, whatever it says now.
     #expect(WindowRule.counts(subrole: "AXUnknown", isMinimized: true, countedBefore: true))
 }
+
+@Test("An app that refuses Accessibility shows its real windows, not its helper windows")
+func countsWindowServerWindows() {
+    #expect(WindowRule.counts(layer: 0, alpha: 1, size: CGSize(width: 1454, height: 972)))
+    // Claude keeps title bar strips, a 64 pt square, and overlays on other layers.
+    #expect(!WindowRule.counts(layer: 0, alpha: 1, size: CGSize(width: 1920, height: 30)))
+    #expect(!WindowRule.counts(layer: 0, alpha: 1, size: CGSize(width: 64, height: 64)))
+    #expect(!WindowRule.counts(layer: 1000, alpha: 1, size: CGSize(width: 1920, height: 1080)))
+    #expect(!WindowRule.counts(layer: 0, alpha: 0, size: CGSize(width: 800, height: 600)))
+}
