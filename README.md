@@ -258,6 +258,30 @@ checks. The short version:
 The brief is in `docs/BRIEF.md` and the user stories are in
 `docs/STORIES.md`.
 
+### Releases
+
+The version is in `VERSION` and follows [semver](https://semver.org):
+patch for fixes, minor for new features, major for changes that break how
+people use Rebar. To release:
+
+```bash
+tools/release.sh patch
+```
+
+```bash
+git push origin main v0.1.1
+```
+
+The script bumps `VERSION`, commits it, and tags the commit. Pushing the
+tag runs `.github/workflows/release.yml`: it runs the checks, packs
+`Rebar-<version>.dmg`, and publishes a GitHub release with the commit
+messages since the last tag as its notes. `tools/make_dmg.sh` packs the
+same dmg on your own Mac.
+
+Without a signing certificate in the repository secrets the release is
+signed ad hoc, and people must allow Rebar in Accessibility again after each
+update. The top of `release.yml` says which secrets to add.
+
 ## Bugs, wishes, and contributions
 
 - Found a bug? Open an [issue](https://github.com/fverswijver/rebar/issues/new/choose).
