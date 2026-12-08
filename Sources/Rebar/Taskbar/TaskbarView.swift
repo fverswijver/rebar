@@ -133,7 +133,7 @@ struct AppIconCell: View {
             model.hover(entry, on: display, inside)
         }
         .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).midX } action: { middle in
-            model.setAnchor(middle, for: entry.bundleID, on: display)
+            model.setAnchor(middle, for: entry.id, on: display)
         }
         // A running app shows its thumbnails instead of a tooltip, as on Windows 11.
         .help(entry.isRunning ? "" : name)
@@ -160,7 +160,7 @@ struct AppIconCell: View {
                 }
             }
             if entry.isRunning {
-                Button(entry.windows.count == 1 ? "Close window" : "Close all windows") { model.closeAll(entry.bundleID) }
+                Button(entry.windows.count == 1 ? "Close window" : "Close all windows") { model.closeAll(entry.id) }
             }
         }
         .onChange(of: wantsAttention, initial: true) { _, wants in
@@ -179,7 +179,7 @@ struct AppIconCell: View {
         }
     }
 
-    private var isDragged: Bool { model.dragging == entry.bundleID }
+    private var isDragged: Bool { model.dragging == entry.id }
     private var wantsAttention: Bool { model.attention.contains(entry.bundleID) }
 
     /// Only the main taskbar's app icons can be dragged to a new place.

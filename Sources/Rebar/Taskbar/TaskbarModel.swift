@@ -37,7 +37,8 @@ final class TaskbarModel {
 
     struct Flyout: Equatable {
         var display: UInt32
-        var bundleID: String
+        /// The app icon's id: its app, or its browser profile.
+        var iconID: String
         var anchor: CGFloat
         /// Opened by a click: stays until a window is picked, Escape, or a click elsewhere.
         var isPinned: Bool
@@ -46,7 +47,7 @@ final class TaskbarModel {
     /// The windows the open picker shows.
     var flyoutWindows: [WindowInfo] {
         guard let flyout else { return [] }
-        return entries(on: flyout.display).first { $0.bundleID == flyout.bundleID }?.windows ?? []
+        return entries(on: flyout.display).first { $0.id == flyout.iconID }?.windows ?? []
     }
 
     /// The app icons of one display's taskbar.
@@ -54,11 +55,11 @@ final class TaskbarModel {
         display == mainDisplay ? entries : secondary[display] ?? []
     }
 
-    private func key(_ display: UInt32, _ bundleID: String) -> String { "\(display)/\(bundleID)" }
+    private func key(_ display: UInt32, _ iconID: String) -> String { "\(display)/\(iconID)" }
 
     /// Tells the model where an app icon sits in its taskbar.
-    func setAnchor(_ middle: CGFloat, for bundleID: String, on display: UInt32) {
-        anchors[key(display, bundleID)] = middle
+    func setAnchor(_ middle: CGFloat, for iconID: String, on display: UInt32) {
+        anchors[key(display, iconID)] = middle
     }
 
     private let pins: PinStore
@@ -139,10 +140,10 @@ final class TaskbarModel {
             if let window = entry.windows.first(where: { $0.id == id }) { actions?.restore(window) }
         case .openPicker:
             hoverTask?.cancel()
-            if flyout?.bundleID == entry.bundleID, flyout?.display == display, flyout?.isPinned == true {
+            if flyout?.iconID == entry.id, flyout?.display == display, flyout?.isPinned == true {
                 closeFlyout()
             } else {
-                flyout = Flyout(display: display, bundleID: entry.bundleID, anchor: anchors[key(display, entry.bundleID)] ?? 0, isPinned: true)
+                flyout = Flyout(display: display, iconID: entry.id, anchor: anchors[key(display, entry.id)] ?? 0, isPinned: true)
             }
         }
     }
@@ -176,26 +177,26 @@ final class TaskbarModel {
         actions?.newWindow(of: entry)
     }
 
-    /// Closes every window of the app on the Spaces now showing.
-    func closeAll(_ bundleID: String) {
+    /// Closes every window of an app icon (an app, or one browser profile) on the Spaces now showing.
+    func closeAll(_ iconID: String) {
         closeFlyout()
-        for window in windows where window.bundleID == bundleID { actions?.close(window) }
+        for window in windows where window.iconID == iconID { actions?.close(window) }
     }
 
     // MARK: - Drag to reorder
 
     /// Moves the dragged app icon as the pointer crosses its neighbours.
     func drag(_ entry: AppEntry, translation: CGFloat, pitch: CGFloat) {
-        guard let index = entries.firstIndex(where: { $0.bundleID == entry.bundleID }) else { return }
-        if dragging != entry.bundleID {
+        guard let index = entries.firstIndex(where: { $0.id == entry.id }) else { return }
+        if dragging != entry.id {
             closeFlyout()
-            dragging = entry.bundleID
+            dragging = entry.id
             dragStart = index
             didDrag = true
         }
         let target = min(max(dragStart + Int((translation / pitch).rounded()), 0), entries.count - 1)
         if target != index {
-            order = Taskbar.moved(entries.map(\.bundleID), entry.bundleID, to: target)
+            order = Taskbar.moved(entries.map(\.id), entry.id, to: target)
             rebuild()
         }
         dragOffset = translation - CGFloat(target - dragStart) * pitch
@@ -252,7 +253,7 @@ final class TaskbarModel {
     /// The pointer came onto or left an app icon.
     func hover(_ entry: AppEntry, on display: UInt32? = nil, _ inside: Bool) {
         let display = display ?? mainDisplay
-        let cell = key(display, entry.bundleID)
+        let cell = key(display, entry.id)
         if inside {
             hoveredCell = cell
             hoveredEntry = entry
@@ -264,7 +265,7 @@ final class TaskbarModel {
             hoverTask = Task {
                 try? await Task.sleep(for: wait)
                 guard !Task.isCancelled, hoveredCell == cell else { return }
-                flyout = Flyout(display: display, bundleID: entry.bundleID, anchor: anchors[key(display, entry.bundleID)] ?? 0, isPinned: false)
+                flyout = Flyout(display: display, iconID: entry.id, anchor: anchors[key(display, entry.id)] ?? 0, isPinned: false)
             }
         } else if hoveredCell == cell {
             hoveredCell = nil
