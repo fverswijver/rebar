@@ -33,6 +33,22 @@ enum Win11 {
     static let badgeFill = Color(red: 0.77, green: 0.17, blue: 0.11)
     static let attention = Color(red: 0.93, green: 0.55, blue: 0.16).opacity(0.75)
     static let flash = Animation.easeInOut(duration: 0.35).repeatCount(7, autoreverses: true)
+    /// The profile mark on a browser profile's app icon: a circle at the
+    /// icon's lower right, reaching a little past it, as Windows 11 shows
+    /// the profile picture on Edge's taskbar icon.
+    static var profileMark: CGFloat { (icon * 0.5).rounded() }
+    static var profileMarkOverhang: CGFloat { (profileMark * 0.2).rounded() }
+    static var profileMarkFont: Font { .system(size: profileMark * 0.6, weight: .semibold) }
+    static let profileMarkText = Color.white
+    /// Blue, green, orange, purple, teal, and pink from Windows 11's accent colors.
+    static let profileMarks = [
+        Color(red: 0.0, green: 0.47, blue: 0.83),
+        Color(red: 0.06, green: 0.49, blue: 0.24),
+        Color(red: 0.79, green: 0.31, blue: 0.0),
+        Color(red: 0.53, green: 0.23, blue: 0.68),
+        Color(red: 0.0, green: 0.48, blue: 0.51),
+        Color(red: 0.76, green: 0.12, blue: 0.40),
+    ]
     static var noticeFont: Font { .system(size: 12 * scale, weight: .medium) }
     static let liftScale: CGFloat = 1.12
     static let dragStart: CGFloat = 6

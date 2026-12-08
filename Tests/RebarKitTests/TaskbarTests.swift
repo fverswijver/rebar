@@ -333,3 +333,27 @@ func secondaryProfiles() {
     #expect(entries.map(\.id) == ["\(edge)#Personal Profile"])
     #expect(entries.allSatisfy { !$0.isActive })
 }
+
+@Test("A profile's short name drops the words all of the browser's profile labels share")
+func profileNames() {
+    let labels = ["Work Profile", "Personal Profile"]
+    #expect(BrowserProfiles.name(of: "Work Profile", among: labels) == "Work")
+    #expect(BrowserProfiles.name(of: "Personal Profile", among: labels) == "Personal")
+    #expect(BrowserProfiles.name(of: "Profiel Werk", among: ["Profiel Werk", "Profiel Thuis"]) == "Werk")
+    #expect(BrowserProfiles.name(of: "Work Profile", among: ["Work Profile"]) == "Work Profile")
+    #expect(BrowserProfiles.name(of: "Work", among: ["Work", "Work Profile"]) == "Work")
+    #expect(BrowserProfiles.letter(of: "work") == "W")
+    #expect(BrowserProfiles.letter(of: "") == "")
+}
+
+@Test("Two profiles of a browser get different mark colors, and a saved color stays")
+func profileMarkColors() {
+    let first = BrowserProfiles.marks(for: ["Work Profile", "Personal Profile"], saved: [:], colors: 6)
+    #expect(first == ["Work Profile": 0, "Personal Profile": 1])
+    let later = BrowserProfiles.marks(for: ["Personal Profile"], saved: first, colors: 6)
+    #expect(later["Personal Profile"] == 1)
+    let third = BrowserProfiles.marks(for: ["School Profile"], saved: ["Personal Profile": 1], colors: 6)
+    #expect(third["School Profile"] == 0)
+    let full = BrowserProfiles.marks(for: ["C"], saved: ["A": 0, "B": 1], colors: 2)
+    #expect(full["C"] != nil)
+}

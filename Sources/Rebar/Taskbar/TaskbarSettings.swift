@@ -111,6 +111,12 @@ final class TaskbarSettings {
         didSet { defaults.set(showRecommended, forKey: "start.showRecommended") }
     }
 
+    /// Each browser's profiles, by bundle ID: every profile label seen, with
+    /// its profile mark color (an index into `Win11.profileMarks`).
+    var profileMarks: [String: [String: Int]] {
+        didSet { defaults.set(profileMarks, forKey: "profiles.marks") }
+    }
+
     /// What the Dock's own settings were before Rebar hid it.
     @ObservationIgnored var savedDock: [String: Any]? {
         get { defaults.dictionary(forKey: "system.savedDock") }
@@ -138,6 +144,7 @@ final class TaskbarSettings {
         showStartButton = defaults.object(forKey: "start.showButton") as? Bool ?? true
         useWindowsLogo = defaults.bool(forKey: "start.windowsLogo")
         showRecommended = defaults.object(forKey: "start.showRecommended") as? Bool ?? true
+        profileMarks = defaults.dictionary(forKey: "profiles.marks") as? [String: [String: Int]] ?? [:]
     }
 }
 

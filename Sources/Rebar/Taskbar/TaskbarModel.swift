@@ -93,6 +93,7 @@ final class TaskbarModel {
     }
 
     private func rebuild() {
+        rememberProfiles()
         order = Taskbar.order(previous: order, pinned: pinned, windows: windows)
         let pins = Set(pinned)
         let next = Taskbar.entries(order: order, pinned: pins, windows: windows,
@@ -107,6 +108,43 @@ final class TaskbarModel {
         if others != secondary { secondary = others }
         // The picker closes when its app has no windows left.
         if flyout != nil, flyoutWindows.isEmpty { closeFlyout() }
+    }
+
+    // MARK: - Browser profiles
+
+    /// What a profile icon shows: the profile's short name, the letter on its
+    /// mark, and the mark's color (an index into `Win11.profileMarks`).
+    struct ProfileMark: Equatable {
+        var name: String
+        var letter: String
+        var color: Int
+    }
+
+    /// Gives each browser profile seen a lasting mark color, and keeps its
+    /// label for working out the profiles' short names.
+    private func rememberProfiles() {
+        let settings = TaskbarSettings.shared
+        for (browser, list) in Dictionary(grouping: windows.filter { $0.profile != nil }, by: \.bundleID) {
+            let saved = settings.profileMarks[browser] ?? [:]
+            let next = BrowserProfiles.marks(for: list.compactMap(\.profile), saved: saved, colors: Win11.profileMarks.count)
+            if next != saved { settings.profileMarks[browser] = next }
+        }
+    }
+
+    /// Nil for an app's own icon.
+    func profileMark(_ entry: AppEntry) -> ProfileMark? {
+        guard let profile = entry.profile else { return nil }
+        let known = TaskbarSettings.shared.profileMarks[entry.bundleID] ?? [:]
+        let name = BrowserProfiles.name(of: profile, among: known.keys)
+        return ProfileMark(name: name, letter: BrowserProfiles.letter(of: name), color: known[profile] ?? 0)
+    }
+
+    /// The app icon's name in its jump menu: the app's, and for a browser
+    /// profile also the profile's ("Microsoft Edge – Work").
+    func title(_ entry: AppEntry) -> String {
+        let app = AppCatalog.shared.name(for: entry.bundleID)
+        guard let mark = profileMark(entry) else { return app }
+        return "\(app) – \(mark.name)"
     }
 
     // MARK: - Clicks
