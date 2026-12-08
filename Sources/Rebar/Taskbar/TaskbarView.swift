@@ -138,7 +138,8 @@ struct AppIconCell: View {
         }
         // A running app shows its thumbnails instead of a tooltip, as on Windows 11.
         .help(entry.isRunning ? "" : name)
-        .overlay(alignment: .bottomTrailing) { badge }
+        // A profile icon's lower right holds its profile mark, so its badge goes to the top.
+        .overlay(alignment: entry.profile == nil ? .bottomTrailing : .topTrailing) { badge }
         .scaleEffect(isDragged ? Win11.liftScale : 1)
         .offset(x: isDragged ? model.dragOffset : 0) // grid: ok follows the pointer while dragging
         .zIndex(isDragged ? 1 : 0)
@@ -181,7 +182,12 @@ struct AppIconCell: View {
     }
 
     private var isDragged: Bool { model.dragging == entry.id }
-    private var wantsAttention: Bool { model.attention.contains(entry.bundleID) }
+    private var wantsAttention: Bool { model.attention.contains(entry.bundleID) && model.showsAppState(entry, on: display) }
+    /// The app's unread badge, on its first app icon only.
+    private var badgeText: String? {
+        guard let text = model.badges[entry.bundleID], !text.isEmpty, model.showsAppState(entry, on: display) else { return nil }
+        return text
+    }
 
     /// Only the main taskbar's app icons can be dragged to a new place.
     private var reorder: some Gesture {
@@ -211,7 +217,7 @@ struct AppIconCell: View {
 
     @ViewBuilder
     private var badge: some View {
-        if let text = model.badges[entry.bundleID], !text.isEmpty {
+        if let text = badgeText {
             Text(text)
                 .font(Win11.badgeFont)
                 .foregroundStyle(.white)
@@ -250,7 +256,7 @@ struct AppIconCell: View {
         if entry.isLaunching { return "opening" }
         guard entry.isRunning else { return "not running" }
         var count = entry.windows.count == 1 ? "1 window" : "\(entry.windows.count) windows"
-        if let badge = model.badges[entry.bundleID], !badge.isEmpty { count += ", badge \(badge)" }
+        if let badge = badgeText { count += ", badge \(badge)" }
         if entry.windows.allSatisfy(\.isMinimized) { return "\(count), minimized" }
         return entry.isActive ? "\(count), active" : "\(count), running"
     }

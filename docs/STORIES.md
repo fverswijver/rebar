@@ -1040,7 +1040,8 @@ Acceptance:
 - [unit] The quit rule counts every window of the browser across profiles; the browser quits only when its last window of any profile has closed.
 - [self] "Close all windows" in a profile icon's jump menu closes only that profile's windows.
 - [unit] The browser's unread badge and attention show on its first icon only.
-Status: todo
+Check: [unit], the self-test, and bar-profiles-badge pass (2026-12-08). Quitting already counted windows per process, and a browser's profiles share one; a unit test now holds that. On a profile icon the badge sits at the top right, since the profile mark holds the lower right. Needs a person: close the last Work window with a Personal window open and see Edge keep running.
+Status: done
 
 ### S-072 Pin a browser profile to the taskbar
 As the user, I choose "Pin to taskbar" on a profile icon, and that profile

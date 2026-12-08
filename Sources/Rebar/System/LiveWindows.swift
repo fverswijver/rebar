@@ -216,7 +216,7 @@ final class LiveWindows: WindowActing {
     /// Quits apps whose last window has been closed for a few seconds.
     private func quitWindowless(_ apps: [AppRef], _ windows: [WindowInfo]) {
         let settings = TaskbarSettings.shared
-        let here = Dictionary(grouping: windows, by: \.pid).mapValues(\.count)
+        let here = QuitRule.windowsByApp(windows)
         let running = Set(apps.map(\.pid))
         hadWindow = hadWindow.filter(running.contains).union(here.keys)
         emptySince = emptySince.filter { running.contains($0.key) && here[$0.key] == nil }

@@ -161,6 +161,14 @@ public enum Taskbar {
                        activeIconID: activeIconID(activeBundleID, windows: windows), launching: []).filter(\.isRunning)
     }
 
+    /// The app icons that show their app's badge and attention: the app's
+    /// first icon on a taskbar. A browser's badge belongs to the browser,
+    /// not to one of its profiles.
+    public static func badgeIcons(_ entries: [AppEntry]) -> Set<String> {
+        var apps = Set<String>()
+        return Set(entries.filter { apps.insert($0.bundleID).inserted }.map(\.id))
+    }
+
     /// Keeps the order app icons first showed a window, and forgets those with none left.
     public static func firstSeen(previous: [String], windows: [WindowInfo]) -> [String] {
         let open = Set(windows.map(\.iconID))
@@ -260,6 +268,13 @@ public enum WindowRule {
 /// An app quits when its last window has been closed for a few seconds, as on Windows.
 public enum QuitRule {
     public static let delay: TimeInterval = 3
+
+    /// Each app's windows on the Spaces now showing, by process. A browser's
+    /// profiles run in one process, so they count together: closing one
+    /// profile's last window does not quit the browser.
+    public static func windowsByApp(_ windows: [WindowInfo]) -> [Int32: Int] {
+        Dictionary(grouping: windows, by: \.pid).mapValues(\.count)
+    }
 
     public static func shouldQuit(_ app: QuitCandidate) -> Bool {
         app.hadWindow && !app.isKept && app.windowsHere == 0 && app.windowsElsewhere == 0 && app.emptyFor >= delay

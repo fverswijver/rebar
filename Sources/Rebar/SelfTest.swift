@@ -184,6 +184,12 @@ enum SelfTest {
             if let app = icon(work) { model.newWindow(app) }
             check("the jump menu's first line does the same for its profile",
                   actions.log.last == "new window \(work) after focus 61", actions.log.last ?? "")
+            model.setBadges([edge: "4"])
+            check("a browser's badge and attention show on its first profile icon only",
+                  icon(work).map { model.showsAppState($0, on: model.mainDisplay) } == true
+                  && icon(personal).map { model.showsAppState($0, on: model.mainDisplay) } == false
+                  && entry(finder).map { model.showsAppState($0, on: model.mainDisplay) } == true)
+            model.setBadges([:])
             let workMark = icon(work).flatMap(model.profileMark), personalMark = icon(personal).flatMap(model.profileMark)
             check("each profile icon has a profile mark with its short name and first letter",
                   workMark?.name == "Work" && workMark?.letter == "W" && personalMark?.name == "Personal" && personalMark?.letter == "P",
