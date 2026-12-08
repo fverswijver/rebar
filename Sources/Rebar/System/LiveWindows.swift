@@ -160,9 +160,9 @@ final class LiveWindows: WindowActing {
     func focus(_ window: WindowInfo) {
         let app = NSRunningApplication(processIdentifier: window.pid)
         if app?.isHidden == true { app?.unhide() }
-        scanner.focus(window.id, pid: window.pid) { [weak self] _ in
+        scanner.focus(window.id, pid: window.pid) { [weak self] alone in
             Task { @MainActor in
-                app?.activate()
+                if !alone { app?.activate() }
                 self?.scheduleScan()
             }
         }
