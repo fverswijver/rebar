@@ -1,9 +1,5 @@
+rebar-signing.p12
 .build/
-.swiftpm/
-DerivedData/
-*.xcodeproj/
-xcuserdata/
+dist/
+
 .DS_Store
-.env*
-/shots/
-/dist/
