@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 
 /// Keeps windows out from behind the taskbar. All rects use a top-left
 /// origin, so a larger y is lower on the display.
@@ -23,5 +24,17 @@ public enum Nudge {
         let y = max(top, limit - window.height)
         guard y < window.minY else { return nil }
         return CGRect(x: window.minX, y: y, width: window.width, height: window.height)
+    }
+
+    /// How often a window that stays under the taskbar is asked again, and
+    /// how long to wait in between. Some apps (Claude) ignore a resize while
+    /// they are busy zooming, and take it a moment later.
+    public static let tries = 3
+    public static let retryDelay: TimeInterval = 0.5
+
+    /// Whether to leave a window alone after a nudge left it at `final`: it
+    /// clears the taskbar, or it was asked `tries` times and will not move.
+    public static func settles(_ final: CGRect, limit: CGFloat, tries: Int) -> Bool {
+        final.maxY <= limit + 0.5 || tries >= Self.tries
     }
 }

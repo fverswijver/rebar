@@ -108,7 +108,9 @@ nonisolated final class WindowScanner: @unchecked Sendable {
                     let subrole: String = value(window, kAXSubroleAttribute) ?? "none"
                     let minimized: Bool? = value(window, kAXMinimizedAttribute)
                     let size = frame(window)?.size ?? .zero
-                    lines.append("\t\(role)\t\(subrole)\tid \(id) (\(got.rawValue))\tminimized \(minimized.map(String.init) ?? "none")\t\(Int(size.width))x\(Int(size.height))")
+                    var settable: DarwinBoolean = false
+                    let canSize = AXUIElementIsAttributeSettable(window, kAXSizeAttribute as CFString, &settable) == .success && settable.boolValue
+                    lines.append("\t\(role)\t\(subrole)\tid \(id) (\(got.rawValue))\tminimized \(minimized.map(String.init) ?? "none")\t\(Int(size.width))x\(Int(size.height))\(canSize ? "" : "\tfixed size")")
                 }
             }
             completion(lines.joined(separator: "\n"))
