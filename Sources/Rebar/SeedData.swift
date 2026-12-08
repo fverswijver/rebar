@@ -54,6 +54,28 @@ enum SeedData {
         ]
     }
 
+    /// Sample profile pictures: a head and shoulders on a colored circle,
+    /// at the size Rebar takes from Edge's profile button (22 pt at 2x).
+    static func profilePicture(red: CGFloat, green: CGFloat, blue: CGFloat) -> CGImage? {
+        let side = 44
+        guard let context = CGContext(data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: 0,
+                                      space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        let full = CGRect(x: 0, y: 0, width: side, height: side)
+        context.setFillColor(CGColor(red: red, green: green, blue: blue, alpha: 1))
+        context.fill(full)
+        context.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 0.85))
+        context.fillEllipse(in: CGRect(x: 14, y: 20, width: 16, height: 16))
+        context.fillEllipse(in: CGRect(x: 5, y: -18, width: 34, height: 34)) // grid: ok pixels of a sample picture
+        return context.makeImage()
+    }
+
+    static var profilePictures: [String: CGImage] {
+        var pictures: [String: CGImage] = [:]
+        pictures[AppEntry.iconID(bundleID: edge, profile: work)] = profilePicture(red: 0.16, green: 0.38, blue: 0.72)
+        pictures[AppEntry.iconID(bundleID: edge, profile: personal)] = profilePicture(red: 0.85, green: 0.45, blue: 0.2)
+        return pictures
+    }
+
     static var isRequested: Bool {
         ProcessInfo.processInfo.environment["APP_SEED"] == "1"
     }

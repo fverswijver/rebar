@@ -1087,6 +1087,20 @@ Acceptance:
 Check: every settings snapshot, light and dark, and the grid checks pass (2026-12-08).
 Status: done
 
+### S-075 Show profile pictures on profile icons
+As the user, I turn on "Show profile pictures instead of letters" on the
+App Icons page of Taskbar settings, and each browser profile's icon shows
+the profile's picture where it showed the profile's first letter.
+Screens: bar-profiles-pictures.png, settings-app-icons.png
+Depends: S-069
+Acceptance:
+- [snap] The switch is off by default, and only works while profiles have their own app icons.
+- [unit] The picture is taken from the middle of the browser's profile button (from the start of a wide one), once per run, with three tries.
+- [self] With the switch off, a profile with a picture shows its letter; with it on, its picture; a profile with no picture keeps its letter.
+- [manual] With Screen Recording allowed, Edge's Work and Personal icons show their pictures within a scan of turning it on, and keep them after Rebar restarts.
+Decided 2026-12-08: Edge saves each profile's picture as `Edge Profile Picture.png`, but names the profiles "Profile 1" and "Profile 2" in its files, and its menus call them Work and Personal in the user's language, so Rebar cannot tell which file is which profile. Reading those files also needs the user to allow Rebar access to other apps' data. The picture on the profile button in each profile's own window needs neither, works for every Chromium browser, and is captured even when other windows cover it.
+Status: doing
+
 ## Dropped
 - Accounts, sync, sharing, analytics, onboarding tour: one user, one Mac.
 - Windows jump list of recent files and tasks: needs per-app integrations.

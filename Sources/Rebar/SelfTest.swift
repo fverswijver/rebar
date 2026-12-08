@@ -234,6 +234,15 @@ enum SelfTest {
                   "\(String(describing: workMark)) \(String(describing: personalMark))")
             check("the two profiles' marks have different colors", workMark != nil && workMark?.color != personalMark?.color)
             check("an app's own icon has no profile mark", entry(finder).flatMap(model.profileMark) == nil)
+            check("profile marks show letters, not pictures, by default", !profileSettings.profilePictures)
+            model.pictures.set(SeedData.profilePictures[work], for: work)
+            check("with pictures off, a profile with a picture still shows its letter", icon(work).flatMap(model.profileMark)?.picture == nil)
+            profileSettings.profilePictures = true
+            check("with pictures on, a profile's mark shows its picture", icon(work).flatMap(model.profileMark)?.picture != nil)
+            check("with pictures on, a profile without a picture keeps its letter",
+                  icon(personal).flatMap(model.profileMark).map { $0.picture == nil && $0.letter == "P" } == true)
+            profileSettings.profilePictures = false
+            model.pictures.set(nil, for: work)
             check("the jump menu's first line names the profile",
                   icon(work).map(model.title) == "\(AppCatalog.shared.name(for: edge)) – Work", icon(work).map(model.title) ?? "")
 

@@ -385,9 +385,38 @@ public enum BrowserProfiles {
     /// `EdgeAvatarToolbarButton`), whatever the browser's language, so the
     /// class finds it and the label, the user's own profile name, keys it.
     public static func profile(in buttons: [ToolbarButton]) -> String? {
-        let button = buttons.first { $0.classes.contains { $0.hasSuffix("AvatarToolbarButton") } }
+        let button = buttons.first { isProfileButton(classes: $0.classes) }
         guard let label = button?.label.trimmingCharacters(in: .whitespacesAndNewlines), !label.isEmpty else { return nil }
         return label
+    }
+
+    public static func isProfileButton(classes: [String]) -> Bool {
+        classes.contains { $0.hasSuffix("AvatarToolbarButton") }
+    }
+
+    /// How much of the profile button's height its picture fills: Edge draws
+    /// a 23 pt picture on a 32 pt button (measured 2026-12-08). A little less,
+    /// so no edge of the button's own background shows around the picture.
+    public static let pictureShare: CGFloat = 0.69
+
+    /// The square around the profile picture inside the profile button. A
+    /// wide button (Chrome shows the profile's name beside the picture) has
+    /// the picture at its leading end; a square one has it in the middle.
+    public static func pictureRect(in button: CGRect) -> CGRect {
+        let side = (button.height * pictureShare).rounded()
+        let middle = button.width > button.height * 1.25 ? button.minX + button.height / 2 : button.midX
+        return CGRect(x: (middle - side / 2).rounded(), y: (button.midY - side / 2).rounded(), width: side, height: side)
+    }
+
+    /// How often Rebar tries to take a profile's picture in one run: a
+    /// window may be minimized, or its toolbar not built yet.
+    public static let pictureTries = 3
+
+    /// Whether to take this profile's picture now: once per run, so a new
+    /// picture in the browser shows after Rebar starts again, and only while
+    /// tries are left.
+    public static func takesPicture(taken: Bool, tries done: Int) -> Bool {
+        !taken && done < pictureTries
     }
 
     /// How many scans may look for a window's profile. A new window may

@@ -80,6 +80,9 @@ final class TaskbarModel {
     /// forward alone, leaving the browser's other profiles where they are.
     @ObservationIgnored private var arriving: Set<String> = []
 
+    /// Profiles' pictures, for marks that show pictures instead of letters.
+    let pictures = ProfilePictures(folder: Store.isOverridden ? nil : ProfilePictures.standardFolder)
+
     init(pins: PinStore) {
         self.pins = pins
         pinned = pins.load()
@@ -144,6 +147,8 @@ final class TaskbarModel {
         var name: String
         var letter: String
         var color: Int
+        /// The profile's picture, when Settings shows pictures and one was taken.
+        var picture: CGImage?
     }
 
     /// Gives each browser profile seen a lasting mark color, and keeps its
@@ -168,7 +173,8 @@ final class TaskbarModel {
         guard let profile = entry.profile else { return nil }
         let known = TaskbarSettings.shared.profileMarks[entry.bundleID] ?? [:]
         let name = BrowserProfiles.name(of: profile, among: known.keys)
-        return ProfileMark(name: name, letter: BrowserProfiles.letter(of: name), color: known[profile] ?? 0)
+        let picture = TaskbarSettings.shared.profilePictures ? pictures.pictures[entry.id] : nil
+        return ProfileMark(name: name, letter: BrowserProfiles.letter(of: name), color: known[profile] ?? 0, picture: picture)
     }
 
     /// The app icon's name in its jump menu: the app's, and for a browser
