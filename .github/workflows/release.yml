@@ -1,0 +1,105 @@
+# Publishes a release when a version tag is pushed (tools/release.sh makes
+# one): runs the checks, packs the dmg, and attaches it to a GitHub release
+# whose notes are the commit messages since the previous tag.
+#
+# Signing: with no secrets the app is signed ad hoc. Then macOS asks people
+# to allow Rebar again in Accessibility after every update, because the
+# permission is tied to the signature. To keep it stable, add two
+# repository secrets: SIGNING_CERTIFICATE_P12 (a Developer ID Application
+# or Apple Development certificate with its key, exported as .p12, then
+# base64) and SIGNING_CERTIFICATE_PASSWORD (the .p12's password).
+name: Release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+
+jobs:
+  release:
+    name: release
+    runs-on: macos-26
+    timeout-minutes: 30
+    env:
+      HAS_CERTIFICATE: ${{ secrets.SIGNING_CERTIFICATE_P12 != '' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the build number is the commit count; notes need the previous tag
+
+      - name: Tag matches VERSION
+        run: |
+          version=$(tr -d ' \n' < VERSION)
+          if [[ "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match VERSION ($version). Use tools/release.sh."
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - name: Signing certificate
+        if: env.HAS_CERTIFICATE == 'true'
+        env:
+          CERTIFICATE: ${{ secrets.SIGNING_CERTIFICATE_P12 }}
+          PASSWORD: ${{ secrets.SIGNING_CERTIFICATE_PASSWORD }}
+        run: |
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          keychain_password=$(uuidgen)
+          security create-keychain -p "$keychain_password" "$keychain"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+          print -r -- "$CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          security import "$RUNNER_TEMP/certificate.p12" -k "$keychain" -P "$PASSWORD" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/certificate.p12"
+          security set-key-partition-list -S apple-tool:,apple: -k "$keychain_password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+        shell: zsh {0}
+
+      - name: Build
+        run: |
+          # The compiled icon is in the repository. Keep build.sh from compiling it again.
+          touch Resources/Assets.car Resources/AppIcon.icns
+          ./build.sh
+
+      - name: Unit tests
+        run: swift test --scratch-path ~/Library/Developer/Rebar/test-build
+
+      - name: Self-test
+        timeout-minutes: 5
+        run: tools/selftest.sh
+
+      - name: Pack the dmg
+        run: tools/make_dmg.sh
+
+      - name: Release notes
+        run: |
+          previous=$(git describe --tags --abbrev=0 --match 'v*' "$GITHUB_REF_NAME^" 2>/dev/null || true)
+          {
+            if [[ -n "$previous" ]]; then
+              echo "## Changes since ${previous#v}"
+              echo
+              git log --no-merges --format='- %s' "$previous..$GITHUB_REF_NAME" | grep -v '^- Version '
+            else
+              echo "The first release."
+            fi
+            echo
+            echo "## Install"
+            echo
+            echo "Open the dmg and drag Rebar to Applications. It needs macOS 26 or later."
+            echo "Rebar is not notarized: the first time, open it, then choose Open Anyway"
+            echo "under System Settings > Privacy & Security."
+          } > "$RUNNER_TEMP/notes.md"
+          cat "$RUNNER_TEMP/notes.md"
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" "dist/Rebar-$VERSION.dmg" \
+            --title "Rebar $VERSION" \
+            --notes-file "$RUNNER_TEMP/notes.md" \
+            --verify-tag

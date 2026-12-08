@@ -13,11 +13,16 @@ scratch="$HOME/Library/Developer/$name/build"
 config=release
 [[ " $* " == *" --debug "* ]] && config=debug
 
-# Sign with your Apple Development certificate when you have one (Xcode >
-# Settings > Accounts). Otherwise sign ad hoc, which is fine for your own Mac.
+# Sign with a Developer ID or Apple Development certificate when you have
+# one (Xcode > Settings > Accounts). Otherwise sign ad hoc, which is fine
+# for your own Mac.
 identity="${SIGN_IDENTITY:-}"
 if [[ -z "$identity" ]]; then
-  identity=$(security find-identity -v -p codesigning 2>/dev/null | grep -m1 -o '"Apple Development: [^"]*"' | tr -d '"' || true)
+  identities=$(security find-identity -v -p codesigning 2>/dev/null || true)
+  for kind in "Apple Development" "Developer ID Application"; do
+    identity=$(print -r -- "$identities" | grep -m1 -o "\"$kind: [^\"]*\"" | tr -d '"' || true)
+    [[ -n "$identity" ]] && break
+  done
 fi
 [[ -n "$identity" ]] || identity=-
 
@@ -42,7 +47,11 @@ mkdir -p "$HOME/Applications"
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$bin" "$app/Contents/MacOS/$name"
-sed -e "s/__BUILD__/$(date +%Y%m%d%H%M)/" "$here/Info.plist.in" > "$app/Contents/Info.plist"
+# The version people see comes from VERSION (tools/release.sh bumps it).
+# The build number is the commit count, so it only goes up along main.
+version=$(tr -d ' \n' < "$here/VERSION")
+build=$(git -C "$here" rev-list --count HEAD 2>/dev/null || date +%Y%m%d%H%M)
+sed -e "s/__VERSION__/$version/" -e "s/__BUILD__/$build/" "$here/Info.plist.in" > "$app/Contents/Info.plist"
 # The icon: Icon/AppIcon.icon -> Resources/Assets.car + AppIcon.icns, rebuilt when it changed.
 if [[ -d "$here/Icon/AppIcon.icon" ]]; then
   car="$here/Resources/Assets.car"
