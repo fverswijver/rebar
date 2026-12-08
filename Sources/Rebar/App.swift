@@ -47,7 +47,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         widgets = WidgetStore(widgets: WidgetRegistry.make(host: WidgetHost(bringForward: { [weak self] id in
             self?.model.bringForward(id)
         })))
-        settingsWindow = AuxWindow(title: "Taskbar Settings") { [widgets] in SettingsView(widgets: widgets) }
+        settingsWindow = AuxWindow(title: TaskbarSettings.shared.settingsPage.title, size: SettingsView.openSize) { [widgets] in SettingsView(widgets: widgets) }
         permissionsWindow = PermissionsWindow(permissions: permissions, widgets: widgets)
         model.showPermissions = { [weak self] in self?.permissionsWindow.show() }
         model.showSettings = { [weak self] in self?.settingsWindow.show() }

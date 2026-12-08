@@ -24,6 +24,11 @@ enum Snapshot {
         case barIconsLarge = "bar-icons-large"
         case barIconsSpaced = "bar-icons-spaced"
         case settings
+        case settingsAppIcons = "settings-app-icons"
+        case settingsApps = "settings-apps"
+        case settingsStart = "settings-start"
+        case settingsWidgets = "settings-widgets"
+        case settingsSystem = "settings-system"
         case barSecondary = "bar-secondary"
         case barNoAccess = "bar-no-access"
         case barBadge = "bar-badge"
@@ -163,8 +168,16 @@ enum Snapshot {
                     case .barForcedDark:
                         TaskbarSettings.shared.appearance = .dark
                         model.apply(windows: SeedData.windows, active: SeedData.safari)
-                    case .settings:
+                    case .settings, .settingsAppIcons, .settingsApps, .settingsStart, .settingsWidgets, .settingsSystem:
                         TaskbarSettings.shared.scale = TaskbarSettings.defaultSize
+                        TaskbarSettings.shared.settingsPage = switch page {
+                        case .settingsAppIcons: .appIcons
+                        case .settingsApps: .apps
+                        case .settingsStart: .start
+                        case .settingsWidgets: .widgets
+                        case .settingsSystem: .system
+                        default: .taskbar
+                        }
                         settingsWindow.show()
                         window = settingsWindow.window ?? taskbar
                     case .flyoutOne, .flyoutMany, .flyoutNoPermission:
@@ -274,7 +287,8 @@ enum Snapshot {
                     try? await Task.sleep(for: .seconds(1))
                     capture(window, to: "\(dir)/\(page.rawValue)-\(mode).png")
                     permissionsWindow.window?.orderOut(nil)
-                    settingsWindow.window?.orderOut(nil)
+                    // Closed, not ordered out, so the next page opens calm as it does for a person.
+                    settingsWindow.window?.close()
                 }
             }
             widgets.close()

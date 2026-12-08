@@ -46,7 +46,7 @@ hosts SwiftUI views. Local SwiftData database, no server.
 - Compare accents: add `APP_ACCENT=<id>` to the snapshot command.
 - Spacing comes from `Space` in `UI/Grid.swift`, on a 4 pt grid. Mark custom pages and cards with `.gridArea` and `.gridProbe`.
 - Windows open calm: `.noInitialFocus()` on every window and sheet (no focus ring or selected text on open), `.fitsContent()` on sheets and Settings tabs (no scroll bar with nothing to scroll). System scroll bars. Both in `UI/WindowBehavior.swift`.
-- Settings does not exist yet (story S-026 adds it): one tab per topic, one grouped Form per tab.
+- Taskbar settings (`Taskbar/SettingsView.swift`) is a sidebar of pages, one per kind of setting (`SettingsPage`), and one grouped Form per page. A new setting goes on the page of its kind; a new page needs a case in `SettingsPage` and in `Snapshot.Page`.
 - Window chrome (title bar, toolbar, sidebar, menus, sheets) stays system. Buttons use system styles, like `.borderedProminent`.
 - Colors: `.primary`, `.secondary`, `.tint`, and system colors. Never fixed grays or white for text.
 - The app has no menu bar. Actions live in the app icon's jump menu and the taskbar's own right-click menu.

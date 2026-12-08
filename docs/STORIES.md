@@ -1069,10 +1069,22 @@ Taskbar settings, and each browser shows one app icon again.
 Screens: settings.png
 Depends: S-068
 Acceptance:
-- [snap] The Taskbar section of Taskbar settings has the switch "Show browser profiles as separate icons", on by default.
+- [snap] The App Icons page of Taskbar settings has the switch "Show browser profiles as separate icons", on by default.
 - [unit] With it off, windows group by app as before, and pinned profiles show as one pin of their browser.
 - [self] With it off, Rebar reads no profile buttons.
 Check: [unit], the self-test, and settings pass (2026-12-08). Pins stay saved per profile while profiles are merged, so turning the switch on again brings the pinned profiles back; with it off, dragging keeps them, and Unpin from taskbar on the browser unpins them all. Needs a person: turn the switch off and on with Edge open.
+Status: done
+
+### S-074 Find a setting by its kind in a sidebar
+As the user, I open Taskbar settings and pick a page in its sidebar
+(Taskbar, App Icons, Apps, Start, Widgets, System) to see only the
+settings of that kind.
+Screens: settings.png, settings-app-icons.png, settings-apps.png, settings-start.png, settings-widgets.png, settings-system.png
+Acceptance:
+- [snap] Each page shows its own grouped Form, its name as the window title, and its row selected in the sidebar.
+- [snap] Widgets shows in the sidebar only while a placed widget has settings.
+- [manual] Taskbar settings opens on the page it was last on.
+Check: every settings snapshot, light and dark, and the grid checks pass (2026-12-08).
 Status: done
 
 ## Dropped
