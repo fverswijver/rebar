@@ -57,6 +57,12 @@ public struct AppEntry: Identifiable, Equatable, Sendable {
         return bundleID + "#" + profile
     }
 
+    /// The app and profile of an icon id. Bundle IDs never hold a "#".
+    public static func parts(of iconID: String) -> (bundleID: String, profile: String?) {
+        guard let mark = iconID.firstIndex(of: "#") else { return (iconID, nil) }
+        return (String(iconID[..<mark]), String(iconID[iconID.index(after: mark)...]))
+    }
+
     public init(bundleID: String, profile: String? = nil, isPinned: Bool = false, isActive: Bool = false,
                 isLaunching: Bool = false, windows: [WindowInfo] = []) {
         self.bundleID = bundleID
@@ -103,7 +109,9 @@ public enum Taskbar {
             guard seen.insert(id).inserted else { return nil }
             let own = byIcon[id] ?? []
             guard !own.isEmpty || pinned.contains(id) else { return nil }
-            return AppEntry(bundleID: own.first?.bundleID ?? id, profile: own.first?.profile,
+            // A pinned profile with no window gets its app and profile from its id.
+            let parts = AppEntry.parts(of: id)
+            return AppEntry(bundleID: parts.bundleID, profile: parts.profile,
                             isPinned: pinned.contains(id), isActive: id == activeIconID && !own.isEmpty,
                             isLaunching: own.isEmpty && launching.contains(id), windows: own)
         }
@@ -159,6 +167,19 @@ public enum Taskbar {
         // The active profile is the one in front, wherever that window is.
         return entries(order: order, pinned: pinned, windows: here,
                        activeIconID: activeIconID(activeBundleID, windows: windows), launching: []).filter(\.isRunning)
+    }
+
+    /// Pins saved before browser profiles had their own icons pin the
+    /// browser itself. Once its windows show a profile, such a pin becomes
+    /// the pin of the profile used last: the one of the browser's front window.
+    public static func migratedPins(_ pinned: [String], windows: [WindowInfo]) -> [String] {
+        var result: [String] = []
+        for id in pinned {
+            let front = windows.first { $0.bundleID == id && $0.profile != nil }
+            let next = BrowserProfiles.hasProfiles(id) ? front?.iconID ?? id : id
+            if !result.contains(next) && !(next != id && pinned.contains(next)) { result.append(next) }
+        }
+        return result
     }
 
     /// The app icons that show their app's badge and attention: the app's
@@ -363,6 +384,33 @@ public enum BrowserProfiles {
         let shared = others.reduce(Set(words)) { $0.intersection($1.split(whereSeparator: \.isWhitespace).map(String.init)) }
         let own = words.filter { !shared.contains($0) }
         return own.isEmpty ? label : own.joined(separator: " ")
+    }
+
+    /// Where to choose a profile in the browser's menu bar, which has a menu
+    /// of its profiles by name ("Personal", "Work"; Profiles in English).
+    /// `menus` holds each menu's item titles. An item names the profile when
+    /// each of its words is in the profile's button label ("Work" in "Work
+    /// Profile"). The menu is the one whose items name the most of the
+    /// browser's known profiles, then the shortest one, so no word of any
+    /// language picks it.
+    public static func menuItem(for label: String, labels: some Collection<String>,
+                                menus: [[String]]) -> (menu: Int, item: Int)? {
+        func words(_ text: String) -> Set<String> { Set(text.split(whereSeparator: \.isWhitespace).map(String.init)) }
+        func names(_ item: String, _ label: String) -> Bool {
+            let own = words(item)
+            return !own.isEmpty && own.isSubset(of: words(label))
+        }
+        let known = Set(labels).union([label])
+        var best: (menu: Int, item: Int, score: Int, size: Int)?
+        for (index, items) in menus.enumerated() {
+            let matches = items.indices.filter { names(items[$0], label) }
+            guard let item = matches.max(by: { words(items[$0]).count < words(items[$1]).count }) else { continue }
+            let score = known.filter { other in items.contains { names($0, other) } }.count
+            if best == nil || score > best!.score || score == best!.score && items.count < best!.size {
+                best = (index, item, score, items.count)
+            }
+        }
+        return best.map { ($0.menu, $0.item) }
     }
 
     /// The letter on a profile mark.

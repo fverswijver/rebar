@@ -978,13 +978,13 @@ What the probe in `Rebar --windows` found (2026-12-08):
   Accessibility without turning on Chromium's accessibility mode: Edge
   labels it "Work Profile" and "Personal Profile". It has no
   `AXIdentifier`, and the label follows Edge's language.
-- Edge's profile list (names and folders such as "Profile 1") is in its
-  `Local State` file; macOS refused a terminal reading it, so Rebar may
-  need a permission for it.
+- Edge's `Local State` file lists the profiles only as "Profile 1" and
+  "Profile 2", and reading it needs access to other apps' data. Its
+  Profiles menu has the real names: "Personal", "Work".
 
 Decided with the user: profile icons are on by default, with a setting
 to merge them again. "Pin to taskbar" on a profile icon pins that
-profile, which needs the browser's profile list.
+profile; it opens through the browser's Profiles menu (see S-072).
 
 Seed data for snapshots: Edge with two windows in a Work profile and one
 in a Personal profile, Work active.
@@ -1047,18 +1047,19 @@ Status: done
 As the user, I choose "Pin to taskbar" on a profile icon, and that profile
 stays on the taskbar; clicking it when closed opens the browser in that
 profile.
-Screens: bar-profiles-pinned.png, jump-menu-profile.png
+Screens: bar-profiles-pinned.png
 Depends: S-068, S-069, S-008, S-009
 Acceptance:
-- [unit] A pin keeps the browser and the profile's folder ("Profile 1"); pins saved before this load unchanged.
-- [unit] The folder is found by matching the profile button's label to the profile names in the browser's `Local State`; the rule passes on a recorded `Local State` with the labels "Work Profile" and "Personal Profile".
-- [unit] A browser pinned before profiles existed becomes the pin of the profile the browser used last.
+- [unit] A pin keeps the browser and the profile; pins saved before this load unchanged.
+- [unit] The profile is chosen in the browser's Profiles menu, found by its items naming the browser's profiles, not by the menu's title; the rule passes on Edge's menu bar as recorded on the user's Mac.
+- [unit] A browser pinned before profiles existed becomes the pin of the profile in the browser's front window.
 - [snap] bar-profiles-pinned shows a closed pinned Work profile with its profile mark beside a running Personal profile.
-- [self] A click on a closed pinned profile opens the browser with `--profile-directory` set to its folder.
+- [self] A click on a closed pinned profile chooses that profile in the browser, and the icon shows as opening until a window of it appears.
 - [self] "Unpin from taskbar" on a pinned profile unpins only that profile.
-- [manual] With Edge already running in Personal, a click on the closed pinned Work profile opens a Work window.
-- [manual] Find out whether macOS asks before Rebar reads Edge's `Local State`; if it does, the Permissions window lists it with the reason.
-Status: todo
+- [manual] With Edge running in Personal only, a click on the closed pinned Work profile opens a Work window; with Edge closed, it opens Edge and a Work window.
+Decided 2026-12-08: Edge's `Local State` names the profiles "Profile 1" and "Profile 2", not Work and Personal, and reading it needs the user to allow Rebar access to other apps' data. Edge's Profiles menu has the real names and opens a window in a profile, with no permission, so Rebar uses that menu and reads no browser files.
+Check: [unit], the self-test, and bar-profiles-pinned pass (2026-12-08). A browser that is not running opens first, and its Profiles menu is tried for up to ten seconds. Needs a person: the manual line.
+Status: done
 
 ### S-073 Merge browser profiles into one icon again
 As the user, I turn off "Show browser profiles as separate icons" in

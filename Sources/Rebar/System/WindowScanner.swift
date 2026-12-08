@@ -101,6 +101,15 @@ nonisolated final class WindowScanner: @unchecked Sendable {
                 let status = AXUIElementCopyAttributeValue(element, kAXWindowsAttribute as CFString, &raw)
                 let windows = raw as? [AXUIElement] ?? []
                 lines.append("\(app.bundleID)\tpid \(app.pid)\twindows \(windows.count)\tstatus \(status.rawValue)")
+                if BrowserProfiles.hasProfiles(app.bundleID), let bar: AXUIElement = child(element, kAXMenuBarAttribute) {
+                    for menu: AXUIElement in value(bar, kAXChildrenAttribute) ?? [] {
+                        let title: String = value(menu, kAXTitleAttribute) ?? ""
+                        let list = (value(menu, kAXChildrenAttribute) as [AXUIElement]?)?.first
+                        let items: [String] = (list.flatMap { value($0, kAXChildrenAttribute) as [AXUIElement]? } ?? [])
+                            .map { value($0, kAXTitleAttribute) ?? "" }
+                        lines.append("\tmenu\t\(title)\t\(items.count) items" + (items.count <= 12 ? ": " + items.joined(separator: " | ") : ""))
+                    }
+                }
                 if status == .apiDisabled {
                     var onScreen: [[String: Any]]?
                     for window in Self.seenOnly(app, in: &onScreen) {
@@ -229,6 +238,30 @@ nonisolated final class WindowScanner: @unchecked Sendable {
         }
     }
 
+    /// Chooses a browser profile in the browser's menu bar, which opens or
+    /// brings forward a window in it. Tries `tries` times, a quarter of a
+    /// second apart, while a starting browser builds its menus.
+    func chooseProfile(pid: pid_t, label: String, labels: [String], tries: Int,
+                       completion: @escaping @Sendable (Bool) -> Void) {
+        queue.async { [self] in
+            let app = AXUIElementCreateApplication(pid)
+            AXUIElementSetMessagingTimeout(app, 0.5)
+            let menus: [[AXUIElement]] = (child(app, kAXMenuBarAttribute).flatMap { value($0, kAXChildrenAttribute) as [AXUIElement]? } ?? [])
+                .map { menu in
+                    let list = (value(menu, kAXChildrenAttribute) as [AXUIElement]?)?.first
+                    return list.flatMap { value($0, kAXChildrenAttribute) as [AXUIElement]? } ?? []
+                }
+            let titles = menus.map { $0.map { value($0, kAXTitleAttribute) ?? "" } }
+            if let found = BrowserProfiles.menuItem(for: label, labels: labels, menus: titles) {
+                return completion(AXUIElementPerformAction(menus[found.menu][found.item], kAXPressAction as CFString) == .success)
+            }
+            guard tries > 1 else { return completion(false) }
+            queue.asyncAfter(deadline: .now() + 0.25) { [self] in
+                chooseProfile(pid: pid, label: label, labels: labels, tries: tries - 1, completion: completion)
+            }
+        }
+    }
+
     /// Shrinks a window to `shrunk`. If the app refuses and the window still
     /// reaches below `limit`, moves it up instead, not above `top`. Reports
     /// the frame the window ended with.
@@ -340,6 +373,8 @@ nonisolated final class WindowScanner: @unchecked Sendable {
         observers[pid] = observer
         return observer
     }
+
+    private func child(_ parent: AXUIElement, _ attribute: String) -> AXUIElement? { element(parent, attribute) }
 
     private func element(_ parent: AXUIElement, _ attribute: String) -> AXUIElement? {
         var raw: CFTypeRef?

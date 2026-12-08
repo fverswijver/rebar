@@ -88,7 +88,12 @@ final class TaskbarModel {
         self.windows = windows
         self.active = active
         if let active { attention.remove(active) }
-        launching.subtract(windows.map(\.bundleID))
+        launching.subtract(windows.map(\.iconID))
+        let migrated = Taskbar.migratedPins(pinned, windows: windows)
+        if migrated != pinned {
+            pinned = migrated
+            pins.save(pinned)
+        }
         rebuild()
     }
 
@@ -193,14 +198,14 @@ final class TaskbarModel {
     }
 
     private func open(_ entry: AppEntry) {
-        guard !launching.contains(entry.bundleID) else { return }
-        launching.insert(entry.bundleID)
+        guard !launching.contains(entry.id) else { return }
+        launching.insert(entry.id)
         rebuild()
-        actions?.open(bundleID: entry.bundleID)
+        if entry.profile != nil { actions?.openProfile(entry) } else { actions?.open(bundleID: entry.bundleID) }
         // The indicator stops pulsing when no window shows up.
         Task {
             try? await Task.sleep(for: .seconds(10))
-            if launching.remove(entry.bundleID) != nil { rebuild() }
+            if launching.remove(entry.id) != nil { rebuild() }
         }
     }
 
@@ -350,17 +355,19 @@ final class TaskbarModel {
 
     // MARK: - Pins
 
-    func isPinned(_ bundleID: String) -> Bool { pinned.contains(bundleID) }
+    /// Pins are icon ids: an app's bundle ID, or for a browser profile the
+    /// bundle ID and the profile.
+    func isPinned(_ iconID: String) -> Bool { pinned.contains(iconID) }
 
-    func pin(_ bundleID: String) {
-        guard !pinned.contains(bundleID) else { return }
-        pinned.append(bundleID)
+    func pin(_ iconID: String) {
+        guard !pinned.contains(iconID) else { return }
+        pinned.append(iconID)
         pins.save(pinned)
         rebuild()
     }
 
-    func unpin(_ bundleID: String) {
-        pinned.removeAll { $0 == bundleID }
+    func unpin(_ iconID: String) {
+        pinned.removeAll { $0 == iconID }
         pins.save(pinned)
         rebuild()
     }
