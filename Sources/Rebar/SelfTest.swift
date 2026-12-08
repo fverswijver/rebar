@@ -178,6 +178,12 @@ enum SelfTest {
             check("Command-click cycles only that profile's windows", actions.log.last == "focus 62", actions.log.last ?? "")
             model.closeAll(personal)
             check("Close all windows on a profile closes only that profile's windows", actions.log.last == "close 63" && !actions.log.contains("close 61"), actions.log.last ?? "")
+            if let app = icon(personal) { model.click(app, modifiers: .shift) }
+            check("Shift-click on a profile asks for a new window after bringing that profile's window forward",
+                  actions.log.last == "new window \(personal) after focus 63", actions.log.last ?? "")
+            if let app = icon(work) { model.newWindow(app) }
+            check("the jump menu's first line does the same for its profile",
+                  actions.log.last == "new window \(work) after focus 61", actions.log.last ?? "")
             let workMark = icon(work).flatMap(model.profileMark), personalMark = icon(personal).flatMap(model.profileMark)
             check("each profile icon has a profile mark with its short name and first letter",
                   workMark?.name == "Work" && workMark?.letter == "W" && personalMark?.name == "Personal" && personalMark?.letter == "P",

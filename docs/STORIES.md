@@ -1028,7 +1028,8 @@ Depends: S-068, S-023
 Acceptance:
 - [self] Rebar focuses a window of that profile, then chooses the browser's Command-N menu item.
 - [manual] The new window opens in that profile and joins its icon.
-Status: todo
+Check: [unit] and the self-test pass (2026-12-08). Rebar brings forward the profile's front window that is not minimized (a minimized one is restored when it has no other), waits until the browser reports it focused, half a second at most, then chooses Command-N. Apps without profiles work as before. Needs a person: Shift-click, middle-click, and the jump menu's first line on each Edge profile.
+Status: done
 
 ### S-071 Close a profile's last window without quitting the browser
 As the user, I close the last Work window while a Personal window is

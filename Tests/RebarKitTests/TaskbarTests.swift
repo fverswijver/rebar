@@ -334,6 +334,16 @@ func secondaryProfiles() {
     #expect(entries.allSatisfy { !$0.isActive })
 }
 
+@Test("A new window in a profile first brings that profile's front window forward")
+func newWindowInProfile() {
+    let work = AppEntry(bundleID: edge, profile: "Work Profile",
+                        windows: [browserWindow(5, "Work Profile", minimized: true), browserWindow(6, "Work Profile")])
+    #expect(Click.newWindowTarget(work) == 6)
+    let hidden = AppEntry(bundleID: edge, profile: "Work Profile", windows: [browserWindow(5, "Work Profile", minimized: true)])
+    #expect(Click.newWindowTarget(hidden) == 5)
+    #expect(Click.newWindowTarget(AppEntry(bundleID: "a", windows: [window(1, "a")])) == nil)
+}
+
 @Test("A profile's short name drops the words all of the browser's profile labels share")
 func profileNames() {
     let labels = ["Work Profile", "Personal Profile"]

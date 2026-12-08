@@ -196,6 +196,15 @@ final class LiveWindows: WindowActing {
 
     func newWindow(of entry: AppEntry) {
         guard let pid = entry.windows.first?.pid else { return }
+        // A browser opens the new window in the profile of its front window,
+        // so a window of this profile comes forward first.
+        if let id = Click.newWindowTarget(entry), let window = entry.windows.first(where: { $0.id == id }) {
+            focus(window)
+            scanner.newWindow(pid: pid, once: id) { [weak self] _ in
+                Task { @MainActor in self?.scheduleScan() }
+            }
+            return
+        }
         NSRunningApplication(processIdentifier: pid)?.activate()
         scanner.newWindow(pid: pid) { [weak self] _ in
             Task { @MainActor in self?.scheduleScan() }
