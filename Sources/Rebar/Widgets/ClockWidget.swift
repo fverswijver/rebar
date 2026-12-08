@@ -44,6 +44,7 @@ final class ClockWidget: TaskbarWidget {
 
     func tick(at date: Date = Date()) {
         now = date
+        calendar.tick(date)
         ticks += 1
     }
 

@@ -11,6 +11,8 @@ struct DayEvent: Identifiable, Equatable {
     var end: Date
     var isAllDay: Bool
     var color: Color
+    /// Shows the event in the Calendar app; nil when it has no identifier.
+    var link: URL?
 }
 
 enum CalendarAccess {
@@ -25,6 +27,8 @@ protocol EventSource: AnyObject {
     /// Asks macOS for access, or opens System Settings once macOS will not ask again.
     func ask()
     func events(from start: Date, to end: Date) -> [DayEvent]
+    /// Shows the event in the Calendar app.
+    func show(_ event: DayEvent)
 }
 
 /// The Mac's own calendars, through EventKit.
@@ -69,7 +73,16 @@ final class EventKitEvents: EventSource {
         return store.events(matching: predicate).map { event in
             DayEvent(id: "\(event.eventIdentifier ?? event.title ?? "")-\(event.startDate.timeIntervalSince1970)",
                      title: event.title ?? "", start: event.startDate, end: event.endDate,
-                     isAllDay: event.isAllDay, color: Color(nsColor: event.calendar.color))
+                     isAllDay: event.isAllDay, color: Color(nsColor: event.calendar.color),
+                     link: EventRules.link(id: event.calendarItemIdentifier, start: event.startDate, repeats: event.hasRecurrenceRules))
+        }
+    }
+
+    func show(_ event: DayEvent) {
+        if let link = event.link, NSWorkspace.shared.open(link) { return }
+        // Without a link Calendar still opens, on its own last view.
+        if let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.iCal") {
+            NSWorkspace.shared.openApplication(at: app, configuration: NSWorkspace.OpenConfiguration())
         }
     }
 }
@@ -79,8 +92,11 @@ final class SampleEvents: EventSource {
     var access = CalendarAccess.allowed { didSet { onChange() } }
     var onChange: () -> Void = {}
     private(set) var asked = 0
+    /// The ids of the events shown in Calendar, in order.
+    private(set) var shown: [String] = []
 
     func ask() { asked += 1 }
+    func show(_ event: DayEvent) { shown.append(event.id) }
 
     func events(from start: Date, to end: Date) -> [DayEvent] {
         guard access == .allowed else { return [] }
@@ -90,10 +106,11 @@ final class SampleEvents: EventSource {
             let base = calendar.date(byAdding: .day, value: days, to: day) ?? day
             let start = calendar.date(byAdding: .hour, value: hour, to: base) ?? base
             let end = allDay ? (calendar.date(byAdding: .day, value: 1, to: base) ?? base).addingTimeInterval(-1) : start.addingTimeInterval(Double(minutes) * 60)
-            return DayEvent(id: id, title: title, start: allDay ? base : start, end: end, isAllDay: allDay, color: color)
+            return DayEvent(id: id, title: title, start: allDay ? base : start, end: end, isAllDay: allDay, color: color,
+                            link: EventRules.link(id: id, start: start, repeats: false))
         }
         return [
-            event("a", "Review the quarterly plan with the whole team", days: 0, hour: 14, minutes: 60, .blue),
+            event("a", "Review the quarterly plan with the whole team", days: 0, hour: 16, minutes: 60, .blue),
             event("b", "Standup", days: 0, hour: 9, minutes: 15, .green),
             event("c", "Release day", days: 0, hour: 0, minutes: 0, allDay: true, .orange),
             event("d", "Dentist", days: 3, hour: 11, minutes: 30, .red),
@@ -105,6 +122,7 @@ final class SampleEvents: EventSource {
 /// The calendar popup's state: the month on show, the selected day, and its events.
 @Observable
 final class CalendarModel {
+    /// Now, to the minute: the day it marks as today, and the events that are over.
     private(set) var today: Date
     private(set) var month: Date
     private(set) var selected: Date
@@ -127,6 +145,7 @@ final class CalendarModel {
     var showsToday: Bool { calendar.isDate(month, equalTo: today, toGranularity: .month) && calendar.isDate(selected, inSameDayAs: today) }
 
     func isToday(_ date: Date) -> Bool { calendar.isDate(date, inSameDayAs: today) }
+    func isOver(_ event: DayEvent) -> Bool { EventRules.isOver(end: event.end, now: today) }
     func isSelected(_ date: Date) -> Bool { calendar.isDate(date, inSameDayAs: selected) }
     func hasEvents(_ date: Date) -> Bool { !(byDay[calendar.startOfDay(for: date)] ?? []).isEmpty }
 
@@ -142,6 +161,9 @@ final class CalendarModel {
         self.today = today
         goToday()
     }
+
+    /// Keeps "now" current while the popup is open, so events dim as they end.
+    func tick(_ now: Date) { today = now }
 
     func goToday() {
         month = today
@@ -163,6 +185,7 @@ final class CalendarModel {
     }
 
     func ask() { source.ask() }
+    func show(_ event: DayEvent) { source.show(event) }
 
     func reload() {
         access = source.access
@@ -269,7 +292,7 @@ struct CalendarView: View {
             let all = model.events
             VStack(alignment: .leading, spacing: Space.xs) {
                 ForEach(all.prefix(Win11.eventsShown)) { event in
-                    EventRow(event: event)
+                    EventRow(event: event, over: model.isOver(event)) { model.show(event) }
                 }
                 if all.count > Win11.eventsShown {
                     Text("\(all.count - Win11.eventsShown) more")
@@ -311,8 +334,12 @@ private struct DayCell: View {
     }
 }
 
+/// One event: dimmed once it is over, and a click shows it in the Calendar app.
 private struct EventRow: View {
+    @Environment(WidgetStore.self) private var widgets
     let event: DayEvent
+    let over: Bool
+    let show: () -> Void
 
     private var time: String {
         if event.isAllDay { return "All-day" }
@@ -320,15 +347,31 @@ private struct EventRow: View {
     }
 
     var body: some View {
-        HStack(spacing: Space.sm) {
-            Capsule().fill(event.color).frame(width: Win11.eventBar)
-            VStack(alignment: .leading, spacing: 0) {
-                Text(event.title).font(.callout).lineLimit(1)
-                Text(time).font(.footnote).foregroundStyle(.secondary)
+        Button {
+            show()
+            widgets.close()
+        } label: {
+            HStack(spacing: Space.sm) {
+                Capsule().fill(event.color).frame(width: Win11.eventBar)
+                    .opacity(over ? Win11.dimmed : 1)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(event.title).font(.callout).lineLimit(1)
+                        .foregroundStyle(over ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
+                    Text(time).font(.footnote)
+                        .foregroundStyle(over ? AnyShapeStyle(.tertiary) : AnyShapeStyle(.secondary))
+                }
+                Spacer(minLength: 0)
             }
+            .padding(.horizontal, Space.xs)
+            .frame(height: Win11.eventRow)
+            .modifier(HoverFill())
         }
-        .frame(height: Win11.eventRow)
-        .help(event.title)
+        .buttonStyle(.plain)
+        // The hover fill reaches past the color bar; the bar stays in line with the text above.
+        .padding(.horizontal, -Space.xs)
+        .help("Open “\(event.title)” in the Calendar app")
         .accessibilityElement(children: .combine)
+        .accessibilityValue(over ? "Ended" : "")
+        .accessibilityHint("Opens the event in the Calendar app")
     }
 }

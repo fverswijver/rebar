@@ -31,6 +31,8 @@ buttons in Settings and Permissions use Mac title case.
 | Widget drawer | The panel that lists every available widget, opened with "Widgets…" | gallery, store, picker |
 | Clock | The widget that shows the time and date and opens the calendar | date widget |
 | Calendar | The popup above the Clock: a month grid and the selected day's events | date picker, agenda |
+| Ended | An event in the Calendar that is over; it shows dimmed | past, expired, finished |
+| Calendar app | The Mac's own Calendar, where a click on an event in the Calendar opens it | iCal |
 | Media | The widget that shows and controls what Music or Spotify is playing | now playing, player |
 | Player | The app the Media widget is showing: Music or Spotify | source, media app |
 | Start | The panel of pinned apps, recent files, and every app, opened from the Start button | start menu, launcher, launchpad |

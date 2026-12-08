@@ -668,6 +668,13 @@
     return [[['Team standup', '09:30', '#30b050']], [['Dentist', '14:00', '#f2473f'], ['Gym', '18:00', '#ff9f0a']], [], [['Release notes', '10:00', '#0a84ff']]][day.getDate() % 4];
   }
 
+  // Sample events last an hour; one is ended once that hour is over.
+  function ended(day, time) {
+    const [hh, mm] = time.split(':').map(Number);
+    const end = new Date(day); end.setHours(hh + 1, mm, 0, 0);
+    return end <= new Date();
+  }
+
   function calendarView() {
     const wrap = h('div', {});
     let month = new Date(); month.setDate(1);
@@ -694,7 +701,7 @@
           h('button', { class: 'sym', 'aria-label': 'Next month', html: SYM.right, onclick: step(1) })),
         h('div', { class: 'cal-grid' }, ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'].map((d) => h('span', { class: 'dow' }, d)), days),
         h('div', { class: 'events' }, events.length
-          ? events.slice(0, 4).map(([name, time, color]) => h('div', { class: 'ev', style: `--c:${color}` }, name, h('time', {}, time)))
+          ? events.slice(0, 4).map(([name, time, color]) => h('div', { class: ended(sel, time) ? 'ev ended' : 'ev', style: `--c:${color}` }, name, h('time', {}, time)))
           : h('div', { class: 'none' }, 'No Events')));
     };
     draw();

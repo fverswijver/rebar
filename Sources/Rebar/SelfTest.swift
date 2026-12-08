@@ -266,6 +266,16 @@ enum SelfTest {
         check("today's events show all-day first, then by time", calendar.events.map(\.title).first == "Release day" && calendar.events.count == 3,
               "\(calendar.events.map(\.title))")
         check("days with events are marked", calendar.days.filter { calendar.hasEvents($0.date) }.count == 3)
+        check("today's ended events are dimmed, the rest are not",
+              calendar.events.filter(calendar.isOver).map(\.title) == ["Standup"], "\(calendar.events.filter(calendar.isOver).map(\.title))")
+        clock.tick(at: ClockWidget.sampleNow.addingTimeInterval(2 * 3600))
+        check("an event dims once it ends, while the calendar is open", calendar.events.filter(calendar.isOver).count == 2)
+        clock.tick(at: ClockWidget.sampleNow)
+        if let review = calendar.events.first(where: { $0.title.hasPrefix("Review") }), let samples = calendar.source as? SampleEvents {
+            calendar.show(review)
+            check("a click on an event shows it in the Calendar app", samples.shown.last == review.id && review.link?.scheme == "ical",
+                  "\(samples.shown) \(review.link?.absoluteString ?? "no link")")
+        }
         calendar.step(1)
         check("the next month shows", !calendar.showsToday && calendar.days.filter(\.inMonth).count == 31)
         calendar.goToday()

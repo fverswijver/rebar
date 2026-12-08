@@ -404,6 +404,8 @@ html.js #hero { position: absolute; left: 48px; top: calc(var(--strip) + 40px); 
 .events .ev { height: 32px; display: flex; align-items: center; gap: 8px; font-size: 12px; }
 .events .ev::before { content: ""; width: 4px; height: 20px; border-radius: 2px; background: var(--c, var(--accent)); }
 .events .ev time { margin-left: auto; color: var(--text-2); }
+.events .ev.ended { color: var(--text-2); }
+.events .ev.ended::before { opacity: .35; }
 .events .none { color: var(--text-2); font-size: 12px; padding: 8px 0; }
 
 /* Media popup */
