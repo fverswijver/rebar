@@ -331,11 +331,17 @@ nonisolated final class WindowScanner: @unchecked Sendable {
     /// The buttons of a browser window's toolbars, nil when it has none.
     /// Never reads tabs, page content, or the address field's value: only
     /// the labels and view classes of buttons.
-    /// Where a browser window shows its profile picture, in the window's own
-    /// points (origin at its top left). Nil when the window has no profile button.
-    func profilePicture(of id: CGWindowID, completion: @escaping @Sendable (CGRect?) -> Void) {
+    /// The browser's front window and where it shows its profile picture, in
+    /// the window's own points (origin at its top left). Nil when the browser
+    /// has no focused window or the window has no profile button.
+    func frontProfilePicture(pid: pid_t, completion: @escaping @Sendable ((window: CGWindowID, rect: CGRect)?) -> Void) {
         queue.async { [self] in
-            guard let window = elements[id], let windowFrame = frame(window) else { return completion(nil) }
+            let app = AXUIElementCreateApplication(pid)
+            AXUIElementSetMessagingTimeout(app, 0.5)
+            var id: CGWindowID = 0
+            guard let window: AXUIElement = element(app, kAXFocusedWindowAttribute),
+                  _AXUIElementGetWindow(window, &id) == .success, id != 0,
+                  let windowFrame = frame(window) else { return completion(nil) }
             var visited = 0
             func find(_ element: AXUIElement, depth: Int) -> AXUIElement? {
                 visited += 1
@@ -350,7 +356,7 @@ nonisolated final class WindowScanner: @unchecked Sendable {
             }
             guard let button = find(window, depth: 0), let buttonFrame = frame(button) else { return completion(nil) }
             let local = buttonFrame.offsetBy(dx: -windowFrame.minX, dy: -windowFrame.minY)
-            completion(BrowserProfiles.pictureRect(in: local))
+            completion((id, BrowserProfiles.pictureRect(in: local)))
         }
     }
 

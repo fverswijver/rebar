@@ -107,9 +107,9 @@ final class LiveWindows: WindowActing {
     }
 
     /// Profile marks show pictures: take each profile's picture once per run.
-    private func takePictures(_ windows: [WindowInfo]) {
+    private func takePictures(_ windows: [WindowInfo], active: String?) {
         guard TaskbarSettings.shared.profilePictures, TaskbarSettings.shared.separateProfiles else { return }
-        model.pictures.take(from: windows, scanner: scanner)
+        model.pictures.take(from: windows, active: active, scanner: scanner)
     }
 
     /// A new Size moves the reserved strip, so windows are checked again.
@@ -156,7 +156,7 @@ final class LiveWindows: WindowActing {
         scanner.scan(apps: apps, separateProfiles: TaskbarSettings.shared.separateProfiles) { [weak self] windows in
             Task { @MainActor in
                 self?.model.apply(windows: windows, active: active)
-                self?.takePictures(windows)
+                self?.takePictures(windows, active: active)
                 self?.keepClear(windows)
                 self?.quitWindowless(apps, windows)
             }
