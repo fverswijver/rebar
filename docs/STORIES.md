@@ -1059,6 +1059,7 @@ Acceptance:
 - [manual] With Edge running in Personal only, a click on the closed pinned Work profile opens a Work window; with Edge closed, it opens Edge and a Work window.
 Decided 2026-12-08: Edge's `Local State` names the profiles "Profile 1" and "Profile 2", not Work and Personal, and reading it needs the user to allow Rebar access to other apps' data. Edge's Profiles menu has the real names and opens a window in a profile, with no permission, so Rebar uses that menu and reads no browser files.
 Check: [unit], the self-test, and bar-profiles-pinned pass (2026-12-08). A browser that is not running opens first, and its Profiles menu is tried for up to ten seconds. Needs a person: the manual line.
+Fixed after the user tried it (2026-12-08): opening a pinned profile no longer brings the browser forward first, which raised the other profile's windows; only the new window comes forward. A browser that is not running starts with `--no-startup-window`, so it opens the pinned profile only instead of every profile of its last session, as on Windows.
 Status: done
 
 ### S-073 Merge browser profiles into one icon again

@@ -191,22 +191,34 @@ final class LiveWindows: WindowActing {
     }
 
     /// Chooses the profile in the browser's Profiles menu, which opens a
-    /// window in it. A browser that is not running opens first; its menu
-    /// is tried for up to ten seconds while it starts.
+    /// window in it. The browser is not brought forward first: that would
+    /// raise its other profiles' windows. The model brings the new window
+    /// forward when it appears. A browser that is not running starts with
+    /// no window, so it does not bring back every profile of its last
+    /// session, as Windows starts Edge in the pinned profile only; its menu
+    /// is tried for up to ten seconds while it starts. If the menu cannot be
+    /// found, the browser opens a window the usual way.
     func openProfile(_ entry: AppEntry) {
         guard let profile = entry.profile else { return open(bundleID: entry.bundleID) }
         let labels = TaskbarSettings.shared.profileMarks[entry.bundleID].map { Array($0.keys) } ?? []
         let scanner = scanner
-        let done: @Sendable (Bool) -> Void = { [weak self] _ in Task { @MainActor in self?.scheduleScan() } }
+        let rescan: @Sendable () -> Void = { [weak self] in Task { @MainActor in self?.scheduleScan() } }
+        let choose: @Sendable (pid_t, Int) -> Void = { pid, tries in
+            scanner.chooseProfile(pid: pid, label: profile, labels: labels, tries: tries) { chosen in
+                guard !chosen else { return rescan() }
+                Task { @MainActor in NSRunningApplication(processIdentifier: pid)?.activate() }
+                scanner.newWindow(pid: pid) { _ in rescan() }
+            }
+        }
         if let app = NSRunningApplication.runningApplications(withBundleIdentifier: entry.bundleID).first {
-            app.activate()
-            scanner.chooseProfile(pid: app.processIdentifier, label: profile, labels: labels, tries: 4, completion: done)
-            return
+            return choose(app.processIdentifier, 4)
         }
         guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: entry.bundleID) else { return }
-        NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration()) { app, _ in
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.arguments = ["--no-startup-window"]
+        NSWorkspace.shared.openApplication(at: url, configuration: configuration) { app, _ in
             guard let pid = app?.processIdentifier else { return }
-            scanner.chooseProfile(pid: pid, label: profile, labels: labels, tries: 40, completion: done)
+            choose(pid, 40)
         }
     }
 
