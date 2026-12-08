@@ -16,7 +16,7 @@ final class ProfilePictures {
     @ObservationIgnored private let folder: URL?
     @ObservationIgnored private var taken: Set<String> = []
     @ObservationIgnored private var tries: [String: Int] = [:]
-    @ObservationIgnored private var taking: Set<String> = []
+    @ObservationIgnored private var taking = false
 
     init(folder: URL?) {
         self.folder = folder
@@ -44,26 +44,28 @@ final class ProfilePictures {
         try? data.write(to: folder.appending(path: name), options: .atomic)
     }
 
-    /// Takes the picture of each profile in `windows` not taken yet this run,
-    /// from one of its windows that is not minimized. Needs Screen Recording,
-    /// as thumbnails do; without it the marks keep their letters.
-    func take(from windows: [WindowInfo], scanner: WindowScanner) {
-        guard folder != nil, Thumbnails.isAllowed else { return }
-        let byProfile = Dictionary(grouping: windows.filter { $0.profile != nil && !$0.isMinimized }, by: \.iconID)
-        for (id, list) in byProfile {
-            guard let window = list.first, !taking.contains(id),
-                  BrowserProfiles.takesPicture(taken: taken.contains(id), tries: tries[id, default: 0]) else { continue }
-            tries[id, default: 0] += 1
-            taking.insert(id)
-            scanner.profilePicture(of: window.id) { [weak self] rect in
-                Task { @MainActor [weak self] in
-                    let picture = if let rect { await Self.capture(window.id, rect: rect) } else { CGImage?.none }
-                    guard let self else { return }
-                    self.taking.remove(id)
-                    guard let picture else { return }
-                    self.taken.insert(id)
-                    self.set(picture, for: id)
-                }
+    /// Takes the picture of the profile whose window is in front, if it was
+    /// not taken yet this run. Only the front window: a browser dims its
+    /// toolbar, the picture too, in every other window. Needs Screen
+    /// Recording, as thumbnails do; without it the marks keep their letters.
+    func take(from windows: [WindowInfo], active: String?, scanner: WindowScanner) {
+        guard folder != nil, Thumbnails.isAllowed, !taking, let active else { return }
+        let browser = windows.filter { $0.bundleID == active && $0.profile != nil }
+        guard let pid = browser.first?.pid,
+              browser.contains(where: { BrowserProfiles.takesPicture(taken: taken.contains($0.iconID), tries: tries[$0.iconID, default: 0]) })
+        else { return }
+        taking = true
+        scanner.frontProfilePicture(pid: pid) { [weak self] found in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                defer { self.taking = false }
+                guard let found, let window = browser.first(where: { $0.id == found.window }) else { return }
+                let id = window.iconID
+                guard BrowserProfiles.takesPicture(taken: self.taken.contains(id), tries: self.tries[id, default: 0]) else { return }
+                self.tries[id, default: 0] += 1
+                guard let picture = await Self.capture(found.window, rect: found.rect) else { return }
+                self.taken.insert(id)
+                self.set(picture, for: id)
             }
         }
     }
