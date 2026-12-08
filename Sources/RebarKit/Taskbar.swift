@@ -191,6 +191,16 @@ public enum Click {
         return entry.windows.last?.id
     }
 
+    /// The window to bring forward before asking a browser for a new
+    /// window, so that it opens in this icon's profile: the browser puts a
+    /// new window in the profile of its front window. The profile's front
+    /// window that is not minimized, else its front window. Nil for an
+    /// app's own icon, which needs no window brought forward.
+    public static func newWindowTarget(_ entry: AppEntry) -> UInt32? {
+        guard entry.profile != nil else { return nil }
+        return (entry.windows.first { !$0.isMinimized } ?? entry.windows.first)?.id
+    }
+
     public static func resolve(_ entry: AppEntry) -> ClickAction {
         guard let first = entry.windows.first else { return .open }
         guard entry.windows.count == 1 else { return .openPicker }

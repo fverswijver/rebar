@@ -68,5 +68,7 @@ final class RecordingActions: WindowActing {
     func restore(_ window: WindowInfo) { log.append("restore \(window.id)") }
     func open(bundleID: String) { log.append("open \(bundleID)") }
     func close(_ window: WindowInfo) { log.append("close \(window.id)") }
-    func newWindow(of entry: AppEntry) { log.append("new window \(entry.bundleID)") }
+    func newWindow(of entry: AppEntry) {
+        log.append("new window \(entry.id)" + (Click.newWindowTarget(entry).map { " after focus \($0)" } ?? ""))
+    }
 }

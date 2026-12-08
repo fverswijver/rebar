@@ -195,11 +195,21 @@ nonisolated final class WindowScanner: @unchecked Sendable {
     }
 
     /// Chooses the app's Command-N menu item, whatever it is called in the
-    /// app's language. False when the app has no such item.
-    func newWindow(pid: pid_t, completion: @escaping @Sendable (Bool) -> Void) {
+    /// app's language. False when the app has no such item. With `focused`,
+    /// waits first, half a second at most, until that window is the app's
+    /// focused one: a browser opens the new window in its profile.
+    func newWindow(pid: pid_t, once focused: CGWindowID? = nil, completion: @escaping @Sendable (Bool) -> Void) {
         queue.async { [self] in
             let app = AXUIElementCreateApplication(pid)
             AXUIElementSetMessagingTimeout(app, 0.5)
+            if let focused {
+                for _ in 0..<10 {
+                    var id: CGWindowID = 0
+                    if let window: AXUIElement = element(app, kAXFocusedWindowAttribute),
+                       _AXUIElementGetWindow(window, &id) == .success, id == focused { break }
+                    Thread.sleep(forTimeInterval: 0.05)
+                }
+            }
             var raw: CFTypeRef?
             guard AXUIElementCopyAttributeValue(app, kAXMenuBarAttribute as CFString, &raw) == .success,
                   let raw, CFGetTypeID(raw) == AXUIElementGetTypeID(),
@@ -329,6 +339,13 @@ nonisolated final class WindowScanner: @unchecked Sendable {
         CFRunLoopAddSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(observer), .defaultMode)
         observers[pid] = observer
         return observer
+    }
+
+    private func element(_ parent: AXUIElement, _ attribute: String) -> AXUIElement? {
+        var raw: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(parent, attribute as CFString, &raw) == .success,
+              let raw, CFGetTypeID(raw) == AXUIElementGetTypeID() else { return nil }
+        return (raw as! AXUIElement)
     }
 
     private func value<T>(_ element: AXUIElement, _ attribute: String) -> T? {
