@@ -4,6 +4,8 @@
 :root {
   --s: 1;                 /* the Size setting: 1 is Windows 11's own size */
   --icon: 32px;           /* the Icon size setting, at 100% Size */
+  --icon-gap: 4px;        /* the Icon spacing setting, at 100% Size */
+  --icon-lift: 2px;       /* the Icon lift setting, at 100% Size */
   --bar-h: calc(48px * var(--s));
   --cell: calc(40px * var(--s));
   --strip: 32px;
@@ -229,7 +231,7 @@ html.js #hero { position: absolute; left: 48px; top: calc(var(--strip) + 40px); 
   transition: transform .2s ease-out;
 }
 #taskbar.quit { transform: translateY(110%); }
-#center, #icons { display: flex; align-items: center; gap: calc(4px * var(--s)); }
+#center, #icons { display: flex; align-items: center; gap: calc(var(--icon-gap) * var(--s)); }
 .cell {
   position: relative; flex: none; width: var(--cell); height: var(--cell);
   display: grid; place-items: center; padding: 0;
@@ -241,7 +243,7 @@ html.js #hero { position: absolute; left: 48px; top: calc(var(--strip) + 40px); 
 .cell.active, .cell.open { background: var(--cell-active); border-color: var(--cell-stroke); }
 .cell:active .ico { transform: scale(.86); }
 .cell.drag { z-index: 2; transition: none; background: var(--cell-active); }
-.ico { display: block; width: calc(var(--icon) * var(--s)); height: calc(var(--icon) * var(--s)); transition: transform .15s ease-out; pointer-events: none; }
+.ico { display: block; width: calc(var(--icon) * var(--s)); height: calc(var(--icon) * var(--s)); margin-bottom: calc(2 * var(--icon-lift) * var(--s)); transition: transform .15s ease-out; pointer-events: none; }
 .ico svg { display: block; width: 100%; height: 100%; }
 .cell .pill {
   position: absolute; left: 50%; bottom: 0; height: calc(3px * var(--s)); width: 0;

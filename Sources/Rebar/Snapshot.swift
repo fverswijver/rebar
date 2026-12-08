@@ -22,6 +22,7 @@ enum Snapshot {
         case barForcedDark = "bar-forced-dark"
         case barIconsSmall = "bar-icons-small"
         case barIconsLarge = "bar-icons-large"
+        case barIconsSpaced = "bar-icons-spaced"
         case settings
         case barSecondary = "bar-secondary"
         case barNoAccess = "bar-no-access"
@@ -89,7 +90,8 @@ enum Snapshot {
             try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
             try? await Task.sleep(for: .seconds(1))
             let pinned = model.pinned
-            let saved = (TaskbarSettings.shared.scale, TaskbarSettings.shared.appearance, TaskbarSettings.shared.iconPoints)
+            let saved = (TaskbarSettings.shared.scale, TaskbarSettings.shared.appearance, TaskbarSettings.shared.iconPoints,
+                         TaskbarSettings.shared.iconSpacing, TaskbarSettings.shared.iconLift)
             for mode in ["light", "dark"] {
                 NSApp.appearance = NSAppearance(named: mode == "light" ? .aqua : .darkAqua)
                 for page in Page.allCases where only?.contains(page.rawValue) ?? true {
@@ -127,6 +129,8 @@ enum Snapshot {
                     TaskbarSettings.shared.scale = 1
                     TaskbarSettings.shared.appearance = .system
                     TaskbarSettings.shared.iconPoints = TaskbarSettings.defaultIcon
+                    TaskbarSettings.shared.iconSpacing = TaskbarSettings.defaultSpacing
+                    TaskbarSettings.shared.iconLift = TaskbarSettings.defaultLift
                     switch page {
                     case .barEmpty:
                         pinned.forEach(model.unpin)
@@ -145,6 +149,12 @@ enum Snapshot {
                         model.apply(windows: SeedData.windows, active: SeedData.safari)
                     case .barIconsSmall, .barIconsLarge:
                         TaskbarSettings.shared.iconPoints = page == .barIconsSmall ? 26 : 37
+                        model.apply(windows: SeedData.windows, active: SeedData.safari)
+                    case .barIconsSpaced:
+                        // The largest icons, with more room between them and the most lift.
+                        TaskbarSettings.shared.iconPoints = 38
+                        TaskbarSettings.shared.iconSpacing = 12
+                        TaskbarSettings.shared.iconLift = 4
                         model.apply(windows: SeedData.windows, active: SeedData.safari)
                     case .barForcedDark:
                         TaskbarSettings.shared.appearance = .dark
@@ -173,7 +183,7 @@ enum Snapshot {
                     case .barDrag:
                         model.apply(windows: SeedData.windows, active: nil)
                         if let mail = model.entries.first(where: { $0.bundleID == "com.apple.mail" }) {
-                            model.drag(mail, translation: -70, pitch: Win11.cell + Win11.cellGap)
+                            model.drag(mail, translation: -70, pitch: Win11.cell + Win11.iconGap)
                         }
                     case .barWidgets, .barWidgetsIdle, .barWidgetsHidden, .barWidgetsNoAccess, .barWidgetsCrowded, .barWidgetsLarge, .barArrangingPlaced:
                         if page == .barWidgetsIdle || page == .barWidgetsHidden { players?.states = [] }
@@ -253,7 +263,8 @@ enum Snapshot {
             widgets.place([])
             startPanel.start.close()
             widgets.widget(MediaWidget.self)?.hidesWhenIdle = false
-            (TaskbarSettings.shared.scale, TaskbarSettings.shared.appearance, TaskbarSettings.shared.iconPoints) = saved
+            (TaskbarSettings.shared.scale, TaskbarSettings.shared.appearance, TaskbarSettings.shared.iconPoints,
+             TaskbarSettings.shared.iconSpacing, TaskbarSettings.shared.iconLift) = saved
             print("SNAPSHOT done \(dir)")
             NSApp.terminate(nil)
         }

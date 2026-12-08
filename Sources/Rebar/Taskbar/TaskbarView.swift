@@ -17,14 +17,17 @@ struct TaskbarView: View {
             // centered on the taskbar and move left only when they would touch the widgets.
             let bar = proxy.size.width
             let widgetWidth = showsWidgets ? widgets.areaWidth : 0
-            let size = cellSize(for: WidgetLayout.roomForIcons(bar: bar, widgets: widgetWidth, gap: Win11.widgetPad))
-            let icons = StartLayout.groupWidth(apps: entries.count, startButton: showsStart, cell: size, gap: Win11.cellGap)
+            let room = WidgetLayout.roomForIcons(bar: bar, widgets: widgetWidth, gap: Win11.widgetPad)
+            // A crowded taskbar gives up the extra Icon spacing first, and only then shrinks its cells.
+            let gap = StartLayout.iconGap(room: room, cells: cellCount, cell: Win11.cell, wanted: Win11.iconGap, least: Win11.cellGap)
+            let size = cellSize(for: room, gap: gap)
+            let icons = StartLayout.groupWidth(apps: entries.count, startButton: showsStart, cell: size, gap: gap)
             let limit = widgetWidth > 0 ? max(bar - widgetWidth - Win11.widgetPad, 0) : bar
             let left = WidgetLayout.iconsLeft(bar: bar, icons: icons, widgets: widgetWidth, gap: Win11.widgetPad)
-            HStack(spacing: Win11.cellGap) {
+            HStack(spacing: gap) {
                 if showsStart { StartButton(display: display, size: size) }
                 ForEach(entries) { entry in
-                    AppIconCell(entry: entry, display: display, size: size)
+                    AppIconCell(entry: entry, display: display, size: size, gap: gap)
                         .transition(.opacity)
                 }
             }
@@ -70,11 +73,12 @@ struct TaskbarView: View {
     }
 
     /// Cells shrink when the app icons no longer fit at full size.
-    private func cellSize(for width: CGFloat) -> CGFloat {
-        let count = CGFloat(max(entries.count + (showsStart ? 1 : 0), 1))
-        let pitch = (width - Win11.cellGap) / count
-        return min(Win11.cell, max(Win11.cellMin, pitch - Win11.cellGap))
+    private func cellSize(for width: CGFloat, gap: CGFloat) -> CGFloat {
+        let pitch = (width - gap) / CGFloat(cellCount)
+        return min(Win11.cell, max(Win11.cellMin, pitch - gap))
     }
+
+    private var cellCount: Int { max(entries.count + (showsStart ? 1 : 0), 1) }
 
     private var background: some View {
         ZStack(alignment: .top) {
@@ -107,6 +111,8 @@ struct AppIconCell: View {
     let entry: AppEntry
     let display: UInt32
     let size: CGFloat
+    /// The gap to the next app icon, for dragging to a new place.
+    var gap: CGFloat = Win11.iconGap
     @State private var hovering = false
     @State private var pulsing = false
     @State private var flashing = false
@@ -179,7 +185,7 @@ struct AppIconCell: View {
     /// Only the main taskbar's app icons can be dragged to a new place.
     private var reorder: some Gesture {
         DragGesture(minimumDistance: display == model.mainDisplay ? Win11.dragStart : .infinity)
-            .onChanged { model.drag(entry, translation: $0.translation.width, pitch: size + Win11.cellGap) }
+            .onChanged { model.drag(entry, translation: $0.translation.width, pitch: size + gap) }
             .onEnded { _ in model.endDrag() }
     }
 
@@ -240,6 +246,8 @@ struct CellButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .scaleEffect(configuration.isPressed ? Win11.pressScale : 1)
+            // Room under the icon moves it up by the Icon lift, away from the indicator.
+            .padding(.bottom, 2 * Win11.iconLift)
             .frame(width: size, height: Win11.cell)
             .background(fill.opacity(configuration.isPressed ? 0.6 : 1), in: RoundedRectangle(cornerRadius: Win11.cellRadius))
             .overlay { RoundedRectangle(cornerRadius: Win11.cellRadius).strokeBorder(stroke, lineWidth: Win11.edge) }
