@@ -51,6 +51,8 @@ final class LiveWindows: WindowActing {
         var limit: CGFloat
     }
     private var nudging: Set<UInt32> = []
+    /// How often each window was nudged and stayed under the taskbar.
+    private var refused: [UInt32: Int] = [:]
     /// Apps that have shown a window, and since when each has had none.
     private var hadWindow: Set<pid_t> = []
     private var emptySince: [pid_t: Date] = [:]
@@ -262,6 +264,7 @@ final class LiveWindows: WindowActing {
     private func keepClear(_ windows: [WindowInfo]) {
         let ids = Set(windows.map(\.id))
         settled = settled.filter { ids.contains($0.key) }
+        refused = refused.filter { ids.contains($0.key) }
         let strips = ReservedStrip.all
         let frames = strips.map(\.display)
         let overlapping = windows.compactMap { window -> (WindowInfo, ReservedStrip)? in
@@ -286,11 +289,27 @@ final class LiveWindows: WindowActing {
             let shrunk = Nudge.shrunk(window.frame, limit: strip.limit)
             scanner.nudge(window.id, shrunk: shrunk, limit: strip.limit, top: strip.top) { [weak self] final in
                 Task { @MainActor in
-                    self?.nudging.remove(window.id)
-                    if let final { self?.settled[window.id] = Settled(frame: final, limit: strip.limit) }
-                    self?.scheduleScan()
+                    await self?.nudged(window.id, to: final, limit: strip.limit)
                 }
             }
         }
+    }
+
+    /// Records where a nudge left a window, or asks again when the window stayed put.
+    private func nudged(_ id: UInt32, to final: CGRect?, limit: CGFloat) async {
+        nudging.remove(id)
+        guard let final else { return scheduleScan() }
+        let tries = (refused[id] ?? 0) + 1
+        if Nudge.settles(final, limit: limit, tries: tries) {
+            settled[id] = Settled(frame: final, limit: limit)
+            refused[id] = nil
+        } else {
+            // Ask again a moment later, and keep other scans from asking sooner.
+            refused[id] = tries
+            nudging.insert(id)
+            try? await Task.sleep(for: .seconds(Nudge.retryDelay))
+            nudging.remove(id)
+        }
+        scheduleScan()
     }
 }

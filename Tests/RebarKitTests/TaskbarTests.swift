@@ -176,3 +176,14 @@ func countsWindowServerWindows() {
     #expect(!WindowRule.counts(layer: 1000, alpha: 1, size: CGSize(width: 1920, height: 1080)))
     #expect(!WindowRule.counts(layer: 0, alpha: 0, size: CGSize(width: 800, height: 600)))
 }
+
+@Test("A window that ignores a nudge is asked again, a few times")
+func asksAgainAfterARefusedNudge() {
+    let under = CGRect(x: 0, y: 30, width: 1920, height: 1050)
+    let clear = CGRect(x: 0, y: 30, width: 1920, height: 1002)
+    #expect(Nudge.settles(clear, limit: 1032, tries: 1))
+    #expect(!Nudge.settles(under, limit: 1032, tries: 1))
+    #expect(!Nudge.settles(under, limit: 1032, tries: Nudge.tries - 1))
+    // A window that will not move is left alone in the end.
+    #expect(Nudge.settles(under, limit: 1032, tries: Nudge.tries))
+}
