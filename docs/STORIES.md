@@ -963,6 +963,110 @@ Acceptance:
 Check: snapshot, unit, and self-test lines pass (2026-12-07).
 Status: done
 
+## M9 Browser profiles
+
+From the user's request on 2026-12-08: Edge with a Work and a Personal
+profile shows two app icons on Windows 11, and should on Rebar too. Ends
+with: each browser profile has its own app icon, can be pinned, and opens
+new windows in that profile.
+
+What the probe in `Rebar --windows` found (2026-12-08):
+- Chromium browsers (Edge, Chrome, Brave, Vivaldi, Arc; `BrowserProfiles`)
+  run every profile in one process, so all their windows share one bundle ID.
+- Window titles hold only the page title ("New Tab"), never the profile.
+- Each window's toolbar has a profile button, readable through
+  Accessibility without turning on Chromium's accessibility mode: Edge
+  labels it "Work Profile" and "Personal Profile". It has no
+  `AXIdentifier`, and the label follows Edge's language.
+- Edge's profile list (names and folders such as "Profile 1") is in its
+  `Local State` file; macOS refused a terminal reading it, so Rebar may
+  need a permission for it.
+
+Decided with the user: profile icons are on by default, with a setting
+to merge them again. "Pin to taskbar" on a profile icon pins that
+profile, which needs the browser's profile list.
+
+Seed data for snapshots: Edge with two windows in a Work profile and one
+in a Personal profile, Work active.
+
+### S-068 See one app icon per browser profile
+As the user, I open Edge windows in my Work and Personal profiles and see
+one app icon for each profile.
+Screens: bar-profiles.png
+Depends: S-003
+Acceptance:
+- [unit] A browser's windows group by browser and profile; each profile is its own app icon, placed in the order the profiles first showed a window.
+- [unit] A browser window whose profile cannot be read joins one icon for the browser itself, never a profile icon.
+- [unit] The profile button is found by a rule that passes on recorded toolbars of Edge in English and in Dutch, and of Chrome; the rule does not depend on English words.
+- [unit] A window's profile is read once, when the window first shows, and kept until it closes.
+- [snap] bar-profiles shows two Edge icons side by side, Work active.
+- [self] The active indicator sits on the icon of the front window's profile; the other profile's icon shows the running indicator.
+- [self] A profile icon's thumbnail picker lists only that profile's windows, and Command-click cycles only them.
+- [unit] Profile icons can be dragged and keep their place like any app icon, and secondary taskbars split profiles the same way.
+- [manual] With Edge's Work and Personal windows open, the taskbar shows two Edge icons, and `Rebar --windows` names each window's profile.
+Status: todo
+
+### S-069 Tell profile icons apart
+As the user, I see which profile each browser icon stands for without
+opening it.
+Screens: bar-profiles.png, jump-menu-profile.png
+Depends: S-068
+Acceptance:
+- [snap] Each profile icon has a profile mark at its lower right: a small circle with the profile's first letter, sized and colored from `Win11` tokens. The browser's own icon has none.
+- [unit] Two profiles of one browser get different mark colors, and a profile keeps its color across restarts.
+- [snap] The jump menu's first line names the profile: "Microsoft Edge – Work".
+- [manual] VoiceOver reads a profile icon as "Microsoft Edge, Work".
+Status: todo
+
+### S-070 Open a new window in a profile
+As the user, I Shift-click or middle-click a profile icon, or choose its
+first line in the jump menu, and a new window opens in that profile.
+Screens: bar-profiles.png
+Depends: S-068, S-023
+Acceptance:
+- [self] Rebar focuses a window of that profile, then chooses the browser's Command-N menu item.
+- [manual] The new window opens in that profile and joins its icon.
+Status: todo
+
+### S-071 Close a profile's last window without quitting the browser
+As the user, I close the last Work window while a Personal window is
+open, and the browser keeps running.
+Screens: bar-profiles.png
+Depends: S-068, S-025
+Acceptance:
+- [unit] The quit rule counts every window of the browser across profiles; the browser quits only when its last window of any profile has closed.
+- [self] "Close all windows" in a profile icon's jump menu closes only that profile's windows.
+- [unit] The browser's unread badge and attention show on its first icon only.
+Status: todo
+
+### S-072 Pin a browser profile to the taskbar
+As the user, I choose "Pin to taskbar" on a profile icon, and that profile
+stays on the taskbar; clicking it when closed opens the browser in that
+profile.
+Screens: bar-profiles-pinned.png, jump-menu-profile.png
+Depends: S-068, S-069, S-008, S-009
+Acceptance:
+- [unit] A pin keeps the browser and the profile's folder ("Profile 1"); pins saved before this load unchanged.
+- [unit] The folder is found by matching the profile button's label to the profile names in the browser's `Local State`; the rule passes on a recorded `Local State` with the labels "Work Profile" and "Personal Profile".
+- [unit] A browser pinned before profiles existed becomes the pin of the profile the browser used last.
+- [snap] bar-profiles-pinned shows a closed pinned Work profile with its profile mark beside a running Personal profile.
+- [self] A click on a closed pinned profile opens the browser with `--profile-directory` set to its folder.
+- [self] "Unpin from taskbar" on a pinned profile unpins only that profile.
+- [manual] With Edge already running in Personal, a click on the closed pinned Work profile opens a Work window.
+- [manual] Find out whether macOS asks before Rebar reads Edge's `Local State`; if it does, the Permissions window lists it with the reason.
+Status: todo
+
+### S-073 Merge browser profiles into one icon again
+As the user, I turn off "Show browser profiles as separate icons" in
+Taskbar settings, and each browser shows one app icon again.
+Screens: settings.png
+Depends: S-068
+Acceptance:
+- [snap] The Taskbar section of Taskbar settings has the switch "Show browser profiles as separate icons", on by default.
+- [unit] With it off, windows group by app as before, and pinned profiles show as one pin of their browser.
+- [self] With it off, Rebar reads no profile buttons.
+Status: todo
+
 ## Dropped
 - Accounts, sync, sharing, analytics, onboarding tour: one user, one Mac.
 - Windows jump list of recent files and tasks: needs per-app integrations.
@@ -978,3 +1082,4 @@ Status: done
 - Number shortcuts (Win+1 style).
 - Auto-hide, left alignment, top or side placement.
 - "All Spaces" mode; never-combine and labelled buttons.
+- Browser profiles: the profile's own picture as the profile mark; profiles in Safari and Firefox, which work differently from Chromium.
