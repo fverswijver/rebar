@@ -206,3 +206,13 @@ func iconShape() {
     #expect(box?.left == 2 && box?.top == 1 && box?.width == 4 && box?.height == 6)
     #expect(IconShape.artBox(alpha: [UInt8](repeating: 0, count: 64), side: 8) == nil)
 }
+
+@Test("Chromium browsers and their other builds have profiles; their web apps do not")
+func knowsProfileBrowsers() {
+    #expect(BrowserProfiles.hasProfiles("com.microsoft.edgemac"))
+    #expect(BrowserProfiles.hasProfiles("com.microsoft.edgemac.Beta"))
+    #expect(BrowserProfiles.hasProfiles("com.google.Chrome.canary"))
+    #expect(!BrowserProfiles.hasProfiles("com.apple.Safari"))
+    #expect(!BrowserProfiles.hasProfiles("com.microsoft.edgemacx"))
+    #expect(!BrowserProfiles.hasProfiles("com.microsoft.edgemac.app.abcdef"))
+}
