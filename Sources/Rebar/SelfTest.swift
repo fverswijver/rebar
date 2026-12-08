@@ -41,6 +41,9 @@ enum SelfTest {
                   start.start.pinned == startPins, "\(start.start.pinned)")
             check("the view of All and \"Show all\" survive a restart", start.start.view == .list && start.start.showsAllPinned)
             check("the Windows logo choice survives a restart", TaskbarSettings.shared.useWindowsLogo && TaskbarSettings.shared.showStartButton)
+            check("a browser profile keeps its mark color after a restart",
+                  TaskbarSettings.shared.profileMarks[SeedData.edge] == [SeedData.work: 0, SeedData.personal: 1],
+                  "\(TaskbarSettings.shared.profileMarks)")
             check("the taskbar starts at the saved Size", panel?.frame.height == 66, "\(panel?.frame.height ?? 0)")
             check("the taskbar starts with the saved Appearance", panel?.appearance?.name == .darkAqua)
             print(failures == 0 ? "SELFTEST PASS \(count) checks" : "SELFTEST FAIL \(failures) of \(count) checks")
@@ -175,6 +178,14 @@ enum SelfTest {
             check("Command-click cycles only that profile's windows", actions.log.last == "focus 62", actions.log.last ?? "")
             model.closeAll(personal)
             check("Close all windows on a profile closes only that profile's windows", actions.log.last == "close 63" && !actions.log.contains("close 61"), actions.log.last ?? "")
+            let workMark = icon(work).flatMap(model.profileMark), personalMark = icon(personal).flatMap(model.profileMark)
+            check("each profile icon has a profile mark with its short name and first letter",
+                  workMark?.name == "Work" && workMark?.letter == "W" && personalMark?.name == "Personal" && personalMark?.letter == "P",
+                  "\(String(describing: workMark)) \(String(describing: personalMark))")
+            check("the two profiles' marks have different colors", workMark != nil && workMark?.color != personalMark?.color)
+            check("an app's own icon has no profile mark", entry(finder).flatMap(model.profileMark) == nil)
+            check("the jump menu's first line names the profile",
+                  icon(work).map(model.title) == "\(AppCatalog.shared.name(for: edge)) – Work", icon(work).map(model.title) ?? "")
 
             await testWidgets(model: model, actions: actions, widgets: widgets, popups: popups)
             await testStart(model: model, actions: actions, widgets: widgets, taskbar: taskbar, controller: start)

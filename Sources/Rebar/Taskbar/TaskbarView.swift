@@ -125,6 +125,7 @@ struct AppIconCell: View {
                 .resizable()
                 .interpolation(.high)
                 .frame(width: min(Win11.icon, size), height: min(Win11.icon, size))
+                .overlay(alignment: .bottomTrailing) { profileMark }
         }
         .buttonStyle(CellButtonStyle(size: size, fill: fill, stroke: entry.isActive ? Win11.cellStroke(scheme) : .clear))
         .overlay(alignment: .bottom) { indicator }
@@ -143,7 +144,7 @@ struct AppIconCell: View {
         .zIndex(isDragged ? 1 : 0)
         .simultaneousGesture(reorder)
         .contextMenu {
-            Button(name) {
+            Button(model.title(entry)) {
                 if entry.isRunning { model.newWindow(entry) } else { model.click(entry, on: display) }
             }
             Divider()
@@ -169,7 +170,7 @@ struct AppIconCell: View {
                 withAnimation(Win11.flash) { flashing = true }
             }
         }
-        .accessibilityLabel(name)
+        .accessibilityLabel(model.profileMark(entry).map { "\(name), \($0.name)" } ?? name)
         .accessibilityValue(status)
         .onChange(of: entry.isLaunching, initial: true) { _, launching in
             pulsing = false
@@ -187,6 +188,22 @@ struct AppIconCell: View {
         DragGesture(minimumDistance: display == model.mainDisplay ? Win11.dragStart : .infinity)
             .onChanged { model.drag(entry, translation: $0.translation.width, pitch: size + gap) }
             .onEnded { _ in model.endDrag() }
+    }
+
+    /// A browser profile's mark: a colored circle with the profile's first letter.
+    @ViewBuilder
+    private var profileMark: some View {
+        if let mark = model.profileMark(entry) {
+            Text(mark.letter)
+                .font(Win11.profileMarkFont)
+                .foregroundStyle(Win11.profileMarkText)
+                .frame(width: Win11.profileMark, height: Win11.profileMark)
+                .background(Win11.profileMarks[mark.color % Win11.profileMarks.count], in: Circle())
+                .overlay { Circle().strokeBorder(Win11.profileMarkText, lineWidth: Win11.edge) }
+                .offset(x: Win11.profileMarkOverhang, y: Win11.profileMarkOverhang) // grid: ok reaches past the icon's corner, as on Windows
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
     }
 
     @ViewBuilder

@@ -326,6 +326,36 @@ public enum BrowserProfiles {
     public static func shouldRead(known: Bool, tries done: Int) -> Bool {
         !known && done < tries
     }
+
+    /// A profile's short name: its button label without the words every
+    /// label of the browser shares ("Work Profile" and "Personal Profile"
+    /// give "Work" and "Personal", in any language). With one label known
+    /// there is nothing to compare, and the whole label stays.
+    public static func name(of label: String, among labels: some Collection<String>) -> String {
+        let words = label.split(whereSeparator: \.isWhitespace).map(String.init)
+        let others = Set(labels).subtracting([label])
+        guard !others.isEmpty else { return label }
+        let shared = others.reduce(Set(words)) { $0.intersection($1.split(whereSeparator: \.isWhitespace).map(String.init)) }
+        let own = words.filter { !shared.contains($0) }
+        return own.isEmpty ? label : own.joined(separator: " ")
+    }
+
+    /// The letter on a profile mark.
+    public static func letter(of name: String) -> String {
+        name.first.map { String($0).uppercased() } ?? ""
+    }
+
+    /// Each profile's mark color, as an index into `colors` colors: saved
+    /// colors stay, and a new profile takes the first color none of the
+    /// browser's other profiles has.
+    public static func marks(for profiles: [String], saved: [String: Int], colors: Int) -> [String: Int] {
+        var result = saved
+        for profile in profiles where result[profile] == nil {
+            let used = Set(result.values)
+            result[profile] = (0..<colors).first { !used.contains($0) } ?? result.count % max(colors, 1)
+        }
+        return result
+    }
 }
 
 /// A button in a browser window's toolbar, as Accessibility reports it.

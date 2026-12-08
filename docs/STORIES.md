@@ -1017,7 +1017,8 @@ Acceptance:
 - [unit] Two profiles of one browser get different mark colors, and a profile keeps its color across restarts.
 - [snap] The jump menu's first line names the profile: "Microsoft Edge – Work".
 - [manual] VoiceOver reads a profile icon as "Microsoft Edge, Work".
-Status: todo
+Check: [unit], the self-test, and bar-profiles pass (2026-12-08); the user's own taskbar shows W and P marks, on the secondary taskbar too. The jump menu's first line is checked in the self-test, since a right-click menu cannot be snapshotted. The short name drops the words all of a browser's profile labels share, so it reads "Work" once a second profile has been seen (remembered across restarts) and "Work Profile" before that. Mark colors are saved per browser in Taskbar settings' defaults. Needs a person: VoiceOver on a profile icon.
+Status: done
 
 ### S-070 Open a new window in a profile
 As the user, I Shift-click or middle-click a profile icon, or choose its
