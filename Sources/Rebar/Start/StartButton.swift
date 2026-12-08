@@ -17,7 +17,7 @@ struct StartButton: View {
                 WindowsLogo()
                     .frame(width: min(Win11.startLogo, size), height: min(Win11.startLogo, size))
             } else {
-                Image(nsImage: NSApp.applicationIconImage)
+                Image(nsImage: AppCatalog.shared.ownIcon)
                     .resizable()
                     .interpolation(.high)
                     .frame(width: min(Win11.icon, size), height: min(Win11.icon, size))

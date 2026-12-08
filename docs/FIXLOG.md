@@ -47,3 +47,9 @@ Symptom: the Category, Grid, List menu in Start opened, and clicks on its rows d
 Cause: the menu was drawn inside the scrolling page, under the full-size layer that closes any open menu on a click. That layer took every click first. The account and power menus sat above it, so they worked.
 Fix: the view button reports where it is (`ViewMenuAnchor`), and `StartView` draws the menu above the closing layer.
 Rule: Draw every menu or popover of a panel above its click-to-close layer, never inside the content under it. Snapshots cannot catch this: try each new menu with a real click.
+
+## Some app icons looked smaller than their neighbors (2026-12-08)
+Symptom: on the taskbar the Acira Browser icon and Rebar's own icon on the Start button were a few pixels smaller than the icons beside them.
+Cause: two things. An old icon that fills its whole square (no rounded shape of its own) is shrunk by macOS onto a gray plate; on a dark taskbar the plate disappears and only the smaller art shows. And an icon comes in several sizes whose plates differ (89% of the side at 18 pt, 81% at 128 pt): a view picks the size nearest to what it shows, so a picture from another source (the app's own `.icns` for the Start button, a single 256 px bitmap in the first fix) is not as large as its neighbors.
+Fix: `AppIcons.icon(forApp:)` draws a full-square icon's own art over the plate, cut to the plate's shape, in every size the system's icon comes in. The Start button takes Rebar's icon from the same place as every app icon.
+Rule: Take every app icon from one source, and keep all its sizes. Alpha alone does not show how large an icon looks: measure the live taskbar's pixels.
