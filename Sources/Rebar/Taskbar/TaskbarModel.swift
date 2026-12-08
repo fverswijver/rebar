@@ -76,6 +76,9 @@ final class TaskbarModel {
     @ObservationIgnored private var didDrag = false
     private var active: String?
     private var launching: Set<String> = []
+    /// Pinned browser profiles being opened: their first window comes
+    /// forward alone, leaving the browser's other profiles where they are.
+    @ObservationIgnored private var arriving: Set<String> = []
 
     init(pins: PinStore) {
         self.pins = pins
@@ -88,6 +91,11 @@ final class TaskbarModel {
         self.windows = windows
         self.active = active
         if let active { attention.remove(active) }
+        for id in arriving {
+            guard let window = windows.first(where: { $0.iconID == id }) else { continue }
+            arriving.remove(id)
+            actions?.focus(window)
+        }
         launching.subtract(windows.map(\.iconID))
         let migrated = Taskbar.migratedPins(pinned, windows: windows)
         if migrated != pinned {
@@ -201,10 +209,16 @@ final class TaskbarModel {
         guard !launching.contains(entry.id) else { return }
         launching.insert(entry.id)
         rebuild()
-        if entry.profile != nil { actions?.openProfile(entry) } else { actions?.open(bundleID: entry.bundleID) }
+        if entry.profile != nil {
+            arriving.insert(entry.id)
+            actions?.openProfile(entry)
+        } else {
+            actions?.open(bundleID: entry.bundleID)
+        }
         // The indicator stops pulsing when no window shows up.
         Task {
             try? await Task.sleep(for: .seconds(10))
+            arriving.remove(entry.id)
             if launching.remove(entry.id) != nil { rebuild() }
         }
     }
