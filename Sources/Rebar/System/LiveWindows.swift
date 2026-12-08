@@ -8,6 +8,8 @@ protocol WindowActing: AnyObject {
     func minimize(_ window: WindowInfo)
     func restore(_ window: WindowInfo)
     func open(bundleID: String)
+    /// Opens a pinned browser profile that has no window.
+    func openProfile(_ entry: AppEntry)
     func close(_ window: WindowInfo)
     func newWindow(of entry: AppEntry)
 }
@@ -186,6 +188,26 @@ final class LiveWindows: WindowActing {
     func open(bundleID: String) {
         guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else { return }
         NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
+    }
+
+    /// Chooses the profile in the browser's Profiles menu, which opens a
+    /// window in it. A browser that is not running opens first; its menu
+    /// is tried for up to ten seconds while it starts.
+    func openProfile(_ entry: AppEntry) {
+        guard let profile = entry.profile else { return open(bundleID: entry.bundleID) }
+        let labels = TaskbarSettings.shared.profileMarks[entry.bundleID].map { Array($0.keys) } ?? []
+        let scanner = scanner
+        let done: @Sendable (Bool) -> Void = { [weak self] _ in Task { @MainActor in self?.scheduleScan() } }
+        if let app = NSRunningApplication.runningApplications(withBundleIdentifier: entry.bundleID).first {
+            app.activate()
+            scanner.chooseProfile(pid: app.processIdentifier, label: profile, labels: labels, tries: 4, completion: done)
+            return
+        }
+        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: entry.bundleID) else { return }
+        NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration()) { app, _ in
+            guard let pid = app?.processIdentifier else { return }
+            scanner.chooseProfile(pid: pid, label: profile, labels: labels, tries: 40, completion: done)
+        }
     }
 
     func close(_ window: WindowInfo) {

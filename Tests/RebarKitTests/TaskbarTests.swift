@@ -363,6 +363,44 @@ func badgeOnFirstProfile() {
     #expect(Taskbar.badgeIcons(entries) == ["\(edge)#Work Profile", "a"])
 }
 
+/// Edge's menu bar on the user's Mac, 2026-12, with History shortened.
+private let edgeMenus: [[String]] = [
+    ["About Microsoft Edge", "Settings", "Quit Microsoft Edge"],
+    ["New Tab", "New Window", "New InPrivate Window", "Close Window"],
+    ["Show Full History", "Work - Outlook", "Personal finance tips", "Recently Closed"],
+    ["Personal", "Work", "", "Manage Profile Settings"],
+    ["Minimize", "Zoom"],
+]
+
+@Test("A profile is found in the browser's profiles menu by its name, not by the menu's title")
+func findsProfileMenuItem() {
+    let labels = ["Work Profile", "Personal Profile"]
+    #expect(BrowserProfiles.menuItem(for: "Work Profile", labels: labels, menus: edgeMenus)! == (3, 1))
+    #expect(BrowserProfiles.menuItem(for: "Personal Profile", labels: labels, menus: edgeMenus)! == (3, 0))
+    // With one profile known, the shortest menu that names it wins over History.
+    #expect(BrowserProfiles.menuItem(for: "Work Profile", labels: [], menus: edgeMenus)! == (3, 1))
+    #expect(BrowserProfiles.menuItem(for: "School Profile", labels: labels, menus: edgeMenus) == nil)
+}
+
+@Test("A pinned profile with no window keeps its icon, its app, and its profile")
+func pinnedProfileClosed() {
+    let work = AppEntry.iconID(bundleID: edge, profile: "Work Profile")
+    #expect(AppEntry.parts(of: work) == (edge, "Work Profile"))
+    #expect(AppEntry.parts(of: edge) == (edge, nil))
+    let entries = Taskbar.entries(pinned: [work], firstSeen: [], windows: [browserWindow(2, "Personal Profile")], activeBundleID: nil)
+    #expect(entries.map(\.id) == [work, "\(edge)#Personal Profile"])
+    #expect(entries[0].bundleID == edge && entries[0].profile == "Work Profile" && !entries[0].isRunning && entries[0].isPinned)
+}
+
+@Test("A browser pinned before profiles becomes the pin of the profile in front")
+func migratesBrowserPin() {
+    let windows = [browserWindow(2, "Personal Profile"), browserWindow(1, "Work Profile"), window(3, "a")]
+    #expect(Taskbar.migratedPins(["a", edge], windows: windows) == ["a", "\(edge)#Personal Profile"])
+    #expect(Taskbar.migratedPins([edge], windows: [window(3, "a")]) == [edge])
+    #expect(Taskbar.migratedPins([edge, "\(edge)#Personal Profile"], windows: windows) == ["\(edge)#Personal Profile"])
+    #expect(Taskbar.migratedPins(["com.apple.Safari"], windows: windows) == ["com.apple.Safari"])
+}
+
 @Test("A profile's short name drops the words all of the browser's profile labels share")
 func profileNames() {
     let labels = ["Work Profile", "Personal Profile"]

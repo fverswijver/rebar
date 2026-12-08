@@ -190,6 +190,23 @@ enum SelfTest {
                   && icon(personal).map { model.showsAppState($0, on: model.mainDisplay) } == false
                   && entry(finder).map { model.showsAppState($0, on: model.mainDisplay) } == true)
             model.setBadges([:])
+            model.pin(work)
+            let noWork = SeedData.profileWindows.filter { $0.profile != SeedData.work }
+            model.apply(windows: noWork, active: "com.apple.finder")
+            check("a pinned profile with no window keeps its app icon and its profile mark",
+                  icon(work)?.isRunning == false && icon(work)?.isPinned == true && icon(work).flatMap(model.profileMark)?.letter == "W")
+            if let app = icon(work) { model.click(app) }
+            check("a click on a closed pinned profile opens the browser in that profile",
+                  actions.log.last == "open \(edge) in \(SeedData.work)" && icon(work)?.isLaunching == true, actions.log.last ?? "")
+            model.apply(windows: SeedData.profileWindows, active: edge)
+            check("opening ends when a window of that profile appears", icon(work)?.isLaunching == false && icon(work)?.isRunning == true)
+            model.unpin(work)
+            model.apply(windows: noWork, active: "com.apple.finder")
+            check("Unpin from taskbar on a profile unpins only that profile", icon(work) == nil && icon(personal) != nil && !pins.load().contains(work))
+            model.pin(edge)
+            model.apply(windows: SeedData.profileWindows, active: edge)
+            check("a browser pinned before profiles becomes the pin of the profile in front", pins.load() == [work], "\(pins.load())")
+            model.unpin(work)
             let workMark = icon(work).flatMap(model.profileMark), personalMark = icon(personal).flatMap(model.profileMark)
             check("each profile icon has a profile mark with its short name and first letter",
                   workMark?.name == "Work" && workMark?.letter == "W" && personalMark?.name == "Personal" && personalMark?.letter == "P",

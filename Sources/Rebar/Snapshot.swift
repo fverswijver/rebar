@@ -32,6 +32,7 @@ enum Snapshot {
         case barProfiles = "bar-profiles"
         case barProfilesLarge = "bar-profiles-large"
         case barProfilesBadge = "bar-profiles-badge"
+        case barProfilesPinned = "bar-profiles-pinned"
         case flyoutSecondary = "flyout-secondary"
         case flyoutOne = "flyout-one"
         case flyoutMany = "flyout-many"
@@ -187,6 +188,11 @@ enum Snapshot {
                         // Large icons leave little room in the cell; the last profile icon's mark must not be cut.
                         if page == .barProfilesLarge { TaskbarSettings.shared.iconPoints = 38 }
                         model.apply(windows: SeedData.profileWindows.filter { $0.bundleID != "com.apple.mail" }, active: SeedData.edge)
+                    case .barProfilesPinned:
+                        // Work pinned and closed, beside a running Personal.
+                        model.apply(windows: SeedData.profileWindows, active: SeedData.edge)
+                        model.pin(AppEntry.iconID(bundleID: SeedData.edge, profile: SeedData.work))
+                        model.apply(windows: SeedData.profileWindows.filter { $0.profile != SeedData.work }, active: "com.apple.finder")
                     case .barProfilesBadge:
                         // Mail active, so Edge's new badge asks for attention on its first icon only.
                         model.setBadges([:])

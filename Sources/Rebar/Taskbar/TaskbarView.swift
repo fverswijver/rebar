@@ -149,10 +149,10 @@ struct AppIconCell: View {
                 if entry.isRunning { model.newWindow(entry) } else { model.click(entry, on: display) }
             }
             Divider()
-            if model.isPinned(entry.bundleID) {
-                Button("Unpin from taskbar") { model.unpin(entry.bundleID) }
+            if model.isPinned(entry.id) {
+                Button("Unpin from taskbar") { model.unpin(entry.id) }
             } else {
-                Button("Pin to taskbar") { model.pin(entry.bundleID) }
+                Button("Pin to taskbar") { model.pin(entry.id) }
             }
             if TaskbarSettings.shared.showStartButton {
                 if start.isPinned(entry.bundleID) {
