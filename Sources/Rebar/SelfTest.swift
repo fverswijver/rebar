@@ -100,6 +100,28 @@ enum SelfTest {
             taskbar.showSecondSample()
             check("a second display gets its own taskbar", taskbar.panels.count == 2 && taskbar.panels[second]?.isVisible == true)
 
+            // A window covering a display, such as a video full screen (S-077)
+            let mainFrame = SeedData.displays[0].frame
+            let video = Cover.Window(frame: mainFrame)
+            let browser = Cover.Window(frame: CGRect(x: 100, y: 100, width: 800, height: 600))
+            model.cover(with: [video, browser])
+            try? await Task.sleep(for: .seconds(0.3))
+            check("a window covering the main display hides its taskbar and keeps the other",
+                  taskbar.panels[SeedData.mainDisplay]?.isVisible == false && taskbar.panels[second]?.isVisible == true)
+            model.cover(with: [browser, video])
+            try? await Task.sleep(for: .seconds(0.3))
+            check("the taskbar shows again when another window comes to the front",
+                  taskbar.panels[SeedData.mainDisplay]?.isVisible == true && taskbar.panels[second]?.isVisible == true)
+            model.cover(with: [Cover.Window(frame: CGRect(x: 0, y: 25, width: mainFrame.width, height: mainFrame.height - 85)), browser])
+            try? await Task.sleep(for: .seconds(0.3))
+            check("a window that fills only the area above the taskbar keeps it", taskbar.panels[SeedData.mainDisplay]?.isVisible == true)
+            model.cover(with: [video], menuBarHides: [SeedData.mainDisplay])
+            check("where the menu bar hides, a window filling the display is taken as zoomed and keeps the taskbar", model.covered.isEmpty)
+            model.cover(with: [Cover.Window(frame: mainFrame, isFullScreen: true)], menuBarHides: [SeedData.mainDisplay])
+            check("a full-screen Space hides the taskbar", model.covered == [SeedData.mainDisplay])
+            model.cover(with: [])
+            try? await Task.sleep(for: .seconds(0.3))
+
             // Thumbnail picker
             model.apply(windows: SeedData.windows, active: SeedData.safari)
             let before = actions.log.count

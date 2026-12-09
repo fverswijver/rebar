@@ -12,7 +12,7 @@ hosts SwiftUI views. Local SwiftData database, no server.
   - `Start/` the Start button and Start: `StartModel` (open, pins, Recommended, All), `StartController` (the panel), `StartSource` (apps, recent files, account; `SampleStartSource` in test runs), and `SystemActing` (lock, sleep, restart; recorded in test runs).
   - `System/` Accessibility: `WindowScanner` reads and controls other apps' windows on its own queue, `LiveWindows` keeps the model in step, `Permissions` is the Permissions window.
   - `UI/Tokens.swift` every Windows 11 size, color, and timing (`Win11`).
-- `Sources/RebarKit/` rules with no SwiftUI or AppKit: which app icons show (`Taskbar`), what a click does (`Click`), how windows clear the taskbar (`Nudge`), widget list, layout, calendar grid, and player rules (`Widgets`), Start's pins, Recommended, and app categories (`Start`). Tests in `Tests/RebarKitTests/`.
+- `Sources/RebarKit/` rules with no SwiftUI or AppKit: which app icons show (`Taskbar`), what a click does (`Click`), how windows clear the taskbar (`Nudge`), when a full-screen window hides it (`Cover`), widget list, layout, calendar grid, and player rules (`Widgets`), Start's pins, Recommended, and app categories (`Start`). Tests in `Tests/RebarKitTests/`.
 - `Package.swift` a Swift package. There is no Xcode project.
 - `build.sh` builds, signs, and installs `/Applications/Rebar.app`. The version comes from `VERSION`, the build number from the commit count.
 - `tools/release.sh patch|minor|major` bumps `VERSION`, commits, and tags `vX.Y.Z`; pushing the tag publishes a GitHub release with the dmg (`workflows/release.yml`). `tools/make_dmg.sh` packs the dmg locally.

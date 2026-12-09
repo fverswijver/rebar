@@ -287,6 +287,7 @@ public struct QuitCandidate: Equatable, Sendable {
 public enum WindowRule {
     public static let standard = "AXStandardWindow"
     public static let dialog = "AXDialog"
+    public static let floating = "AXFloatingWindow"
 
     /// A standard window counts. So does a window that counted before and
     /// still exists, and a minimized dialog: some apps (WhatsApp) report
@@ -295,6 +296,12 @@ public enum WindowRule {
     public static func counts(subrole: String?, isMinimized: Bool, countedBefore: Bool) -> Bool {
         if subrole == standard || countedBefore { return true }
         return isMinimized && subrole == dialog
+    }
+
+    /// A window that gets no app icon but is still kept clear of the
+    /// taskbar: one that floats above the others, such as a call's window.
+    public static func keptClear(subrole: String?, isMinimized: Bool) -> Bool {
+        !isMinimized && subrole == floating
     }
 
     /// The smallest side of a window the window server lists that can be a real window.

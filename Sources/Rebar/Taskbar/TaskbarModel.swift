@@ -12,6 +12,9 @@ final class TaskbarModel {
     /// The displays with a taskbar. Frames have a top-left origin on the main display.
     var displays: [BarDisplay] = [] { didSet { if displays != oldValue { rebuild() } } }
     var mainDisplay: UInt32 { displays.first(where: \.isMain)?.id ?? 0 }
+    /// Displays whose taskbar steps aside while a window covers the whole
+    /// display, such as a video played full screen.
+    private(set) var covered: Set<UInt32> = []
     private(set) var pinned: [String]
     @ObservationIgnored var actions: WindowActing?
     @ObservationIgnored var showPermissions: () -> Void = {}
@@ -396,6 +399,14 @@ final class TaskbarModel {
         pinned.append(iconID)
         pins.save(pinned)
         rebuild()
+    }
+
+    /// Hides the taskbar of each display whose front window covers it,
+    /// and shows the others. `windows` front to back.
+    func cover(with windows: [Cover.Window], menuBarHides: Set<UInt32> = []) {
+        let shapes = displays.map { Cover.Display(frame: $0.frame, menuBarHides: menuBarHides.contains($0.id)) }
+        let ids = Set(Cover.covered(displays: shapes, windows: windows).map { displays[$0].id })
+        if ids != covered { covered = ids }
     }
 
     func unpin(_ iconID: String) {

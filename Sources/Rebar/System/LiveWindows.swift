@@ -35,6 +35,12 @@ struct ReservedStrip {
     }
 
     static var main: ReservedStrip? { all.first }
+
+    /// The display as the full-screen rule sees it: where the menu bar
+    /// hides, a zoomed window reaches the top edge too.
+    var cover: Cover.Display {
+        Cover.Display(frame: display, menuBarHides: top <= display.minY)
+    }
 }
 
 /// Keeps the model in step with the real windows, and acts on them.
@@ -44,17 +50,9 @@ final class LiveWindows: WindowActing {
     private var scanScheduled = false
     private var poll: Task<Void, Never>?
     private var tokens: [NSObjectProtocol] = []
-    /// The frame each nudged window was left at, so a window that refuses is not nudged again.
-    private var settled: [UInt32: Settled] = [:]
-
-    private struct Settled: Equatable {
-        var frame: CGRect
-        /// The strip's top edge then: a larger taskbar nudges the window again.
-        var limit: CGFloat
-    }
+    /// Where each nudged window was left, so a window that refuses is not nudged again.
+    private var memory = NudgeMemory()
     private var nudging: Set<UInt32> = []
-    /// How often each window was nudged and stayed under the taskbar.
-    private var refused: [UInt32: Int] = [:]
     /// Apps that have shown a window, and since when each has had none.
     private var hadWindow: Set<pid_t> = []
     private var emptySince: [pid_t: Date] = [:]
@@ -74,7 +72,12 @@ final class LiveWindows: WindowActing {
         ]
         for name in names {
             tokens.append(center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.scheduleScan() }
+                MainActor.assumeIsolated {
+                    // Another Space: its windows are checked again, even ones that
+                    // refused or settled before (a call moved to a new desktop).
+                    if name == NSWorkspace.activeSpaceDidChangeNotification { self?.memory.forgetAll() }
+                    self?.scheduleScan()
+                }
             })
         }
         // A safety net for changes no notification reports (a window that changes Space).
@@ -99,9 +102,11 @@ final class LiveWindows: WindowActing {
         }
         let path = WindowDump.path
         // What the taskbar shows, to compare with what Accessibility reports.
+        let hidden = model.covered.sorted().map { "display \($0)" }.joined(separator: ", ")
         let shown = model.entries.map { "\($0.id) \($0.windows.count)\($0.windows.allSatisfy(\.isMinimized) && $0.isRunning ? " minimized" : "")" }
         scanner.describe(apps: apps) { raw in
             let text = raw + "\n\napp icons: " + shown.joined(separator: ", ")
+                + "\ntaskbars hidden for a full-screen window: " + (hidden.isEmpty ? "none" : hidden)
             try? text.write(toFile: path, atomically: true, encoding: .utf8)
         }
     }
@@ -153,11 +158,17 @@ final class LiveWindows: WindowActing {
             return AppRef(pid: app.processIdentifier, bundleID: id)
         }
         let active = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
-        scanner.scan(apps: apps, separateProfiles: TaskbarSettings.shared.separateProfiles) { [weak self] windows in
+        // Every app's windows can cover a display, even an app with no bundle id.
+        let pids = Set(NSWorkspace.shared.runningApplications.compactMap { app in
+            app.activationPolicy == .regular && app.processIdentifier != own ? app.processIdentifier : nil
+        })
+        scanner.scan(apps: apps, separateProfiles: TaskbarSettings.shared.separateProfiles) { [weak self] windows, floating in
+            let shown = Self.shownWindows(of: pids, fullScreen: Set(windows.filter(\.isFullScreen).map(\.id)))
             Task { @MainActor in
                 self?.model.apply(windows: windows, active: active)
+                self?.model.cover(with: shown, menuBarHides: Self.menuBarHides)
                 self?.takePictures(windows, active: active)
-                self?.keepClear(windows)
+                self?.keepClear(windows + floating)
                 self?.quitWindowless(apps, windows)
             }
         }
@@ -312,21 +323,48 @@ final class LiveWindows: WindowActing {
         }
     }
 
+    // MARK: - Full screen
+
+    /// The windows of `pids` the window server shows, front to back, on
+    /// the layers below the taskbar's. Only apps' own windows: system
+    /// processes keep large windows that are not content.
+    nonisolated private static func shownWindows(of pids: Set<pid_t>, fullScreen: Set<UInt32>) -> [Cover.Window] {
+        let below = Int(CGWindowLevelForKey(.statusWindow))
+        let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+        return list.compactMap { info in
+            guard let pid = info[kCGWindowOwnerPID as String] as? pid_t, pids.contains(pid),
+                  let layer = info[kCGWindowLayer as String] as? Int, (0..<below).contains(layer),
+                  info[kCGWindowAlpha as String] as? Double ?? 1 > 0,
+                  let bounds = info[kCGWindowBounds as String] as? NSDictionary,
+                  let frame = CGRect(dictionaryRepresentation: bounds as CFDictionary) else { return nil }
+            let id = info[kCGWindowNumber as String] as? UInt32 ?? 0
+            return Cover.Window(frame: frame, layer: layer, isFullScreen: fullScreen.contains(id))
+        }
+    }
+
+    /// The displays whose menu bar hides now: set to hide, or a full-screen Space.
+    private static var menuBarHides: Set<UInt32> {
+        Set(NSScreen.screens.compactMap { screen in
+            guard screen.visibleFrame.maxY >= screen.frame.maxY else { return nil }
+            return (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value
+        })
+    }
+
     // MARK: - Reserved strip
 
     /// Shrinks or moves windows that reach under the taskbar, once the mouse is up.
     private func keepClear(_ windows: [WindowInfo]) {
-        let ids = Set(windows.map(\.id))
-        settled = settled.filter { ids.contains($0.key) }
-        refused = refused.filter { ids.contains($0.key) }
+        memory.keep(only: Set(windows.map(\.id)))
         let strips = ReservedStrip.all
         let frames = strips.map(\.display)
         let overlapping = windows.compactMap { window -> (WindowInfo, ReservedStrip)? in
             guard !window.isMinimized, !window.isFullScreen, !window.isSeenOnly, !nudging.contains(window.id),
                   let index = Taskbar.owner(of: window.frame, displays: frames) else { return nil }
             let strip = strips[index]
-            guard window.frame.maxY > strip.limit + 0.5,
-                  settled[window.id] != Settled(frame: window.frame, limit: strip.limit) else { return nil }
+            // A window that covers the whole display is full screen in its own
+            // way (a video, a game): the taskbar steps aside for it instead.
+            guard window.frame.maxY > strip.limit + 0.5, !Cover.covers(window.frame, display: strip.cover),
+                  !memory.isSettled(window.id, frame: window.frame, limit: strip.limit) else { return nil }
             return (window, strip)
         }
         guard !overlapping.isEmpty else { return }
@@ -353,13 +391,8 @@ final class LiveWindows: WindowActing {
     private func nudged(_ id: UInt32, to final: CGRect?, limit: CGFloat) async {
         nudging.remove(id)
         guard let final else { return scheduleScan() }
-        let tries = (refused[id] ?? 0) + 1
-        if Nudge.settles(final, limit: limit, tries: tries) {
-            settled[id] = Settled(frame: final, limit: limit)
-            refused[id] = nil
-        } else {
+        if !memory.record(id, final: final, limit: limit) {
             // Ask again a moment later, and keep other scans from asking sooner.
-            refused[id] = tries
             nudging.insert(id)
             try? await Task.sleep(for: .seconds(Nudge.retryDelay))
             nudging.remove(id)
