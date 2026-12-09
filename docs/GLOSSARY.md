@@ -25,6 +25,7 @@ buttons in Settings and Permissions use Mac title case.
 | Permissions | The window that shows what Rebar may do and how to allow it | onboarding, setup |
 | Profile picture | The picture of a browser profile, shown on its profile mark instead of the letter when Taskbar settings asks for it | avatar, photo |
 | Taskbar settings | Rebar's Settings window ("Taskbar settings" in the menu). Its sidebar has one page per kind of setting: Taskbar, App Icons, Apps, Start, Widgets, System; the window title is the open page | preferences, options |
+| Version | Which release and build of Rebar is running, shown as "Version 0.4.0 (123)" under "About Rebar" on the System page | build, release number |
 | Attention | An app icon flashing orange because its badge appeared or changed in the background | alert, notification |
 | Size | How large the taskbar and its app icons are, as a percentage of Windows 11's own size | scale, zoom |
 | Icon size | How large the app icons are inside the taskbar, in points at 100% Size | icon scale |
@@ -39,6 +40,7 @@ buttons in Settings and Permissions use Mac title case.
 | Calendar app | The Mac's own Calendar, where a click on an event in the Calendar opens it | iCal |
 | Media | The widget that shows and controls what Music or Spotify is playing | now playing, player |
 | Player | The app the Media widget is showing: Music or Spotify | source, media app |
+| Position | Where the Player is in the track, set by dragging the progress bar in the Media popup | seek, scrub, playhead |
 | Start | The panel of pinned apps, recent files, and every app, opened from the Start button | start menu, launcher, launchpad |
 | Start button | The first cell of the app icons on a taskbar; opens and closes Start | start icon, home button, Windows button |
 | Pinned | The section of Start with the apps the user pinned to Start | favorites, pinned apps (those are on the taskbar) |
