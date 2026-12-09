@@ -1106,8 +1106,10 @@ Status: done
 ## M10 Feedback from testers
 
 From colleagues testing Rebar (2026-12-09). Ends with: a call window
-moved to another desktop stays clear of the taskbar, and a video played
-full screen is never covered by it.
+moved to another desktop stays clear of the taskbar, a video played
+full screen is never covered by it, the Media popup's progress bar jumps
+in a track, Taskbar settings opens in front with its own app icon, and
+Taskbar settings says which version is running.
 
 ### S-076 Keep a call window clear of the taskbar on a new desktop
 As the user, I move a call window (a Slack huddle) to a new desktop to the
@@ -1138,6 +1140,54 @@ Acceptance:
 Open: ask the tester which app played the video. The taskbar has no `.fullScreenAuxiliary`, so it should already stay off full-screen Spaces (S-010); an app that covers the screen on the normal desktop, or that keeps the taskbar during the switch, would explain it.
 Check: [unit] and the self-test pass (2026-12-09). The window server's list of shown windows decides, front to back: only apps' own windows on the layers below the taskbar count, so system windows never hide it. A window that covers its display is never nudged. Where the menu bar is set to hide, a zoomed window fills the display too, so there only a window Accessibility calls full screen hides the taskbar. Tried on the user's Mac with a plain window covering the main display: its taskbar hid while the second display's stayed, and it came back when the window got smaller. Needs a person: the tester plays a video full screen in the app they used.
 Status: done
+
+### S-078 Drag the progress bar in the Media popup to jump in a track
+As the user, I drag the progress bar in the Media popup, or click a point
+on it, and the player jumps to that time in the track.
+Screens: media-popup.png, media-popup-seeking.png
+Depends: S-048
+Acceptance:
+- [snap] The progress bar is a slider with a thumb that shows on hover and while dragging, as in Windows 11's media controls; the elapsed time beside it follows the thumb during the drag.
+- [unit] A point on the bar maps to a time between 0 and the track's length; a track with no length (a radio stream) gives no time, and its bar cannot be dragged.
+- [self] Letting go sends one jump to the player the widget shows, not one per move; Music gets its position in seconds, Spotify in seconds too, though Spotify reports its length in milliseconds.
+- [self] While the thumb is held the bar does not jump back to the playing position; after letting go it moves on from the new time.
+- [self] Left and Right arrow keys move the slider by 5 seconds when it has focus, for keyboard and VoiceOver users.
+- [manual] Dragging in a Music and a Spotify track jumps there within half a second, playing or paused.
+UX:
+- Flow: click the Media widget -> popup -> drag the thumb or click the bar -> the track plays on from there; dragging back is the way back
+- Surface: inline in the Media popup (changes one value on something already on screen)
+- Words: accessibility label "Progress" becomes "Position", value read as "1:35 of 4:05"
+Status: todo
+
+### S-079 Find Taskbar settings on the taskbar, in front of other apps
+As the user, I open Taskbar settings from the taskbar's menu, and the
+window opens in front of every other app and has an app icon on the
+taskbar while it is open, so I can get back to it with a click.
+Screens: bar-settings-open.png, settings.png
+Depends: S-001, S-031
+Acceptance:
+- [manual] Taskbar settings and Permissions open in front of the app that was active, also when that app is full screen on its own desktop, and take the keyboard; a second "Taskbar settings" brings the open window to the front instead of opening another.
+- [snap] While Taskbar settings or Permissions is open, the taskbar shows Rebar's app icon with the running indicator, wide while the window is in front; it is gone once both windows are closed. Rebar is never pinned and never shows in Start's Recommended.
+- [self] A click on Rebar's app icon brings its window to the front, minimizes it when it is already in front, and restores it when minimized, as with any app (S-005); with both windows open it opens the thumbnail picker.
+- [self] Rebar's own windows come from the app itself, not from the window scanner, so the icon shows without Accessibility (Permissions opens before it is allowed).
+- [manual] Rebar still has no Dock icon and no menu bar, and Command-Tab lists it only while one of its windows is open.
+Notes: Rebar is an accessory app (`LSUIElement`), so the scanner skips it, and `NSApp.activate()` is only a request since macOS 14: the active app keeps the front when the click came through the taskbar's non-activating panel. Becoming a regular app while a window is open would add a Dock icon; check whether ordering the window front with its app activated from the menu's own click, or a short `.regular` switch with the Dock icon hidden, is needed.
+Status: todo
+
+### S-080 See which version of Rebar is running
+As the user, I open the System page of Taskbar settings and read the
+version of Rebar that is running, to tell a tester or a bug report which
+build I have.
+Screens: settings-system.png
+Depends: S-074
+Acceptance:
+- [snap] The System page ends with an "About Rebar" section: the app icon, "Rebar", and "Version 0.4.0 (123)", the version from `VERSION` and the build number from the commit count, as the Info.plist has them.
+- [self] The text is read from the running app's bundle, so a copy built from an older commit shows its own version, not the newest; a run from `swift run` without an Info.plist shows "Development build".
+- [snap] The version text can be selected and copied.
+- [self] `Rebar --version` prints the same line in a terminal.
+- [manual] After `./build.sh --open` and after installing a release dmg, the System page shows the version that was just installed.
+Decided: the System page, like Windows 11's Settings > System > About, rather than a separate About window: Rebar has no menu bar for an About item, and testers already open Taskbar settings.
+Status: todo
 
 ## Dropped
 - Accounts, sync, sharing, analytics, onboarding tour: one user, one Mac.
