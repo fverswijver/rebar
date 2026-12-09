@@ -20,7 +20,8 @@ buttons in Settings and Permissions use Mac title case.
 | Profile mark | The small circle with a profile's first letter at the lower right of a profile icon | badge (that is the unread count), avatar |
 | Thumbnail | A live preview card of one window | preview, tile |
 | Thumbnail picker | The flyout of thumbnails above an app icon | flyout, switcher, popup |
-| Jump menu | The right-click menu of an app icon | context menu, jump list |
+| Jump menu | The right-click menu of an app icon, drawn like Windows 11's jump list: its windows, then the app's name and its actions nearest the icon | context menu, jump list |
+| Taskbar menu | The right-click menu of empty taskbar space: Widgets, Taskbar settings, Permissions, Quit Rebar | context menu, bar menu |
 | Keep running list | Apps that are not quit when their last window closes | exception list, whitelist |
 | Permissions | The window that shows what Rebar may do and how to allow it | onboarding, setup |
 | Profile picture | The picture of a browser profile, shown on its profile mark instead of the letter when Taskbar settings asks for it | avatar, photo |

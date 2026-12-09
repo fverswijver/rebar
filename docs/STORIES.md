@@ -1193,6 +1193,91 @@ Decided: the System page, like Windows 11's Settings > System > About, rather th
 Check: the self-test and the settings-system snapshot, light and dark, pass (2026-12-09); `Rebar --version` on the installed build printed "Rebar Version 0.4.0 (66)".
 Status: done
 
+## M11 Menus drawn like Windows 11
+
+Chosen by the user on 2026-12-09 from mockups: the jump menu becomes a
+Windows 11 jump list (option B) and the taskbar menu keeps its items in
+the same look (option C). macOS's own menu cannot look like Windows 11, so
+Rebar draws both, with every size, color, and duration from `Win11`.
+Ends with: every right-click on the taskbar opens a menu drawn like
+Windows 11 that works with the mouse, the keyboard, and VoiceOver as well
+as the system menu did, and opens as fast.
+
+### S-081 Right-click the taskbar for its menu, drawn like Windows 11
+As the user, I right-click empty taskbar space and a Windows 11 menu opens
+with Widgets, Taskbar settings, Permissions, and Quit Rebar, each with its
+icon.
+Screens: bar-menu.png
+Depends: S-031
+Acceptance:
+- [snap] A rounded panel with the taskbar's material and edge, opening above the pointer and kept inside the display; rows with an SF Symbol and a label: "Widgets", "Taskbar settings", "Permissions", a separator, "Quit Rebar". The row under the pointer gets Windows 11's hover fill.
+- [self] Each row does what the old menu did: opens the widget drawer, Taskbar settings, or Permissions, or quits Rebar.
+- [self] The menu closes on Escape, a click elsewhere, a second right-click, choosing a row, or the taskbar hiding for a full-screen window; only one Rebar menu or popup is open at a time.
+- [self] While open, the menu takes the keyboard without making Rebar the active app: Up and Down move the highlight, Return or Space chooses, and the first letter of a row jumps to it. When it closes, the app that was in front has the keyboard again.
+- [manual] Holding the right button, moving to a row, and letting go chooses that row, as with the system menu; a quick right-click leaves the menu open.
+- [manual] VoiceOver reads the panel as a menu and each row as a menu item by its label.
+- [self] `Rebar --perf menu` times a right-click to the menu's first frame: under 50 ms the first time after launch, under 16 ms after that, and no main-thread block over 16 ms. The panel is made once and kept; only its rows change.
+UX:
+- Flow: right-click empty taskbar -> taskbar menu -> choose a row -> its window or drawer opens; Escape or a click elsewhere is the way out
+- Surface: a menu panel of Rebar's own, at the popup level, above the taskbar
+- Words: "Widgets", "Taskbar settings", "Permissions", "Quit Rebar" (no ellipses, as on Windows 11)
+Status: todo
+
+### S-082 Right-click an app icon for its jump list, drawn like Windows 11
+As the user, I right-click an app icon and its jump list opens above it,
+with the app's name, "Pin to taskbar" or "Unpin from taskbar", and
+"Close window" or "Close all windows" at the bottom, nearest the icon.
+Screens: jump-menu.png, jump-menu-closed.png, jump-menu-profile.png
+Depends: S-022, S-081
+Acceptance:
+- [snap] The menu opens above the app icon, centered on it and kept inside the display, in the look of S-081. The bottom group, from top to bottom: the app's icon and name, "Pin to taskbar" or "Unpin from taskbar", and "Close window" or "Close all windows" for a running app.
+- [snap] A closed pinned app shows its name and "Unpin from taskbar" only; a browser profile icon shows "Edge – Work" with the profile's mark.
+- [self] The app's name opens a new window of a running app and opens a closed one; on a profile icon it opens a window in that profile, as the old menu did.
+- [self] Opening the jump list closes the thumbnail picker and any popup; it takes the keyboard as in S-081.
+- [self] Rebar's own app icon (S-079) shows "Rebar" (opens Taskbar settings) and "Close window" or "Close all windows", with no Pin rows.
+- [manual] Holding the right button on an app icon, moving to a row, and letting go chooses it; Control-click opens the jump list too.
+UX:
+- Flow: right-click an app icon -> jump list above it -> choose a row; the app's name is the main action, nearest the pointer
+- Surface: the menu panel of S-081, anchored to the app icon
+- Words: the app's name as Finder shows it, "Pin to taskbar", "Unpin from taskbar", "Close window", "Close all windows"
+Status: todo
+
+### S-083 Switch to a window from the jump list
+As the user, I right-click an app icon with several windows and choose
+one of them by its title in the jump list's Windows section.
+Screens: jump-menu.png, jump-menu-minimized.png
+Depends: S-082
+Acceptance:
+- [snap] Above the bottom group, a "Windows" heading and one row per window, front to back, with a window symbol and the window's title truncated in the middle; a minimized window's symbol shows it is minimized.
+- [snap] An app with one window, or none, has no Windows section; at most ten windows show, the rest are in the thumbnail picker.
+- [self] Choosing a row focuses that window, restoring it when minimized.
+- [self] The list comes from the windows the taskbar already knows, so opening the jump list asks Accessibility nothing.
+Status: todo
+
+### S-084 Pin an app to Start or quit it from the jump list
+As the user, I right-click the app's name in the jump list and choose
+"Pin to Start" or "Quit Safari" from the small menu that opens beside it,
+as Windows 11 does for the app's name.
+Screens: jump-menu-app.png
+Depends: S-082
+Acceptance:
+- [snap] A second menu, in the same look, opens beside the app's name row: "Pin to Start" or "Unpin from Start" (only while the Start button shows), and "Quit <app>" for a running app.
+- [self] "Quit <app>" asks the app to quit as Command-Q would, and never forces it; Finder has no Quit row.
+- [self] Escape closes the second menu first, then the jump list.
+- [snap] The app's name row shows a small chevron at its right end, so the second menu can be found.
+Decided 2026-12-09: Pin to Start and Quit leave the jump list's own rows, as in the chosen mockup, to keep it as short as Windows 11's.
+Status: todo
+
+### S-085 Right-click a widget for its menu, drawn like Windows 11
+As the user, I right-click a widget and its menu opens in the same look as
+the other taskbar menus, with "Remove from taskbar" and "Widgets".
+Screens: widget-menu.png
+Depends: S-081, S-042
+Acceptance:
+- [snap] The menu opens above the widget in the look of S-081: "Remove from taskbar", a separator, "Widgets".
+- [self] Each row does what the old menu did; the widget's popup closes when its menu opens.
+Status: todo
+
 ## Dropped
 - Accounts, sync, sharing, analytics, onboarding tour: one user, one Mac.
 - Windows jump list of recent files and tasks: needs per-app integrations.
@@ -1209,3 +1294,4 @@ Status: done
 - Auto-hide, left alignment, top or side placement.
 - "All Spaces" mode; never-combine and labelled buttons.
 - Browser profiles: the profile's own picture as the profile mark; profiles in Safari and Firefox, which work differently from Chromium.
+- Start's own right-click menus (pinned apps, All, Recommended) drawn like Windows 11, with the menu panel of S-081.
