@@ -200,7 +200,10 @@ enum WindowDump {
             return AppRef(pid: app.processIdentifier, bundleID: id)
         }
         let active = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
-        WindowScanner().scan(apps: apps, separateProfiles: TaskbarSettings.shared.separateProfiles) { windows in
+        WindowScanner().scan(apps: apps, separateProfiles: TaskbarSettings.shared.separateProfiles) { windows, floating in
+            for window in floating {
+                print("\(window.bundleID)\t\(window.id)\tfloating, kept clear only\t\(Int(window.frame.width))x\(Int(window.frame.height))")
+            }
             for window in windows {
                 let state = window.isMinimized ? "minimized" : window.isFullScreen ? "full screen" : "open"
                 print("\(window.bundleID)\t\(window.id)\t\(state)\t\(Int(window.frame.width))x\(Int(window.frame.height))")

@@ -28,6 +28,8 @@ nonisolated final class WindowScanner: @unchecked Sendable {
     private var elements: [CGWindowID: AXUIElement] = [:]
     private var observers: [pid_t: AXObserver] = [:]
     private var watched: Set<CGWindowID> = []
+    /// Floating windows in `elements`: kept clear of the taskbar, never counted.
+    private var floatingIDs: Set<CGWindowID> = []
     private var bundleIDs: [URL: String] = [:]
     /// Each browser window's profile, read once, and how often it was tried.
     private var profiles: [CGWindowID: String] = [:]
@@ -40,11 +42,16 @@ nonisolated final class WindowScanner: @unchecked Sendable {
     ]
 
     /// Lists the standard windows of `apps` that are on the current Space
-    /// (minimized ones included), front to back per app.
-    /// With `separateProfiles` off, no browser window's profile is read.
-    func scan(apps: [AppRef], separateProfiles: Bool, completion: @escaping @Sendable ([WindowInfo]) -> Void) {
+    /// (minimized ones included), front to back per app, and apart from
+    /// them the floating windows, which get no app icon but are kept clear
+    /// of the taskbar. With `separateProfiles` off, no browser window's
+    /// profile is read.
+    func scan(apps: [AppRef], separateProfiles: Bool,
+              completion: @escaping @Sendable (_ windows: [WindowInfo], _ floating: [WindowInfo]) -> Void) {
         queue.async { [self] in
             var found: [WindowInfo] = []
+            var floating: [WindowInfo] = []
+            var floatingNow: Set<CGWindowID> = []
             var live: [CGWindowID: AXUIElement] = [:]
             var onScreen: [[String: Any]]?
             for app in apps {
@@ -62,8 +69,16 @@ nonisolated final class WindowScanner: @unchecked Sendable {
                     var id: CGWindowID = 0
                     guard _AXUIElementGetWindow(window, &id) == .success, id != 0 else { continue }
                     let minimized: Bool = value(window, kAXMinimizedAttribute) ?? false
-                    guard WindowRule.counts(subrole: value(window, kAXSubroleAttribute), isMinimized: minimized,
-                                            countedBefore: elements[id] != nil) else { continue }
+                    let subrole: String? = value(window, kAXSubroleAttribute)
+                    guard WindowRule.counts(subrole: subrole, isMinimized: minimized,
+                                            countedBefore: elements[id] != nil && !floatingIDs.contains(id)) else {
+                        if WindowRule.keptClear(subrole: subrole, isMinimized: minimized), let frame = frame(window) {
+                            live[id] = window
+                            floatingNow.insert(id)
+                            floating.append(WindowInfo(id: id, pid: app.pid, bundleID: app.bundleID, frame: frame))
+                        }
+                        continue
+                    }
                     live[id] = window
                     if let observer, watched.insert(id).inserted {
                         AXObserverAddNotification(observer, window, kAXUIElementDestroyedNotification as CFString, nil)
@@ -79,6 +94,7 @@ nonisolated final class WindowScanner: @unchecked Sendable {
                 }
             }
             elements = live
+            floatingIDs = floatingNow
             watched.formIntersection(live.keys)
             profiles = profiles.filter { live[$0.key] != nil }
             profileTries = profileTries.filter { live[$0.key] != nil }
@@ -87,7 +103,7 @@ nonisolated final class WindowScanner: @unchecked Sendable {
                 CFRunLoopRemoveSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(observer), .defaultMode)
                 observers[pid] = nil
             }
-            completion(found)
+            completion(found, floating)
         }
     }
 

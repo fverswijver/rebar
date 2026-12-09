@@ -38,3 +38,49 @@ public enum Nudge {
         final.maxY <= limit + 0.5 || tries >= Self.tries
     }
 }
+
+/// What the nudge remembers about each window: where it was left, and how
+/// often it refused. A window that refuses is not asked again until it moves,
+/// the taskbar changes size, or the Space changes.
+public struct NudgeMemory: Sendable {
+    private struct Settled: Equatable, Sendable {
+        var frame: CGRect
+        /// The strip's top edge then: a larger taskbar nudges the window again.
+        var limit: CGFloat
+    }
+    private var settled: [UInt32: Settled] = [:]
+    private var refused: [UInt32: Int] = [:]
+
+    public init() {}
+
+    /// Whether the window was already left at this frame for this taskbar.
+    public func isSettled(_ id: UInt32, frame: CGRect, limit: CGFloat) -> Bool {
+        settled[id] == Settled(frame: frame, limit: limit)
+    }
+
+    /// Records where a nudge left a window. True when it is done with,
+    /// false when it should be asked again.
+    public mutating func record(_ id: UInt32, final: CGRect, limit: CGFloat) -> Bool {
+        let tries = (refused[id] ?? 0) + 1
+        guard Nudge.settles(final, limit: limit, tries: tries) else {
+            refused[id] = tries
+            return false
+        }
+        settled[id] = Settled(frame: final, limit: limit)
+        refused[id] = nil
+        return true
+    }
+
+    /// Forgets windows that are gone from the Space now showing.
+    public mutating func keep(only ids: Set<UInt32>) {
+        settled = settled.filter { ids.contains($0.key) }
+        refused = refused.filter { ids.contains($0.key) }
+    }
+
+    /// The Space changed: every window there is checked again, even one
+    /// that refused before or settled on another Space.
+    public mutating func forgetAll() {
+        settled = [:]
+        refused = [:]
+    }
+}

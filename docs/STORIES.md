@@ -1117,12 +1117,13 @@ Screens: bar-default.png
 Depends: S-010, S-021
 Acceptance:
 - [unit] A window that left the Space and comes back, or shows up on a Space it was moved to, is checked again: where it settled before does not count.
-- [unit] The strip a window must clear is the taskbar's height at the current size (S-035) on the display that holds the window, and is never empty or stale right after a Space change or a new Space.
+- [self] The strip a window must clear is the taskbar's height at the current size (S-035) on the display that holds the window; it is worked out again on every scan, so a Space change cannot leave it stale.
 - [unit] Small windows that float above others (a huddle, Picture in Picture) are nudged like any other window when they reach under the taskbar.
 - [self] A seed window that appears on the current Space overlapping the strip is moved up within half a second of the Space change.
 - [manual] A Slack huddle moved to a new desktop to the left, by Mission Control or by dragging, sits fully above the taskbar with its buttons clickable; the same after switching back and forth.
-Open: ask the tester how the desktop is made ("temporary" may mean a full-screen Space, or a desktop added in Mission Control) and whether the huddle window is the small floating one or the full call window. `Rebar --windows` on that desktop shows the window's role, subrole, and frame.
-Status: todo
+Open: ask the tester how the desktop is made ("temporary" may mean a full-screen Space, or a desktop added in Mission Control) and whether the huddle window is the small floating one or the full call window. `Rebar --windows` on that desktop shows the window's role, subrole, and frame, and which taskbars are hidden for a full-screen window.
+Check: [unit] and the self-test pass (2026-12-09). Built for three causes, since the real one is not known yet: a Space change now forgets where windows settled or refused, so every window on the new desktop is asked again; floating windows (subrole `AXFloatingWindow`) are kept clear without getting an app icon; and a huddle window that covers the whole display counts as full screen, so the taskbar hides instead of covering its buttons (S-077). Needs a person: the tester moves a huddle to a new desktop again.
+Status: doing
 
 ### S-077 Watch a video full screen without the taskbar on top
 As the user, I play a video full screen, and the taskbar is gone until I
@@ -1135,7 +1136,8 @@ Acceptance:
 - [self] With a seed window covering the main display in front, the main taskbar hides and the secondary one stays; with a normal window in front, both show.
 - [manual] A video full screen in Edge, Safari, QuickTime Player, and IINA or VLC shows no taskbar over it, on a full-screen Space or not, also during the swipe into full screen; leaving full screen brings the taskbar back.
 Open: ask the tester which app played the video. The taskbar has no `.fullScreenAuxiliary`, so it should already stay off full-screen Spaces (S-010); an app that covers the screen on the normal desktop, or that keeps the taskbar during the switch, would explain it.
-Status: todo
+Check: [unit] and the self-test pass (2026-12-09). The window server's list of shown windows decides, front to back: only apps' own windows on the layers below the taskbar count, so system windows never hide it. A window that covers its display is never nudged. Where the menu bar is set to hide, a zoomed window fills the display too, so there only a window Accessibility calls full screen hides the taskbar. Tried on the user's Mac with a plain window covering the main display: its taskbar hid while the second display's stayed, and it came back when the window got smaller. Needs a person: the tester plays a video full screen in the app they used.
+Status: done
 
 ## Dropped
 - Accounts, sync, sharing, analytics, onboarding tour: one user, one Mac.

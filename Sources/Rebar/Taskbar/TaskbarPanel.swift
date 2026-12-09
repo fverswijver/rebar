@@ -15,6 +15,8 @@ final class TaskbarPanel: NSPanel {
         isOpaque = false
         backgroundColor = .clear
         hasShadow = false
+        // Hiding for a full-screen window is instant, with no shrinking.
+        animationBehavior = .none
         isMovable = false
         // Test runs must not react to the real pointer of whoever is using the Mac.
         ignoresMouseEvents = Store.isOverridden
@@ -53,11 +55,13 @@ final class TaskbarController {
         track()
     }
 
-    /// Follows the Size and Appearance settings.
+    /// Follows the Size and Appearance settings, and full-screen windows.
     private func track() {
         withObservationTracking {
             _ = TaskbarSettings.shared.scale
             _ = TaskbarSettings.shared.appearance
+            // A window covering a display hides its taskbar (S-077).
+            _ = model.covered
         } onChange: { [weak self] in
             Task { @MainActor in
                 self?.sync()
@@ -112,7 +116,11 @@ final class TaskbarController {
             // The made-up second display's taskbar sits above the first one.
             if isTest, id == SeedData.secondDisplay { frame.origin.y += 2 * Win11.barHeight }
             panel.setFrame(frame, display: true)
-            panel.orderFrontRegardless()
+            if model.covered.contains(id) {
+                panel.orderOut(nil)
+            } else {
+                panel.orderFrontRegardless()
+            }
         }
     }
 
