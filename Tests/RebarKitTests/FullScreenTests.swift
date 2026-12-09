@@ -68,38 +68,56 @@ func coversDisplay() {
     #expect(Cover.covers(main, isFullScreen: true, display: hiding))
 }
 
+/// Apps, by process id.
+private let player: pid_t = 101
+private let browser: pid_t = 102
+private let calls: pid_t = 103
+
 @Test("The taskbar hides while the front window covers its display")
 func hidesUnderFullScreen() {
-    let video = Cover.Window(frame: main)
-    let browser = Cover.Window(frame: CGRect(x: 100, y: 100, width: 800, height: 600))
-    #expect(Cover.covered(displays: displays, windows: [video, browser]) == [0])
+    let video = Cover.Window(app: player, frame: main)
+    let page = Cover.Window(app: browser, frame: CGRect(x: 100, y: 100, width: 800, height: 600))
+    #expect(Cover.covered(displays: displays, windows: [video, page]) == [0])
     // Another app's window comes to the front: the taskbar shows again.
-    #expect(Cover.covered(displays: displays, windows: [browser, video]).isEmpty)
+    #expect(Cover.covered(displays: displays, windows: [page, video]).isEmpty)
     // The video leaves full screen.
-    #expect(Cover.covered(displays: displays, windows: [Cover.Window(frame: zoomed), browser]).isEmpty)
+    #expect(Cover.covered(displays: displays, windows: [Cover.Window(app: player, frame: zoomed), page]).isEmpty)
     // A window that fills only the area above the taskbar does not hide it.
-    #expect(Cover.covered(displays: displays, windows: [Cover.Window(frame: zoomed)]).isEmpty)
+    #expect(Cover.covered(displays: displays, windows: [Cover.Window(app: player, frame: zoomed)]).isEmpty)
+}
+
+@Test("A browser's own window in front of its full-screen video keeps the taskbar hidden")
+func passesOverTheAppsOwnWindows() {
+    // Edge full screen puts its hidden toolbar in a window across the top, in front of the video.
+    let toolbar = Cover.Window(app: browser, frame: CGRect(x: 0, y: 0, width: 1440, height: 109))
+    let video = Cover.Window(app: browser, frame: main)
+    let page = Cover.Window(app: player, frame: CGRect(x: 100, y: 100, width: 800, height: 600))
+    #expect(Cover.covered(displays: displays, windows: [toolbar, video, page]) == [0])
+    // Another app's window between them: that window is in front, and the taskbar shows.
+    #expect(Cover.covered(displays: displays, windows: [toolbar, page, video]).isEmpty)
+    // Another app's small window in front of the browser's video: the taskbar shows.
+    #expect(Cover.covered(displays: displays, windows: [page, toolbar, video]).isEmpty)
 }
 
 @Test("Each display's taskbar follows its own front window")
 func hidesPerDisplay() {
-    let video = Cover.Window(frame: second)
-    let editor = Cover.Window(frame: CGRect(x: 100, y: 100, width: 800, height: 600))
+    let video = Cover.Window(app: player, frame: second)
+    let editor = Cover.Window(app: browser, frame: CGRect(x: 100, y: 100, width: 800, height: 600))
     #expect(Cover.covered(displays: displays, windows: [editor, video]) == [1])
 }
 
 @Test("A small floating window over a full-screen video keeps the taskbar hidden")
 func passesOverFloatingWindows() {
-    let call = Cover.Window(frame: CGRect(x: 1000, y: 600, width: 300, height: 200), layer: 3)
-    let video = Cover.Window(frame: main)
+    let call = Cover.Window(app: calls, frame: CGRect(x: 1000, y: 600, width: 300, height: 200), layer: 3)
+    let video = Cover.Window(app: player, frame: main)
     #expect(Cover.covered(displays: displays, windows: [call, video]) == [0])
     // A floating window that covers the display hides it on its own.
-    #expect(Cover.covered(displays: displays, windows: [Cover.Window(frame: main, layer: 3), Cover.Window(frame: zoomed)]) == [0])
+    #expect(Cover.covered(displays: displays, windows: [Cover.Window(app: calls, frame: main, layer: 3), Cover.Window(app: player, frame: zoomed)]) == [0])
 }
 
 @Test("A full-screen Space hides the taskbar even where the menu bar hides")
 func hidesOnFullScreenSpace() {
     let hiding = [Cover.Display(frame: main, menuBarHides: true)]
-    #expect(Cover.covered(displays: hiding, windows: [Cover.Window(frame: main, isFullScreen: true)]) == [0])
-    #expect(Cover.covered(displays: hiding, windows: [Cover.Window(frame: main)]).isEmpty)
+    #expect(Cover.covered(displays: hiding, windows: [Cover.Window(app: player, frame: main, isFullScreen: true)]) == [0])
+    #expect(Cover.covered(displays: hiding, windows: [Cover.Window(app: player, frame: main)]).isEmpty)
 }

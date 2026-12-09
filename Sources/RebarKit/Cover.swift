@@ -6,6 +6,8 @@ import CoreGraphics
 public enum Cover {
     /// A window the window server shows, listed front to back.
     public struct Window: Equatable, Sendable {
+        /// The process that owns it.
+        public var app: pid_t
         public var frame: CGRect
         /// The window server's layer: 0 for ordinary windows, higher for
         /// windows that float above them.
@@ -13,7 +15,8 @@ public enum Cover {
         /// Accessibility reports it as full screen.
         public var isFullScreen: Bool
 
-        public init(frame: CGRect, layer: Int = 0, isFullScreen: Bool = false) {
+        public init(app: pid_t, frame: CGRect, layer: Int = 0, isFullScreen: Bool = false) {
+            self.app = app
             self.frame = frame
             self.layer = layer
             self.isFullScreen = isFullScreen
@@ -45,18 +48,23 @@ public enum Cover {
     }
 
     /// The indexes of `displays` whose taskbar hides. The front ordinary
-    /// window on a display decides; a window floating above it (a call,
-    /// Picture in Picture) is passed over unless it covers the display itself.
+    /// window on a display decides, together with that app's windows right
+    /// behind it: a browser full screen keeps its hidden toolbar in a window
+    /// of its own in front of the video. A window floating above them (a
+    /// call, Picture in Picture) is passed over unless it covers the display
+    /// itself.
     public static func covered(displays: [Display], windows: [Window]) -> Set<Int> {
         let frames = displays.map(\.frame)
         var result: Set<Int> = []
         for (index, display) in displays.enumerated() {
+            var front: pid_t?
             for window in windows where Taskbar.owner(of: window.frame, displays: frames) == index {
+                if let front, window.app != front { break }
                 if covers(window.frame, isFullScreen: window.isFullScreen, display: display) {
                     result.insert(index)
                     break
                 }
-                if window.layer <= 0 { break }
+                if window.layer <= 0 { front = window.app }
             }
         }
         return result
