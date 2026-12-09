@@ -75,3 +75,21 @@ private struct WindowHook: NSViewRepresentable {
         }
     }
 }
+
+extension NSWindow {
+    /// Shows one of Rebar's own windows (Taskbar settings, Permissions) in
+    /// front of every other app's windows, on the desktop now showing.
+    ///
+    /// Rebar is an accessory app, and since macOS 14 `NSApp.activate()` is
+    /// only a request: after a click on the taskbar, which never takes focus
+    /// from the active app, macOS may keep that app in front. Ordering the
+    /// window front regardless puts it on top either way; it takes the
+    /// keyboard at once when macOS lets Rebar become active, else on its first click.
+    func bringToFront() {
+        collectionBehavior.insert(.moveToActiveSpace)
+        if isMiniaturized { deminiaturize(nil) }
+        NSApp.activate()
+        orderFrontRegardless()
+        makeKey()
+    }
+}

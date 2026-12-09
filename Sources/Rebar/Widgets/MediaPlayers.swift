@@ -21,6 +21,8 @@ protocol PlayerSource: AnyObject {
     func running() -> [String]
     func poll(_ bundleIDs: [String]) async -> [String: PlayerAnswer]
     func send(_ command: MediaCommand, to bundleID: String) async
+    /// Moves the player to `seconds` into its track.
+    func seek(to seconds: TimeInterval, of bundleID: String) async
     func artwork(of bundleID: String) async -> NSImage?
     /// Called when a player says its track or state changed.
     var onChange: () -> Void { get set }
@@ -122,6 +124,13 @@ final class ScriptPlayers: PlayerSource {
         _ = await runner.run(tell(bundleID, verb))
     }
 
+    func seek(to seconds: TimeInterval, of bundleID: String) async {
+        // Both take seconds, though Spotify reports a track's length in milliseconds.
+        // A point, never a comma: this is script source, not text for people.
+        let value = String(format: "%.2f", locale: Locale(identifier: "en_US_POSIX"), max(seconds, 0))
+        _ = await runner.run(tell(bundleID, "set player position to \(value)"))
+    }
+
     func artwork(of bundleID: String) async -> NSImage? {
         if bundleID == Self.spotify {
             // Spotify gives the address of the cover on its own servers.
@@ -142,7 +151,7 @@ final class SamplePlayers: PlayerSource {
     var onChange: () -> Void = {}
     var states = [track]
     var isDenied = false
-    private(set) var log: [String] = []
+    var log: [String] = []
 
     func running() -> [String] { isDenied ? [ScriptPlayers.music] : states.map(\.bundleID) }
 
@@ -159,6 +168,12 @@ final class SamplePlayers: PlayerSource {
         case .next: states[index].title = "Next Song"
         case .previous: states[index].title = "Previous Song"
         }
+    }
+
+    func seek(to seconds: TimeInterval, of bundleID: String) async {
+        log.append("seek \(Int(seconds.rounded())) \(bundleID)")
+        guard let index = states.firstIndex(where: { $0.bundleID == bundleID }) else { return }
+        states[index].position = seconds
     }
 
     func artwork(of bundleID: String) async -> NSImage? {

@@ -270,6 +270,8 @@ enum SelfTest {
 
             await testWidgets(model: model, actions: actions, widgets: widgets, popups: popups)
             await testStart(model: model, actions: actions, widgets: widgets, taskbar: taskbar, controller: start)
+            await testOwnWindows(model: model, actions: actions)
+            testVersion()
 
             let settings = TaskbarSettings.shared
             check("quitting on the last window is on, and Finder is kept running", settings.quitOnLastWindow && settings.keepRunning == ["com.apple.finder"])
@@ -311,6 +313,64 @@ enum SelfTest {
     }
 
     /// Widgets: the drawer, dragging, the Clock and its calendar, and Media.
+    /// Taskbar settings and Permissions on the taskbar (S-079).
+    private static func testOwnWindows(model: TaskbarModel, actions: RecordingActions) async {
+        let own = { model.entries.first { $0.bundleID == OwnWindows.bundleID } }
+        let pause = { try? await Task.sleep(for: .seconds(0.8)) }
+        model.apply(windows: SeedData.windows, active: SeedData.safari)
+        check("with none of its windows open, Rebar has no app icon", own() == nil)
+        model.showSettings()
+        await pause()
+        let settingsWindow = OwnWindows.shown().first
+        check("Taskbar settings opens in front of Rebar's other windows and on top of other apps",
+              settingsWindow?.isVisible == true && NSApp.orderedWindows.first { !($0 is NSPanel) } === settingsWindow)
+        check("while Taskbar settings is open, the taskbar shows Rebar's app icon, last",
+              own()?.windows.count == 1 && model.entries.last?.bundleID == OwnWindows.bundleID, "\(model.entries.map(\.bundleID))")
+        check("Rebar's app icon comes from the app itself, so it shows without Accessibility",
+              own()?.windows.first?.pid == ProcessInfo.processInfo.processIdentifier)
+        check("Rebar's app icon is never pinned", !model.isPinned(OwnWindows.bundleID) && !model.pinned.contains(OwnWindows.bundleID))
+        model.showSettings()
+        await pause()
+        check("a second \"Taskbar settings\" brings the open window forward instead of opening another", OwnWindows.shown().count == 1)
+
+        model.apply(windows: SeedData.windows, active: OwnWindows.bundleID)
+        check("with Rebar active its app icon is active", own()?.isActive == true)
+        let before = actions.log.count
+        if let entry = own() { model.click(entry) }
+        await pause()
+        check("a click on Rebar's active app icon minimizes its window", settingsWindow?.isMiniaturized == true && own()?.windows.first?.isMinimized == true)
+        check("Rebar's own windows are never sent to the window scanner's actions", actions.log.count == before, "\(actions.log.suffix(2))")
+        model.apply(windows: SeedData.windows, active: SeedData.safari)
+        if let entry = own() { model.click(entry) }
+        await pause()
+        check("a click on Rebar's app icon restores its minimized window", settingsWindow?.isMiniaturized == false && settingsWindow?.isVisible == true)
+
+        model.showPermissions()
+        await pause()
+        check("with Taskbar settings and Permissions open, Rebar's icon has both windows", own()?.windows.count == 2, "\(own()?.windows.count ?? 0)")
+        if let entry = own() { model.click(entry) }
+        check("a click on Rebar's icon with two windows opens the thumbnail picker", model.flyout?.iconID == OwnWindows.bundleID)
+        model.closeFlyout()
+        model.closeAll(OwnWindows.bundleID)
+        await pause()
+        check("closing both windows takes Rebar's app icon off the taskbar", own() == nil && OwnWindows.shown().isEmpty,
+              "\(OwnWindows.shown().map(\.title))")
+        check("Rebar still has no Dock icon", NSApp.activationPolicy() == .accessory)
+    }
+
+    /// The version on the System page of Taskbar settings (S-080).
+    private static func testVersion() {
+        check("the version line reads VERSION and the build number from the Info.plist",
+              AppVersion.line(info: ["CFBundleShortVersionString": "0.4.0", "CFBundleVersion": "123"]) == "Version 0.4.0 (123)")
+        check("a run without an Info.plist shows \"Development build\"",
+              AppVersion.line(info: [:]) == "Development build"
+              && AppVersion.line(info: ["CFBundleShortVersionString": "__VERSION__"]) == "Development build")
+        let info = Bundle.main.infoDictionary ?? [:]
+        let version = info["CFBundleShortVersionString"] as? String ?? ""
+        check("the System page shows the running copy's own version", AppVersion.line.contains(version) && !version.isEmpty,
+              AppVersion.line)
+    }
+
     private static func testWidgets(model: TaskbarModel, actions: RecordingActions, widgets: WidgetStore, popups: WidgetPopups) async {
         guard let clock = widgets.widget(ClockWidget.self), let media = widgets.widget(MediaWidget.self),
               let players = media.source as? SamplePlayers else {
@@ -417,6 +477,32 @@ enum SelfTest {
         media.send(.playPause)
         try? await Task.sleep(for: .seconds(0.6))
         check("the progress moves while playing", media.elapsed(at: media.polledAt.addingTimeInterval(10)) > media.elapsed(at: media.polledAt))
+
+        // Dragging the progress bar (S-078)
+        players.log = []
+        media.held = 30
+        check("while the thumb is held the bar shows it, not the playing position",
+              media.shownElapsed(at: Date().addingTimeInterval(5)) == 30)
+        media.held = 120
+        check("moving the thumb sends nothing to the player yet", players.log.isEmpty, "\(players.log)")
+        media.seek(to: 120)
+        check("letting go jumps the bar to the new time at once", media.held == nil && abs(media.elapsed(at: Date()) - 120) < 1)
+        try? await Task.sleep(for: .seconds(0.6))
+        check("letting go sends one jump to the player on show", players.log == ["seek 120 \(ScriptPlayers.music)"], "\(players.log)")
+        check("after letting go the bar moves on from the new time",
+              media.elapsed(at: media.polledAt.addingTimeInterval(10)) > media.elapsed(at: media.polledAt)
+              && abs(media.elapsed(at: media.polledAt) - 120) < 2)
+        media.skip(by: Seek.step)
+        try? await Task.sleep(for: .seconds(0.6))
+        check("VoiceOver's adjust action moves five seconds", players.log.last?.hasPrefix("seek 12") == true, players.log.last ?? "")
+        let stream = players.states[0]
+        players.states[0].duration = 0
+        await media.refresh()
+        players.log = []
+        media.seek(to: 60)
+        check("a track with no length cannot be dragged", players.log.isEmpty && Seek.time(at: 0.5, duration: 0) == nil, "\(players.log)")
+        players.states[0] = stream
+        await media.refresh()
         widgets.open(.widget(media.id))
         try? await Task.sleep(for: .seconds(0.5))
         check("a click on the title opens the Media popup with its artwork", popups.panel.isVisible && media.artwork != nil)

@@ -123,3 +123,18 @@ func linksEvents() {
             == "ical://ekevent/20261207T150000Z/ABC-123?method=show&options=more")
     #expect(EventRules.link(id: "", start: start, repeats: false) == nil)
 }
+
+@Test("A point on the Media progress bar is a time inside the track; a stream has none")
+func seeksInTrack() {
+    #expect(Seek.time(at: 0.5, duration: 240) == 120)
+    #expect(Seek.time(at: -0.2, duration: 240) == 0)
+    #expect(Seek.time(at: 1.4, duration: 240) == 240)
+    #expect(Seek.time(at: 0.5, duration: 0) == nil)
+    #expect(Seek.time(at: .nan, duration: 240) == nil)
+    #expect(Seek.time(from: 100, by: Seek.step, duration: 240) == 105)
+    #expect(Seek.time(from: 2, by: -Seek.step, duration: 240) == 0)
+    #expect(Seek.time(from: 238, by: Seek.step, duration: 240) == 240)
+    #expect(Seek.time(from: 10, by: Seek.step, duration: 0) == nil)
+    #expect(Seek.fraction(of: 60, duration: 240) == 0.25)
+    #expect(Seek.fraction(of: 60, duration: 0) == 0)
+}

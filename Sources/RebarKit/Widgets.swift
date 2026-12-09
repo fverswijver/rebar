@@ -178,3 +178,28 @@ public enum PlayerPick {
                            album: fields[3], duration: duration, position: number(fields[5]))
     }
 }
+
+/// Jumping in a track from the Media popup's progress bar.
+public enum Seek {
+    /// How far one press of Left or Right moves.
+    public static let step: TimeInterval = 5
+
+    /// The time at `fraction` of the bar (0 at the left, 1 at the right),
+    /// kept inside the track. Nil when the track has no length (a radio stream).
+    public static func time(at fraction: Double, duration: TimeInterval) -> TimeInterval? {
+        guard duration > 0, fraction.isFinite else { return nil }
+        return min(max(fraction, 0), 1) * duration
+    }
+
+    /// The time `by` seconds from `position`, kept inside the track; nil without a length.
+    public static func time(from position: TimeInterval, by offset: TimeInterval, duration: TimeInterval) -> TimeInterval? {
+        guard duration > 0 else { return nil }
+        return min(max(position + offset, 0), duration)
+    }
+
+    /// Where `time` sits on the bar, 0 to 1; 0 without a length.
+    public static func fraction(of time: TimeInterval, duration: TimeInterval) -> Double {
+        guard duration > 0 else { return 0 }
+        return min(max(time / duration, 0), 1)
+    }
+}

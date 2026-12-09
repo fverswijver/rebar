@@ -17,6 +17,9 @@ final class MediaWidget: TaskbarWidget {
     private(set) var artwork: NSImage?
     /// When `state.position` was read.
     private(set) var polledAt = Date()
+    /// Where the thumb is held while the progress bar is dragged. The bar and
+    /// the elapsed time show it instead of the playing position until it is let go.
+    var held: TimeInterval?
     /// The user's choice in Taskbar Settings: take no room on the taskbar while nothing is playing.
     var hidesWhenIdle: Bool {
         didSet { TaskbarSettings.shared.defaults.set(hidesWhenIdle, forKey: Self.hideKey) }
@@ -126,6 +129,30 @@ final class MediaWidget: TaskbarWidget {
             await refresh()
         }
     }
+
+    /// Moves the player on show to `seconds` into its track: one command when
+    /// the thumb is let go, not one per move. The bar moves on from there at once.
+    func seek(to seconds: TimeInterval) {
+        held = nil
+        guard let id = state?.bundleID, let duration = state?.duration,
+              let time = Seek.time(from: seconds, by: 0, duration: duration) else { return }
+        state?.position = time
+        polledAt = Date()
+        Task {
+            await source.seek(to: time, of: id)
+            try? await Task.sleep(for: .milliseconds(300))
+            await refresh()
+        }
+    }
+
+    /// Moves `offset` seconds from where the track is now (VoiceOver's adjust action).
+    func skip(by offset: TimeInterval) {
+        guard let state, let time = Seek.time(from: elapsed(at: Date()), by: offset, duration: state.duration) else { return }
+        seek(to: time)
+    }
+
+    /// What the progress bar shows: the held thumb, or where the track is now.
+    func shownElapsed(at date: Date) -> TimeInterval { held ?? elapsed(at: date) }
 
     /// Where the track is now, counted on from the last poll.
     func elapsed(at date: Date) -> TimeInterval {
@@ -277,18 +304,19 @@ private struct MediaPopup: View {
                     Text(state.album).font(.callout).foregroundStyle(.secondary).lineLimit(1)
                     Spacer(minLength: 0)
                     TimelineView(.periodic(from: .now, by: 1)) { context in
-                        let played = media.elapsed(at: context.date)
+                        let played = media.shownElapsed(at: context.date)
                         VStack(spacing: Space.xs) {
-                            ProgressView(value: state.duration > 0 ? played / state.duration : 0)
-                                .accessibilityLabel("Progress")
+                            SeekBar(media: media, duration: state.duration, played: played)
                             HStack {
-                                Text(clock(played))
+                                Text(MediaClock.text(played))
                                 Spacer()
-                                Text(clock(state.duration))
+                                Text(MediaClock.text(state.duration))
                             }
                             .font(.footnote)
                             .monospacedDigit()
                             .foregroundStyle(.secondary)
+                            // Under the ends of the track, which is inset by half a thumb.
+                            .padding(.horizontal, Win11.seekThumb / 2)
                         }
                     }
                     MediaControls(media: media, size: Win11.popupButton, font: .body)
@@ -325,9 +353,80 @@ private struct MediaPopup: View {
                 .accessibilityHidden(true)
         }
     }
+}
 
-    private func clock(_ seconds: TimeInterval) -> String {
+enum MediaClock {
+    /// "1:35"
+    static func text(_ seconds: TimeInterval) -> String {
         let total = Int(seconds.rounded(.down))
         return "\(total / 60):" + String(format: "%02d", total % 60)
+    }
+}
+
+/// The Media popup's progress bar, a Windows 11 slider: drag the thumb or
+/// click the bar to jump in the track. The thumb shows under the pointer and
+/// while held. A track with no length (a radio stream) cannot be dragged.
+private struct SeekBar: View {
+    @Environment(\.colorScheme) private var scheme
+    let media: MediaWidget
+    let duration: TimeInterval
+    let played: TimeInterval
+    @State private var hovering = false
+
+    private var canSeek: Bool { duration > 0 }
+
+    var body: some View {
+        GeometryReader { geometry in
+            // The track is inset by half a thumb, so the thumb stays inside the popup at both ends.
+            let length = max(geometry.size.width - Win11.seekThumb, 1)
+            let filled = Seek.fraction(of: played, duration: duration) * length
+            ZStack(alignment: .leading) {
+                Capsule()
+                    .fill(Win11.seekRest(scheme))
+                    .frame(height: Win11.seekTrack)
+                    .padding(.horizontal, Win11.seekThumb / 2)
+                Capsule()
+                    .fill(Color.accentColor)
+                    .frame(width: filled, height: Win11.seekTrack)
+                    .padding(.leading, Win11.seekThumb / 2)
+                if canSeek && (hovering || media.held != nil) {
+                    thumb.padding(.leading, filled)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+            .onHover { hovering = $0 }
+            .gesture(DragGesture(minimumDistance: 0)
+                .onChanged { drag in
+                    guard canSeek else { return }
+                    media.held = Seek.time(at: (drag.location.x - Win11.seekThumb / 2) / length, duration: duration)
+                }
+                .onEnded { drag in
+                    guard let time = Seek.time(at: (drag.location.x - Win11.seekThumb / 2) / length, duration: duration) else { return }
+                    media.seek(to: time)
+                })
+        }
+        .frame(height: Win11.seekThumb)
+        .accessibilityElement()
+        .accessibilityLabel("Position")
+        .accessibilityValue("\(MediaClock.text(played)) of \(MediaClock.text(duration))")
+        .accessibilityAdjustableAction { direction in
+            switch direction {
+            case .increment: media.skip(by: Seek.step)
+            case .decrement: media.skip(by: -Seek.step)
+            @unknown default: break
+            }
+        }
+        .help(canSeek ? "Drag to move in the track" : "")
+    }
+
+    private var thumb: some View {
+        let dot = media.held != nil ? Win11.seekDotHeld : hovering ? Win11.seekDotHover : Win11.seekDot
+        return Circle()
+            .fill(Win11.seekThumbFill(scheme))
+            .frame(width: Win11.seekThumb, height: Win11.seekThumb)
+            .shadow(color: .black.opacity(Win11.seekShadow), radius: Win11.edge, y: Win11.edge)
+            .overlay(Circle().fill(Color.accentColor).frame(width: dot, height: dot))
+            .animation(.easeOut(duration: Win11.popupFade), value: dot)
     }
 }

@@ -238,8 +238,25 @@ private struct SystemPage: View {
                     Text("The Dock comes back as it was when Rebar quits.")
                 }
             }
+            Section("About Rebar") {
+                HStack(spacing: Space.md) {
+                    Image(nsImage: NSApp.applicationIconImage)
+                        .resizable()
+                        .frame(width: Self.iconSize, height: Self.iconSize)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: Space.xs) {
+                        Text("Rebar")
+                        Text(AppVersion.line)
+                            .foregroundStyle(.secondary)
+                            .textSelection(.enabled)
+                    }
+                }
+                .accessibilityElement(children: .combine)
+            }
         }
     }
+
+    private static let iconSize: CGFloat = 32
 
     private func setLoginItem(_ on: Bool) {
         guard !Store.isOverridden, on != (SMAppService.mainApp.status == .enabled) else { return }

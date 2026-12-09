@@ -19,10 +19,12 @@ final class TaskbarModel {
     @ObservationIgnored var actions: WindowActing?
     @ObservationIgnored var showPermissions: () -> Void = {}
     @ObservationIgnored var showSettings: () -> Void = {}
+    /// Shows, minimizes, and closes Rebar's own windows; `actions` does the same for every other app.
+    @ObservationIgnored var ownActions: WindowActing?
     /// Called when the pointer comes onto a running app's icon, before its picker opens.
     @ObservationIgnored var willShowPicker: ([WindowInfo]) -> Void = { _ in }
     /// Every window now known, for dropping pictures of closed ones.
-    var windowIDs: Set<UInt32> { Set(windows.map(\.id)) }
+    var windowIDs: Set<UInt32> { Set((windows + ownWindows).map(\.id)) }
 
     /// False while Accessibility is not allowed: the taskbar then says so,
     /// because it cannot see or switch any window.
@@ -67,6 +69,9 @@ final class TaskbarModel {
 
     private let pins: PinStore
     private var windows: [WindowInfo] = []
+    /// Rebar's own open windows (Taskbar settings, Permissions), front to back.
+    /// They come from the app itself, not the scanner, so they show without Accessibility.
+    private var ownWindows: [WindowInfo] = []
     /// Left to right on the main taskbar. Dragging an app icon changes it.
     private var order: [String] = []
     /// Each app's unread badge, and the apps that want attention.
@@ -113,7 +118,7 @@ final class TaskbarModel {
         for id in arriving {
             guard let window = windows.first(where: { $0.iconID == id }) else { continue }
             arriving.remove(id)
-            actions?.focus(window)
+            acting(window.bundleID)?.focus(window)
         }
         launching.subtract(windows.map(\.iconID))
         let migrated = Taskbar.migratedPins(pinned, windows: windows)
@@ -124,8 +129,21 @@ final class TaskbarModel {
         rebuild()
     }
 
+    /// Takes Rebar's own open windows, front to back.
+    func apply(ownWindows next: [WindowInfo]) {
+        guard next != ownWindows else { return }
+        ownWindows = next
+        rebuild()
+    }
+
+    /// Who acts on an app's windows: Rebar itself for its own, else `actions`.
+    private func acting(_ bundleID: String) -> WindowActing? {
+        bundleID == OwnWindows.bundleID ? ownActions : actions
+    }
+
     private func rebuild() {
         rememberProfiles()
+        let windows = windows + ownWindows
         order = Taskbar.order(previous: order, pinned: shownPins, windows: windows)
         let pins = Set(shownPins)
         let next = Taskbar.entries(order: order, pinned: pins, windows: windows,
@@ -196,13 +214,13 @@ final class TaskbarModel {
         guard !didDrag else { return }
         if modifiers.contains(.shift), entry.isRunning {
             closeFlyout()
-            actions?.newWindow(of: entry)
+            acting(entry.bundleID)?.newWindow(of: entry)
             return
         }
         if modifiers.contains(.command), entry.isRunning {
             closeFlyout()
             if let id = Click.cycleTarget(entry), let window = entry.windows.first(where: { $0.id == id }) {
-                actions?.focus(window)
+                acting(window.bundleID)?.focus(window)
             }
             return
         }
@@ -212,11 +230,11 @@ final class TaskbarModel {
         case .open:
             open(entry)
         case .focus(let id):
-            if let window = entry.windows.first(where: { $0.id == id }) { actions?.focus(window) }
+            if let window = entry.windows.first(where: { $0.id == id }) { acting(window.bundleID)?.focus(window) }
         case .minimize(let id):
-            if let window = entry.windows.first(where: { $0.id == id }) { actions?.minimize(window) }
+            if let window = entry.windows.first(where: { $0.id == id }) { acting(window.bundleID)?.minimize(window) }
         case .restore(let id):
-            if let window = entry.windows.first(where: { $0.id == id }) { actions?.restore(window) }
+            if let window = entry.windows.first(where: { $0.id == id }) { acting(window.bundleID)?.restore(window) }
         case .openPicker:
             hoverTask?.cancel()
             if flyout?.iconID == entry.id, flyout?.display == display, flyout?.isPinned == true {
@@ -235,7 +253,7 @@ final class TaskbarModel {
             arriving.insert(entry.id)
             actions?.openProfile(entry)
         } else {
-            actions?.open(bundleID: entry.bundleID)
+            acting(entry.bundleID)?.open(bundleID: entry.bundleID)
         }
         // The indicator stops pulsing when no window shows up.
         Task {
@@ -251,7 +269,7 @@ final class TaskbarModel {
             close(window)
         } else if let entry = hoveredEntry, entry.isRunning {
             closeFlyout()
-            actions?.newWindow(of: entry)
+            acting(entry.bundleID)?.newWindow(of: entry)
         }
     }
 
@@ -259,13 +277,13 @@ final class TaskbarModel {
 
     func newWindow(_ entry: AppEntry) {
         closeFlyout()
-        actions?.newWindow(of: entry)
+        acting(entry.bundleID)?.newWindow(of: entry)
     }
 
     /// Closes every window of an app icon (an app, or one browser profile) on the Spaces now showing.
     func closeAll(_ iconID: String) {
         closeFlyout()
-        for window in windows where window.iconID == iconID { actions?.close(window) }
+        for window in windows + ownWindows where window.iconID == iconID { acting(window.bundleID)?.close(window) }
     }
 
     // MARK: - Drag to reorder
@@ -320,12 +338,12 @@ final class TaskbarModel {
 
     func pick(_ window: WindowInfo) {
         closeFlyout()
-        actions?.focus(window)
+        acting(window.bundleID)?.focus(window)
     }
 
     func close(_ window: WindowInfo) {
         if hoveredWindow == window.id { hoveredWindow = nil }
-        actions?.close(window)
+        acting(window.bundleID)?.close(window)
     }
 
     func closeFlyout() {
@@ -380,11 +398,11 @@ final class TaskbarModel {
     func bringForward(_ bundleID: String) {
         let own = windows.filter { $0.bundleID == bundleID }
         if let window = own.first(where: { !$0.isMinimized }) {
-            actions?.focus(window)
+            acting(window.bundleID)?.focus(window)
         } else if let window = own.first {
-            actions?.restore(window)
+            acting(window.bundleID)?.restore(window)
         } else {
-            actions?.open(bundleID: bundleID)
+            acting(bundleID)?.open(bundleID: bundleID)
         }
     }
 

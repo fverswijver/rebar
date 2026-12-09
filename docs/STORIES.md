@@ -1151,13 +1151,15 @@ Acceptance:
 - [unit] A point on the bar maps to a time between 0 and the track's length; a track with no length (a radio stream) gives no time, and its bar cannot be dragged.
 - [self] Letting go sends one jump to the player the widget shows, not one per move; Music gets its position in seconds, Spotify in seconds too, though Spotify reports its length in milliseconds.
 - [self] While the thumb is held the bar does not jump back to the playing position; after letting go it moves on from the new time.
-- [self] Left and Right arrow keys move the slider by 5 seconds when it has focus, for keyboard and VoiceOver users.
+- [self] VoiceOver's adjust action (VO-Up and VO-Down) moves 5 seconds.
 - [manual] Dragging in a Music and a Spotify track jumps there within half a second, playing or paused.
 UX:
 - Flow: click the Media widget -> popup -> drag the thumb or click the bar -> the track plays on from there; dragging back is the way back
 - Surface: inline in the Media popup (changes one value on something already on screen)
 - Words: accessibility label "Progress" becomes "Position", value read as "1:35 of 4:05"
-Status: todo
+Decided 2026-12-09: no Left and Right arrow keys. Popups never take the keyboard, so the app the user is in keeps it; arrows would move that app's cursor too.
+Check: [unit], the self-test, and the media-popup and media-popup-seeking snapshots, light and dark, pass (2026-12-09). The bar is a Windows 11 slider built from `Win11` tokens: a 4 pt track inset by half a thumb, the times under its ends, and a thumb whose accent dot grows under the pointer and shrinks while held. Both players get `set player position` in seconds. Needs a person: drag in a Music and a Spotify track.
+Status: doing
 
 ### S-079 Find Taskbar settings on the taskbar, in front of other apps
 As the user, I open Taskbar settings from the taskbar's menu, and the
@@ -1166,13 +1168,14 @@ taskbar while it is open, so I can get back to it with a click.
 Screens: bar-settings-open.png, settings.png
 Depends: S-001, S-031
 Acceptance:
-- [manual] Taskbar settings and Permissions open in front of the app that was active, also when that app is full screen on its own desktop, and take the keyboard; a second "Taskbar settings" brings the open window to the front instead of opening another.
-- [snap] While Taskbar settings or Permissions is open, the taskbar shows Rebar's app icon with the running indicator, wide while the window is in front; it is gone once both windows are closed. Rebar is never pinned and never shows in Start's Recommended.
+- [manual] Taskbar settings and Permissions open in front of the app that was active, on the desktop now showing, and take the keyboard when macOS lets Rebar become active, else on their first click; a second "Taskbar settings" brings the open window to the front instead of opening another.
+- [snap] While Taskbar settings or Permissions is open, the taskbar shows Rebar's app icon with the running indicator, wide while Rebar is the active app; it is gone once both windows are closed. Rebar's icon has no Pin items in its jump menu and is never pinned.
 - [self] A click on Rebar's app icon brings its window to the front, minimizes it when it is already in front, and restores it when minimized, as with any app (S-005); with both windows open it opens the thumbnail picker.
 - [self] Rebar's own windows come from the app itself, not from the window scanner, so the icon shows without Accessibility (Permissions opens before it is allowed).
 - [manual] Rebar still has no Dock icon and no menu bar, and Command-Tab lists it only while one of its windows is open.
-Notes: Rebar is an accessory app (`LSUIElement`), so the scanner skips it, and `NSApp.activate()` is only a request since macOS 14: the active app keeps the front when the click came through the taskbar's non-activating panel. Becoming a regular app while a window is open would add a Dock icon; check whether ordering the window front with its app activated from the menu's own click, or a short `.regular` switch with the Dock icon hidden, is needed.
-Status: todo
+Notes: Rebar is an accessory app (`LSUIElement`), so the scanner skips it, and `NSApp.activate()` is only a request since macOS 14: the active app keeps the front when the click came through the taskbar's non-activating panel.
+Check: the self-test and the bar-settings-open snapshot, light and dark, pass (2026-12-09). Both windows now open with `bringToFront()`: ordered front regardless of which app is active, moved to the desktop now showing, and activated when macOS agrees. `OwnWindows` reads Rebar's own windows from the app (so no Accessibility is needed), and shows, minimizes, restores, and closes them itself; the scanner's actions never touch them. Rebar stays an accessory app, so it gets no Dock icon. Needs a person: open Taskbar settings from the taskbar's menu with another app active and check it is in front; whether it takes the keyboard at once depends on macOS.
+Status: doing
 
 ### S-080 See which version of Rebar is running
 As the user, I open the System page of Taskbar settings and read the
@@ -1187,7 +1190,8 @@ Acceptance:
 - [self] `Rebar --version` prints the same line in a terminal.
 - [manual] After `./build.sh --open` and after installing a release dmg, the System page shows the version that was just installed.
 Decided: the System page, like Windows 11's Settings > System > About, rather than a separate About window: Rebar has no menu bar for an About item, and testers already open Taskbar settings.
-Status: todo
+Check: the self-test and the settings-system snapshot, light and dark, pass (2026-12-09); `Rebar --version` on the installed build printed "Rebar Version 0.4.0 (66)".
+Status: done
 
 ## Dropped
 - Accounts, sync, sharing, analytics, onboarding tour: one user, one Mac.

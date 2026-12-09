@@ -140,8 +140,7 @@ final class PermissionsWindow {
             window.center()
             self.window = window
         }
-        NSApp.activate()
-        window?.makeKeyAndOrderFront(nil)
+        window?.bringToFront()
     }
 
     /// Called when a permission changes: a moment to show the checkmark, then close.

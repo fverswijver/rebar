@@ -23,6 +23,7 @@ enum Snapshot {
         case barIconsSmall = "bar-icons-small"
         case barIconsLarge = "bar-icons-large"
         case barIconsSpaced = "bar-icons-spaced"
+        case barSettingsOpen = "bar-settings-open"
         case settings
         case settingsAppIcons = "settings-app-icons"
         case settingsApps = "settings-apps"
@@ -55,6 +56,7 @@ enum Snapshot {
         case calendarPopup = "calendar-popup"
         case calendarNoAccess = "calendar-no-access"
         case mediaPopup = "media-popup"
+        case mediaPopupSeeking = "media-popup-seeking"
         case permissions
         case permissionsAllowed = "permissions-allowed"
         case barStartOpen = "bar-start-open"
@@ -232,12 +234,15 @@ enum Snapshot {
                         if page == .widgetDrawer { widgets.place([clock?.id].compactMap { $0 }) }
                         widgets.open(.drawer)
                         if page == .widgetDrawer { window = popups.panel }
-                    case .calendarPopup, .calendarNoAccess, .mediaPopup:
+                    case .calendarPopup, .calendarNoAccess, .mediaPopup, .mediaPopupSeeking:
                         model.apply(windows: SeedData.windows, active: SeedData.safari)
                         if page == .calendarNoAccess { events?.access = .denied }
                         widgets.place(both)
                         await media?.refresh()
-                        if let id = page == .mediaPopup ? media?.id : clock?.id { widgets.open(.widget(id)) }
+                        let showsMedia = page == .mediaPopup || page == .mediaPopupSeeking
+                        if let id = showsMedia ? media?.id : clock?.id { widgets.open(.widget(id)) }
+                        // The thumb held at 2:30 while the progress bar is dragged.
+                        if page == .mediaPopupSeeking { media?.held = 150 }
                         window = popups.panel
                     case .barSecondary, .flyoutSecondary:
                         // Widgets are placed, and still only the main taskbar shows them.
@@ -281,6 +286,11 @@ enum Snapshot {
                         if page == .startAccountMenu { start.menu = .account }
                         if page == .startPowerMenu { start.menu = .power }
                         window = startPanel.panel
+                    case .barSettingsOpen:
+                        // Taskbar settings open and in front: Rebar's own app icon shows, active.
+                        settingsWindow.show()
+                        try? await Task.sleep(for: .seconds(0.3))
+                        model.apply(windows: SeedData.windows, active: OwnWindows.bundleID)
                     case .permissions, .permissionsAllowed:
                         permissions.override = page == .permissionsAllowed
                         permissionsWindow.show()
@@ -292,6 +302,7 @@ enum Snapshot {
                     permissionsWindow.window?.orderOut(nil)
                     // Closed, not ordered out, so the next page opens calm as it does for a person.
                     settingsWindow.window?.close()
+                    media?.held = nil
                 }
             }
             widgets.close()
