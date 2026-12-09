@@ -4,7 +4,7 @@ import SwiftUI
 import RebarKit
 
 /// One event on one day.
-struct DayEvent: Identifiable, Equatable {
+nonisolated struct DayEvent: Identifiable, Equatable, Sendable {
     var id: String
     var title: String
     var start: Date
@@ -26,7 +26,9 @@ protocol EventSource: AnyObject {
     var onChange: () -> Void { get set }
     /// Asks macOS for access, or opens System Settings once macOS will not ask again.
     func ask()
-    func events(from start: Date, to end: Date) -> [DayEvent]
+    /// The events between two dates. EventKit answers later, off the main
+    /// thread; the samples answer at once, so snapshots show them.
+    func events(from start: Date, to end: Date, then done: @escaping ([DayEvent]) -> Void)
     /// Shows the event in the Calendar app.
     func show(_ event: DayEvent)
 }
@@ -34,6 +36,8 @@ protocol EventSource: AnyObject {
 /// The Mac's own calendars, through EventKit.
 final class EventKitEvents: EventSource {
     private var store = EKEventStore()
+    /// Fetching a month of events can take 80 ms or more, so it never runs on the main thread.
+    private let queue = DispatchQueue(label: "com.verswfi.rebar.events", qos: .userInitiated)
     var onChange: () -> Void = {}
     private var token: NSObjectProtocol?
 
@@ -67,8 +71,18 @@ final class EventKitEvents: EventSource {
         }
     }
 
-    func events(from start: Date, to end: Date) -> [DayEvent] {
-        guard access == .allowed else { return [] }
+    func events(from start: Date, to end: Date, then done: @escaping ([DayEvent]) -> Void) {
+        guard access == .allowed else { return done([]) }
+        // EKEventStore may be used from any thread.
+        nonisolated(unsafe) let store = store
+        nonisolated(unsafe) let done = done
+        queue.async {
+            let found = Self.fetch(store, from: start, to: end)
+            DispatchQueue.main.async { MainActor.assumeIsolated { done(found) } }
+        }
+    }
+
+    nonisolated private static func fetch(_ store: EKEventStore, from start: Date, to end: Date) -> [DayEvent] {
         let predicate = store.predicateForEvents(withStart: start, end: end, calendars: nil)
         return store.events(matching: predicate).map { event in
             DayEvent(id: "\(event.eventIdentifier ?? event.title ?? "")-\(event.startDate.timeIntervalSince1970)",
@@ -98,7 +112,11 @@ final class SampleEvents: EventSource {
     func ask() { asked += 1 }
     func show(_ event: DayEvent) { shown.append(event.id) }
 
-    func events(from start: Date, to end: Date) -> [DayEvent] {
+    func events(from start: Date, to end: Date, then done: @escaping ([DayEvent]) -> Void) {
+        done(sample(from: start, to: end))
+    }
+
+    private func sample(from start: Date, to end: Date) -> [DayEvent] {
         guard access == .allowed else { return [] }
         let calendar = Calendar.current
         let day = calendar.startOfDay(for: ClockWidget.sampleNow)
@@ -128,6 +146,8 @@ final class CalendarModel {
     private(set) var selected: Date
     private(set) var access: CalendarAccess
     private var byDay: [Date: [DayEvent]] = [:]
+    /// Counts reloads, so an answer that comes after a newer request is dropped.
+    @ObservationIgnored private var asked = 0
     @ObservationIgnored let source: any EventSource
     private var calendar: Calendar { .current }
 
@@ -192,20 +212,26 @@ final class CalendarModel {
         let days = self.days
         guard access == .allowed, let first = days.first?.date, let last = days.last?.date,
               let end = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: last)) else {
+            asked += 1
             byDay = [:]
             return
         }
         let start = calendar.startOfDay(for: first)
-        var next: [Date: [DayEvent]] = [:]
-        for event in source.events(from: start, to: end) {
-            // An event that spans days shows on each of them.
-            var day = max(calendar.startOfDay(for: event.start), start)
-            repeat {
-                next[day, default: []].append(event)
-                day = calendar.date(byAdding: .day, value: 1, to: day) ?? end
-            } while day < event.end && day < end
+        asked += 1
+        let request = asked
+        source.events(from: start, to: end) { [weak self] events in
+            guard let self, request == asked else { return }
+            var next: [Date: [DayEvent]] = [:]
+            for event in events {
+                // An event that spans days shows on each of them.
+                var day = max(calendar.startOfDay(for: event.start), start)
+                repeat {
+                    next[day, default: []].append(event)
+                    day = calendar.date(byAdding: .day, value: 1, to: day) ?? end
+                } while day < event.end && day < end
+            }
+            if next != byDay { byDay = next }
         }
-        byDay = next
     }
 
     var permission: WidgetPermission {

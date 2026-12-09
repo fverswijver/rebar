@@ -49,62 +49,87 @@ nonisolated final class WindowScanner: @unchecked Sendable {
     func scan(apps: [AppRef], separateProfiles: Bool,
               completion: @escaping @Sendable (_ windows: [WindowInfo], _ floating: [WindowInfo]) -> Void) {
         queue.async { [self] in
-            var found: [WindowInfo] = []
-            var floating: [WindowInfo] = []
-            var floatingNow: Set<CGWindowID> = []
-            var live: [CGWindowID: AXUIElement] = [:]
-            var onScreen: [[String: Any]]?
-            for app in apps {
-                let element = AXUIElementCreateApplication(app.pid)
-                AXUIElementSetMessagingTimeout(element, 0.5)
-                let observer = observe(app.pid, element)
-                var raw: CFTypeRef?
-                let status = AXUIElementCopyAttributeValue(element, kAXWindowsAttribute as CFString, &raw)
-                if status == .apiDisabled {
-                    found += Self.seenOnly(app, in: &onScreen)
-                    continue
-                }
-                guard status == .success, let windows = raw as? [AXUIElement] else { continue }
-                for window in windows {
-                    var id: CGWindowID = 0
-                    guard _AXUIElementGetWindow(window, &id) == .success, id != 0 else { continue }
-                    let minimized: Bool = value(window, kAXMinimizedAttribute) ?? false
-                    let subrole: String? = value(window, kAXSubroleAttribute)
-                    guard WindowRule.counts(subrole: subrole, isMinimized: minimized,
-                                            countedBefore: elements[id] != nil && !floatingIDs.contains(id)) else {
-                        if WindowRule.keptClear(subrole: subrole, isMinimized: minimized), let frame = frame(window) {
-                            live[id] = window
-                            floatingNow.insert(id)
-                            floating.append(WindowInfo(id: id, pid: app.pid, bundleID: app.bundleID, frame: frame))
-                        }
-                        continue
-                    }
-                    live[id] = window
-                    if let observer, watched.insert(id).inserted {
-                        AXObserverAddNotification(observer, window, kAXUIElementDestroyedNotification as CFString, nil)
-                    }
-                    found.append(WindowInfo(
-                        id: id, pid: app.pid, bundleID: app.bundleID,
-                        title: value(window, kAXTitleAttribute) ?? "",
-                        frame: frame(window) ?? .zero,
-                        isMinimized: minimized,
-                        isFullScreen: value(window, "AXFullScreen") ?? false,
-                        profile: BrowserProfiles.readsProfiles(of: app.bundleID, separate: separateProfiles)
-                            ? profile(of: window, id: id) : nil))
-                }
-            }
-            elements = live
-            floatingIDs = floatingNow
-            watched.formIntersection(live.keys)
-            profiles = profiles.filter { live[$0.key] != nil }
-            profileTries = profileTries.filter { live[$0.key] != nil }
-            let pids = Set(apps.map(\.pid))
-            for (pid, observer) in observers where !pids.contains(pid) {
-                CFRunLoopRemoveSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(observer), .defaultMode)
-                observers[pid] = nil
-            }
+            let (found, floating) = scanNow(apps: apps, separateProfiles: separateProfiles)
             completion(found, floating)
         }
+    }
+
+    /// The running apps that show in the Dock, apart from `own`, and their
+    /// windows. The apps are listed here, off the main thread: asking each
+    /// app for its activation policy is a call to LaunchServices, about 20 ms
+    /// for all of them. `pids` includes apps without a bundle id.
+    func scanRunning(except own: pid_t, separateProfiles: Bool,
+                     completion: @escaping @Sendable (_ apps: [AppRef], _ pids: Set<pid_t>,
+                                                      _ windows: [WindowInfo], _ floating: [WindowInfo]) -> Void) {
+        queue.async { [self] in
+            var apps: [AppRef] = []
+            var pids: Set<pid_t> = []
+            for app in NSWorkspace.shared.runningApplications where app.processIdentifier != own && app.activationPolicy == .regular {
+                pids.insert(app.processIdentifier)
+                if let id = app.bundleIdentifier { apps.append(AppRef(pid: app.processIdentifier, bundleID: id)) }
+            }
+            let (found, floating) = scanNow(apps: apps, separateProfiles: separateProfiles)
+            completion(apps, pids, found, floating)
+        }
+    }
+
+    /// Runs on `queue`.
+    private func scanNow(apps: [AppRef], separateProfiles: Bool) -> (windows: [WindowInfo], floating: [WindowInfo]) {
+        var found: [WindowInfo] = []
+        var floating: [WindowInfo] = []
+        var floatingNow: Set<CGWindowID> = []
+        var live: [CGWindowID: AXUIElement] = [:]
+        var onScreen: [[String: Any]]?
+        for app in apps {
+            let element = AXUIElementCreateApplication(app.pid)
+            AXUIElementSetMessagingTimeout(element, 0.5)
+            let observer = observe(app.pid, element)
+            var raw: CFTypeRef?
+            let status = AXUIElementCopyAttributeValue(element, kAXWindowsAttribute as CFString, &raw)
+            if status == .apiDisabled {
+                found += Self.seenOnly(app, in: &onScreen)
+                continue
+            }
+            guard status == .success, let windows = raw as? [AXUIElement] else { continue }
+            for window in windows {
+                var id: CGWindowID = 0
+                guard _AXUIElementGetWindow(window, &id) == .success, id != 0 else { continue }
+                let minimized: Bool = value(window, kAXMinimizedAttribute) ?? false
+                let subrole: String? = value(window, kAXSubroleAttribute)
+                guard WindowRule.counts(subrole: subrole, isMinimized: minimized,
+                                        countedBefore: elements[id] != nil && !floatingIDs.contains(id)) else {
+                    if WindowRule.keptClear(subrole: subrole, isMinimized: minimized), let frame = frame(window) {
+                        live[id] = window
+                        floatingNow.insert(id)
+                        floating.append(WindowInfo(id: id, pid: app.pid, bundleID: app.bundleID, frame: frame))
+                    }
+                    continue
+                }
+                live[id] = window
+                if let observer, watched.insert(id).inserted {
+                    AXObserverAddNotification(observer, window, kAXUIElementDestroyedNotification as CFString, nil)
+                }
+                found.append(WindowInfo(
+                    id: id, pid: app.pid, bundleID: app.bundleID,
+                    title: value(window, kAXTitleAttribute) ?? "",
+                    frame: frame(window) ?? .zero,
+                    isMinimized: minimized,
+                    isFullScreen: value(window, "AXFullScreen") ?? false,
+                    profile: BrowserProfiles.readsProfiles(of: app.bundleID, separate: separateProfiles)
+                        ? profile(of: window, id: id) : nil))
+            }
+        }
+        elements = live
+        floatingIDs = floatingNow
+        watched.formIntersection(live.keys)
+        profiles = profiles.filter { live[$0.key] != nil }
+        profileTries = profileTries.filter { live[$0.key] != nil }
+        let pids = Set(apps.map(\.pid))
+        for (pid, observer) in observers where !pids.contains(pid) {
+            CFRunLoopRemoveSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(observer), .defaultMode)
+            observers[pid] = nil
+        }
+        return (found, floating)
     }
 
     /// Every window Accessibility reports, kept or not, one line each: for
