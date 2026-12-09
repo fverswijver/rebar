@@ -12,6 +12,7 @@ import RebarKit
 //   Rebar --windows            print the windows Accessibility reports, then quit
 //   Rebar --perf               ask the running copy to time Start and its live thumbnails, print the numbers
 //   Rebar --perf start         the same, Start only
+//   Rebar --perf menu          time the taskbar menu and a jump list only
 //   Rebar --version            print the version and build number, then quit
 
 @main
@@ -37,6 +38,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var widgets: WidgetStore!
     private var popups: WidgetPopups!
     private var start: StartController!
+    private var menus: MenuController!
     private var perfToken: NSObjectProtocol?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -60,9 +62,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let isTest = Store.isOverridden
         let startModel = StartModel(source: isTest ? SampleStartSource() : LiveStartSource(),
                                     system: isTest ? RecordingSystemActions() : LiveSystemActions(), taskbarPins: model.pinned)
-        taskbar = TaskbarController(model: model, widgets: widgets, start: startModel)
+        menus = MenuController()
+        var contents = MenuContents(model: model, widgets: widgets, start: startModel)
+        if isTest { contents.quitRebar = {} }
+        menus.build = { contents.items(for: $0) }
+        menus.willOpen = { [weak self] in
+            self?.model.closeFlyout()
+            self?.widgets.close()
+            self?.start.start.close()
+        }
+        model.isMenuOpen = { [weak self] in self?.menus.isOpen ?? false }
+        taskbar = TaskbarController(model: model, widgets: widgets, start: startModel, menus: menus)
         widgets.barFrame = { [weak self] in self?.taskbar.mainPanel?.frame ?? .zero }
-        widgets.willOpenPopup = { [weak self] in self?.model.closeFlyout() }
+        widgets.willOpenPopup = { [weak self] in
+            self?.model.closeFlyout()
+            self?.menus.close()
+        }
         popups = WidgetPopups(store: widgets)
         flyout = FlyoutController(model: model) { [weak self] display in self?.taskbar.frame(on: display) ?? .zero }
         flyout.thumbnails.samples = Store.isOverridden
@@ -92,10 +107,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             perfToken = DistributedNotificationCenter.default().addObserver(forName: PerfProbe.request, object: nil, queue: .main) { [weak self] note in
                 let startOnly = note.object as? String == PerfProbe.startOnly
                 let windowsOnly = note.object as? String == PerfProbe.windowsOnly
+                let menuOnly = note.object as? String == PerfProbe.menuOnly
                 MainActor.assumeIsolated {
                     guard let self else { return }
                     if windowsOnly, let live = self.live {
                         Task { await PerfProbe.measureWindows(live) }
+                        return
+                    }
+                    if menuOnly {
+                        Task { await PerfProbe.measureMenus(self.menus, model: self.model, bar: self.taskbar) }
                         return
                     }
                     Task { await PerfProbe.measure(model: self.model, thumbnails: self.flyout.thumbnails, start: self.start, startOnly: startOnly) }
@@ -105,11 +125,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if !permissions.accessibility { permissionsWindow.show() }
         }
         taskbar.show()
+        if !isTest { menus.warmUp() }
+        warmMenuIcons()
 
         Snapshot.runIfRequested(model: model, permissions: permissions, taskbar: taskbar,
                                 permissionsWindow: permissionsWindow, settingsWindow: settingsWindow, flyout: flyout,
-                                widgets: widgets, popups: popups, start: start)
-        SelfTest.runIfRequested(model: model, pins: pins, flyout: flyout, taskbar: taskbar, widgets: widgets, popups: popups, start: start)
+                                widgets: widgets, popups: popups, start: start, menus: menus)
+        SelfTest.runIfRequested(model: model, pins: pins, flyout: flyout, taskbar: taskbar, widgets: widgets, popups: popups, start: start,
+                                menus: menus, own: own)
+    }
+
+    /// Draws the jump list's app icons ahead of time, off the main thread,
+    /// whenever the taskbar's app icons change, so a right-click finds them ready.
+    private func warmMenuIcons() {
+        let apps = withObservationTracking {
+            Set(model.entries.map(\.bundleID))
+        } onChange: { [weak self] in
+            Task { @MainActor in self?.warmMenuIcons() }
+        }
+        Task {
+            for dark in [false, true] {
+                await IconPictures.shared.warm(apps.map { .app($0) }, sizes: [Win11.menuIcon], dark: dark)
+            }
+        }
     }
 
     /// Hides or shows the Dock when the setting changes.

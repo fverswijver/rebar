@@ -57,6 +57,13 @@ enum Snapshot {
         case calendarNoAccess = "calendar-no-access"
         case mediaPopup = "media-popup"
         case mediaPopupSeeking = "media-popup-seeking"
+        case barMenu = "bar-menu"
+        case jumpMenu = "jump-menu"
+        case jumpMenuClosed = "jump-menu-closed"
+        case jumpMenuProfile = "jump-menu-profile"
+        case jumpMenuMinimized = "jump-menu-minimized"
+        case jumpMenuApp = "jump-menu-app"
+        case widgetMenu = "widget-menu"
         case permissions
         case permissionsAllowed = "permissions-allowed"
         case barStartOpen = "bar-start-open"
@@ -80,7 +87,7 @@ enum Snapshot {
 
     static func runIfRequested(model: TaskbarModel, permissions: Permissions, taskbar bars: TaskbarController,
                                permissionsWindow: PermissionsWindow, settingsWindow: AuxWindow<SettingsView>, flyout: FlyoutController,
-                               widgets: WidgetStore, popups: WidgetPopups, start startPanel: StartController) {
+                               widgets: WidgetStore, popups: WidgetPopups, start startPanel: StartController, menus: MenuController) {
         let env = ProcessInfo.processInfo.environment
         guard let dir = env["APP_SNAPSHOT"], !dir.isEmpty else { return }
         // Snapshots never run against the real database or real windows.
@@ -291,6 +298,30 @@ enum Snapshot {
                         settingsWindow.show()
                         try? await Task.sleep(for: .seconds(0.3))
                         model.apply(windows: SeedData.windows, active: OwnWindows.bundleID)
+                    case .barMenu, .jumpMenu, .jumpMenuClosed, .jumpMenuProfile, .jumpMenuMinimized, .jumpMenuApp, .widgetMenu:
+                        // Menus drawn like Windows 11 (S-081 to S-085). The frame is the taskbar's.
+                        let bar = taskbar.frame
+                        var windows = page == .jumpMenuProfile ? SeedData.profileWindows : SeedData.windows
+                        if page == .jumpMenuMinimized, let index = windows.firstIndex(where: { $0.id == 22 }) { windows[index].isMinimized = true }
+                        model.apply(windows: windows, active: "com.apple.mail")
+                        if page == .widgetMenu { widgets.place(both) }
+                        let target: MenuController.Target = switch page {
+                        case .barMenu: .taskbar(model.mainDisplay)
+                        case .jumpMenuClosed: .app("com.apple.iCal", model.mainDisplay)
+                        case .jumpMenuProfile: .app(AppEntry.iconID(bundleID: SeedData.edge, profile: SeedData.work), model.mainDisplay)
+                        case .widgetMenu: .widget(clock?.id ?? "clock")
+                        default: .app(SeedData.safari, model.mainDisplay)
+                        }
+                        menus.open(target, centeredOn: bar.midX, above: bar)
+                        if page == .jumpMenuApp { menus.openMore(for: "app") }
+                        // The row under the pointer, as a person would see it.
+                        menus.state.highlighted = switch page {
+                        case .jumpMenuApp: menus.more.first?.id
+                        case .barMenu, .widgetMenu: menus.items.first { $0.row != nil }?.id
+                        default: "app"
+                        }
+                        menus.state.inMore = page == .jumpMenuApp
+                        window = menus.panel
                     case .permissions, .permissionsAllowed:
                         permissions.override = page == .permissionsAllowed
                         permissionsWindow.show()
@@ -303,6 +334,7 @@ enum Snapshot {
                     // Closed, not ordered out, so the next page opens calm as it does for a person.
                     settingsWindow.window?.close()
                     media?.held = nil
+                    menus.close()
                 }
             }
             widgets.close()

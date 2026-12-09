@@ -91,6 +91,7 @@ final class RecordingActions: WindowActing {
     func open(bundleID: String) { log.append("open \(bundleID)") }
     func openProfile(_ entry: AppEntry) { log.append("open \(entry.bundleID) in \(entry.profile ?? "no profile")") }
     func close(_ window: WindowInfo) { log.append("close \(window.id)") }
+    func quit(bundleID: String) { log.append("quit \(bundleID)") }
     func newWindow(of entry: AppEntry) {
         log.append("new window \(entry.id)" + (Click.newWindowTarget(entry).map { " after focus \($0)" } ?? ""))
     }

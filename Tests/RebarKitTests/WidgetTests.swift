@@ -138,3 +138,32 @@ func seeksInTrack() {
     #expect(Seek.fraction(of: 60, duration: 240) == 0.25)
     #expect(Seek.fraction(of: 60, duration: 0) == 0)
 }
+
+@Test("Up and Down move through a menu's rows, skipping headings and separators, and wrap")
+func movesThroughMenu() {
+    // Heading, row, row, separator, row
+    let rows = [false, true, true, false, true]
+    #expect(MenuNavigation.next(from: nil, by: 1, selectable: rows) == 1)
+    #expect(MenuNavigation.next(from: nil, by: -1, selectable: rows) == 4)
+    #expect(MenuNavigation.next(from: 2, by: 1, selectable: rows) == 4)
+    #expect(MenuNavigation.next(from: 4, by: 1, selectable: rows) == 1)
+    #expect(MenuNavigation.next(from: 1, by: -1, selectable: rows) == 4)
+    #expect(MenuNavigation.next(from: nil, by: 1, selectable: [false, false]) == nil)
+}
+
+@Test("A letter jumps to the next row starting with it, wrapping, ignoring case")
+func jumpsByLetter() {
+    let titles: [String?] = [nil, "Widgets", "Taskbar settings", nil, "Quit Rebar", "taskbar"]
+    #expect(MenuNavigation.jump(to: "t", titles: titles, from: nil) == 2)
+    #expect(MenuNavigation.jump(to: "T", titles: titles, from: 2) == 5)
+    #expect(MenuNavigation.jump(to: "t", titles: titles, from: 5) == 2)
+    #expect(MenuNavigation.jump(to: "q", titles: titles, from: 1) == 4)
+    #expect(MenuNavigation.jump(to: "z", titles: titles, from: 1) == nil)
+}
+
+@Test("Letting go of the right button chooses a row only after a hold or a drag")
+func releaseChooses() {
+    #expect(!MenuNavigation.releaseChooses(held: 0.1, moved: 1))
+    #expect(MenuNavigation.releaseChooses(held: 0.5, moved: 0))
+    #expect(MenuNavigation.releaseChooses(held: 0.1, moved: 12))
+}

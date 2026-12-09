@@ -7,6 +7,7 @@ struct TaskbarView: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(WidgetStore.self) private var widgets
+    @Environment(MenuController.self) private var menus
     let display: UInt32
 
     private var entries: [AppEntry] { model.entries(on: display) }
@@ -91,21 +92,15 @@ struct TaskbarView: View {
             Win11.barEdge(scheme).frame(height: Win11.edge)
         }
         .onTapGesture { model.closeFlyout() }
-        .contextMenu {
-            Button("Widgets…") { widgets.open(.drawer) }
-            Divider()
-            Button("Taskbar settings") { model.showSettings() }
-            Button("Permissions…") { model.showPermissions() }
-            Divider()
-            Button("Quit Rebar") { NSApp.terminate(nil) }
-        }
+        // Empty taskbar space, and the Start button, open the taskbar menu (S-081).
+        .rebarMenu(menus) { _, bar, point in menus.open(.taskbar(display), centeredOn: point.x, above: bar) }
     }
 }
 
 /// One app icon: the icon, its indicator, and its jump menu.
 struct AppIconCell: View {
     @Environment(TaskbarModel.self) private var model
-    @Environment(StartModel.self) private var start
+    @Environment(MenuController.self) private var menus
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let entry: AppEntry
@@ -144,30 +139,8 @@ struct AppIconCell: View {
         .offset(x: isDragged ? model.dragOffset : 0) // grid: ok follows the pointer while dragging
         .zIndex(isDragged ? 1 : 0)
         .simultaneousGesture(reorder)
-        .contextMenu {
-            Button(model.title(entry)) {
-                if entry.isRunning { model.newWindow(entry) } else { model.click(entry, on: display) }
-            }
-            Divider()
-            // Rebar's own icon shows only while one of its windows is open, and is never pinned.
-            if entry.bundleID == OwnWindows.bundleID {
-                EmptyView()
-            } else if model.isPinned(entry.id) {
-                Button("Unpin from taskbar") { model.unpin(entry.id) }
-            } else {
-                Button("Pin to taskbar") { model.pin(entry.id) }
-            }
-            if TaskbarSettings.shared.showStartButton && entry.bundleID != OwnWindows.bundleID {
-                if start.isPinned(entry.bundleID) {
-                    Button("Unpin from Start") { start.unpin(entry.bundleID) }
-                } else {
-                    Button("Pin to Start") { start.pin(entry.bundleID) }
-                }
-            }
-            if entry.isRunning {
-                Button(entry.windows.count == 1 ? "Close window" : "Close all windows") { model.closeAll(entry.id) }
-            }
-        }
+        // The jump list, drawn like Windows 11 (S-082).
+        .rebarMenu(menus) { cell, bar, _ in menus.open(.app(entry.id, display), centeredOn: cell.midX, above: bar) }
         .onChange(of: wantsAttention, initial: true) { _, wants in
             flashing = false
             if wants && !reduceMotion {
