@@ -126,6 +126,8 @@ enum Win11 {
     static let menuWindows = 10
     /// The menu takes the keyboard this long after it opens, once its first frame is on screen.
     static let menuKeyDelay: TimeInterval = 0.02
+    /// How long the pointer rests on a row before its second menu opens, or another row closes it.
+    static let menuMoreDelay: TimeInterval = 0.3
 
     // The thumbnail picker. These do not follow the Size setting.
     static let flyoutGap: CGFloat = 12

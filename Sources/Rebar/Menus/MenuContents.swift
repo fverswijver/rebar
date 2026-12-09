@@ -46,12 +46,11 @@ struct MenuContents {
             }
             items.append(.separator("windows"))
         }
-        // The app's name and its actions, nearest the app icon (S-082).
+        // The app's name and its actions, nearest the app icon (S-082). The name opens
+        // its second menu, however it is chosen, as every row with a chevron does.
         var name = MenuRow(id: "app", title: own ? "Rebar" : model.title(entry), picture: .app(entry.bundleID),
-                           mark: model.profileMark(entry)) { [model] in
-            if entry.isRunning { model.newWindow(entry) } else { model.click(entry, on: display) }
-        }
-        name.more = more(for: entry, own: own)
+                           mark: model.profileMark(entry)) {}
+        name.more = more(for: entry, own: own, on: display)
         items.append(.row(name))
         if !own {
             let pinned = model.isPinned(entry.id)
@@ -67,9 +66,19 @@ struct MenuContents {
         return items
     }
 
-    /// The second menu beside the app's name (S-084): Pin to Start, and Quit.
-    private func more(for entry: AppEntry, own: Bool) -> [MenuItem] {
+    /// The second menu beside the app's name (S-084): a new window (or Open, or
+    /// Taskbar settings for Rebar), Pin to Start, and Quit.
+    private func more(for entry: AppEntry, own: Bool, on display: UInt32) -> [MenuItem] {
         var items: [MenuItem] = []
+        if own {
+            items.append(.row(MenuRow(id: "newWindow", title: "Taskbar settings", picture: .symbol("gearshape")) { [model] in model.showSettings() }))
+        } else if entry.isRunning {
+            items.append(.row(MenuRow(id: "newWindow", title: "New window", picture: .symbol("macwindow.badge.plus")) { [model] in model.newWindow(entry) }))
+        } else {
+            items.append(.row(MenuRow(id: "open", title: "Open", picture: .symbol("arrow.up.forward.app")) { [model] in
+                model.click(entry, on: display)
+            }))
+        }
         if !own, TaskbarSettings.shared.showStartButton {
             let pinned = start.isPinned(entry.bundleID)
             items.append(.row(MenuRow(id: "start", title: pinned ? "Unpin from Start" : "Pin to Start",

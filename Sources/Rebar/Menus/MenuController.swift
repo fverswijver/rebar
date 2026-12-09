@@ -87,6 +87,7 @@ final class MenuController {
     @ObservationIgnored private var screen = CGRect.zero
     @ObservationIgnored private var pressed: (time: TimeInterval, point: CGPoint)?
     @ObservationIgnored private var monitors: [Any] = []
+    @ObservationIgnored private var hoverTask: Task<Void, Never>?
 
     init() {
         host = NSHostingView(rootView: MenuView(menu: self, items: [], more: [], moreOwner: nil, moreOnLeft: false))
@@ -169,6 +170,8 @@ final class MenuController {
     }
 
     func close() {
+        hoverTask?.cancel()
+        hoverTask = nil
         guard target != nil else { return }
         target = nil
         items = []
@@ -182,8 +185,15 @@ final class MenuController {
     }
 
     /// Runs a row's action after the menu has closed, so the app it brings forward gets the keyboard.
+    /// A row with a second menu opens it instead, and moves the highlight into it.
     func choose(_ id: String) {
         guard let row = (items + more).first(where: { $0.id == id })?.row else { return }
+        if !row.more.isEmpty {
+            if moreOwner != id { openMore(for: id) }
+            state.inMore = true
+            state.highlighted = more.first { $0.row != nil }?.id
+            return
+        }
         close()
         row.action()
     }
@@ -265,9 +275,7 @@ final class MenuController {
             state.highlighted = index.map { list[$0].id }
         case .right:
             guard !state.inMore, let id = state.highlighted, items.first(where: { $0.id == id })?.row?.more.isEmpty == false else { return }
-            openMore(for: id)
-            state.inMore = true
-            state.highlighted = more.first { $0.row != nil }?.id
+            choose(id)
         case .left:
             if moreOwner != nil { closeMore() }
         case .choose:
@@ -281,9 +289,21 @@ final class MenuController {
     // MARK: - Pointer
 
     /// The pointer came onto a row: it takes the highlight, in whichever menu it is.
+    /// Resting on a row with a second menu opens it; resting on another row of
+    /// the first menu closes it, so a quick pass on the way to the second menu does not.
     func hover(_ id: String, inMore: Bool) {
         state.highlighted = id
         state.inMore = inMore
+        hoverTask?.cancel()
+        hoverTask = nil
+        guard !inMore else { return }
+        let opens = items.first { $0.id == id }?.row?.more.isEmpty == false
+        guard opens ? moreOwner != id : moreOwner != nil else { return }
+        hoverTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(Win11.menuMoreDelay))
+            guard let self, !Task.isCancelled, self.isOpen, self.state.highlighted == id, !self.state.inMore else { return }
+            if opens { self.openMore(for: id) } else { self.closeMore() }
+        }
     }
 
     /// A right-click on a row: the app's name opens or closes its second menu.
@@ -294,9 +314,8 @@ final class MenuController {
 
     /// The right button moved while held after opening the menu: the row under it is highlighted.
     func drag(to point: CGPoint) {
-        guard isOpen, let id = row(at: point) else { return }
-        state.highlighted = id
-        state.inMore = more.contains { $0.id == id }
+        guard isOpen, let id = row(at: point), id != state.highlighted else { return }
+        hover(id, inMore: more.contains { $0.id == id })
     }
 
     /// The right button was let go: over a row, after a hold or a drag, that row is chosen.
@@ -306,11 +325,7 @@ final class MenuController {
         let held = ProcessInfo.processInfo.systemUptime - pressed.time
         let moved = hypot(point.x - pressed.point.x, point.y - pressed.point.y)
         guard let id = row(at: point), MenuNavigation.releaseChooses(held: held, moved: moved) else { return }
-        if items.first(where: { $0.id == id })?.row?.more.isEmpty == false, moreOwner != id {
-            openMore(for: id)
-        } else {
-            choose(id)
-        }
+        choose(id)
     }
 
     /// The row under a point on screen.

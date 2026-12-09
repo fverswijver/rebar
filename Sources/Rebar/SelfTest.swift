@@ -418,13 +418,35 @@ enum SelfTest {
         let name = AppCatalog.shared.name(for: safari)
         check("a running pinned app's jump list ends with its name, Unpin from taskbar, and Close all windows",
               Array(titles().suffix(3)) == [name, "Unpin from taskbar", "Close all windows"], "\(titles())")
+        let logged = actions.log.count
         menus.choose("app")
-        check("the app's name opens a new window of a running app", actions.log.last?.hasPrefix("new window \(safari)") == true, actions.log.last ?? "")
+        check("a click on the app's name opens its second menu, and opens no app",
+              menus.isOpen && menus.moreOwner == "app" && menus.state.inMore && actions.log.count == logged)
+        check("the second menu starts with New window", menus.more.first?.row?.title == "New window")
+        menus.choose("newWindow")
+        check("New window opens a new window of a running app", actions.log.last?.hasPrefix("new window \(safari)") == true, actions.log.last ?? "")
+        menus.open(.app(safari, main), centeredOn: bar.midX, above: bar)
+        menus.hover("app", inMore: false)
+        try? await Task.sleep(for: .seconds(Win11.menuMoreDelay + 0.2))
+        check("resting the pointer on the app's name opens its second menu", menus.moreOwner == "app")
+        menus.hover("pin", inMore: false)
+        try? await Task.sleep(for: .seconds(Win11.menuMoreDelay + 0.2))
+        check("resting on another row closes it again", menus.moreOwner == nil && menus.isOpen)
+        menus.hover("app", inMore: false)
+        menus.hover("pin", inMore: false)
+        try? await Task.sleep(for: .seconds(Win11.menuMoreDelay + 0.2))
+        check("passing quickly over the app's name opens nothing", menus.moreOwner == nil)
+        menus.state.highlighted = "app"
+        menus.press(.choose)
+        check("Return on the app's name opens its second menu too", menus.moreOwner == "app" && menus.isOpen)
+        menus.close()
         menus.open(.app(calendar, main), centeredOn: bar.midX, above: bar)
         check("a closed pinned app's jump list has its name and Unpin from taskbar only",
               titles() == [AppCatalog.shared.name(for: calendar), "Unpin from taskbar"], "\(titles())")
         menus.choose("app")
-        check("the app's name opens a closed app", actions.log.last == "open \(calendar)", actions.log.last ?? "")
+        check("a closed app's second menu starts with Open", menus.more.first?.row?.title == "Open")
+        menus.choose("open")
+        check("Open opens a closed app", actions.log.last == "open \(calendar)", actions.log.last ?? "")
         menus.open(.app("com.apple.mail", main), centeredOn: bar.midX, above: bar)
         check("an unpinned app with one window: name, Pin to taskbar, Close window, and no Windows section",
               titles() == [AppCatalog.shared.name(for: "com.apple.mail"), "Pin to taskbar", "Close window"], "\(titles())")
@@ -458,9 +480,9 @@ enum SelfTest {
         menus.state.highlighted = "app"
         menus.press(.right)
         let moreTitles = menus.more.compactMap { $0.row?.title }
-        check("Right on the app's name opens its second menu with Pin to Start and Quit",
-              menus.moreOwner == "app" && moreTitles.count == 2 && moreTitles.last == "Quit \(name)" && moreTitles.first?.hasSuffix("Start") == true,
-              "\(moreTitles)")
+        check("Right on the app's name opens its second menu with New window, Pin to Start, and Quit",
+              menus.moreOwner == "app" && moreTitles.count == 3 && moreTitles.first == "New window" && moreTitles.last == "Quit \(name)"
+              && moreTitles[1].hasSuffix("Start"), "\(moreTitles)")
         check("the second menu takes the highlight", menus.state.inMore && menus.state.highlighted == menus.more.first?.id)
         check("the second menu sits beside the first, in the same panel", menus.panel.frame.width > Win11.menuMinWidth * 2, "\(menus.panel.frame)")
         menus.press(.escape)
@@ -475,7 +497,7 @@ enum SelfTest {
         menus.close()
         TaskbarSettings.shared.showStartButton = false
         menus.open(.app("com.apple.mail", main), centeredOn: bar.midX, above: bar)
-        check("without the Start button there is no Pin to Start", menus.items.last { $0.id == "app" }?.row?.more.map(\.id) == ["quitApp"])
+        check("without the Start button there is no Pin to Start", menus.items.last { $0.id == "app" }?.row?.more.map(\.id) == ["newWindow", "quitApp"])
         menus.close()
         TaskbarSettings.shared.showStartButton = true
 
@@ -485,6 +507,8 @@ enum SelfTest {
         menus.open(.app(OwnWindows.bundleID, main), centeredOn: bar.midX, above: bar)
         check("Rebar's own jump list has Rebar and Close window, and no Pin rows", titles() == ["Rebar", "Close window"], "\(titles())")
         menus.openMore(for: "app")
+        check("Rebar's second menu has Taskbar settings and Quit Rebar",
+              menus.more.compactMap { $0.row?.title } == ["Taskbar settings", "Quit Rebar"], "\(menus.more.compactMap { $0.row?.title })")
         menus.choose("quitApp")
         check("Quit Rebar from its own icon asks Rebar to quit", own.quitAsked)
         model.closeAll(OwnWindows.bundleID)

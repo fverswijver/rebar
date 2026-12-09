@@ -1235,12 +1235,12 @@ Depends: S-022, S-081
 Acceptance:
 - [snap] The menu opens above the app icon, centered on it and kept inside the display, in the look of S-081. The bottom group, from top to bottom: the app's icon and name, "Pin to taskbar" or "Unpin from taskbar", and "Close window" or "Close all windows" for a running app.
 - [snap] A closed pinned app shows its name and "Unpin from taskbar" only; a browser profile icon shows "Edge – Work" with the profile's mark.
-- [self] The app's name opens a new window of a running app and opens a closed one; on a profile icon it opens a window in that profile, as the old menu did.
+- [self] The app's name opens its second menu (S-084), which starts with "New window" for a running app (a window in the profile, on a profile icon) or "Open" for a closed one, as the old menu's name row did.
 - [self] Opening the jump list closes the thumbnail picker and any popup; it takes the keyboard as in S-081.
 - [self] Rebar's own app icon (S-079) shows "Rebar" (opens Taskbar settings) and "Close window" or "Close all windows", with no Pin rows.
 - [manual] Holding the right button on an app icon, moving to a row, and letting go chooses it; Control-click opens the jump list too.
 UX:
-- Flow: right-click an app icon -> jump list above it -> choose a row; the app's name is the main action, nearest the pointer
+- Flow: right-click an app icon -> jump list above it -> choose a row; the app's name, nearest the pointer, opens its second menu
 - Surface: the menu panel of S-081, anchored to the app icon
 - Words: the app's name as Finder shows it, "Pin to taskbar", "Unpin from taskbar", "Close window", "Close all windows"
 Check: the self-test and the jump-menu, jump-menu-closed, and jump-menu-profile snapshots, light and dark, pass (2026-12-09). App icons come from `IconPictures`, drawn ahead of time off the main thread whenever the taskbar's app icons change. Needs a person: right-click-drag-release on an app icon, and Control-click.
@@ -1266,11 +1266,13 @@ as Windows 11 does for the app's name.
 Screens: jump-menu-app.png
 Depends: S-082
 Acceptance:
-- [snap] A second menu, in the same look, opens beside the app's name row: "Pin to Start" or "Unpin from Start" (only while the Start button shows), and "Quit <app>" for a running app.
+- [snap] A second menu, in the same look, opens beside the app's name row: "New window" for a running app or "Open" for a closed one ("Taskbar settings" on Rebar's own icon), "Pin to Start" or "Unpin from Start" (only while the Start button shows), and "Quit <app>" for a running app.
+- [self] Every way of choosing the app's name opens the second menu and never the app: a click, a right-click, Return, Right, letting go after a right-drag, and resting the pointer on it for 0.3 s. Resting on another row closes it again; passing quickly over the name opens nothing.
 - [self] "Quit <app>" asks the app to quit as Command-Q would, and never forces it; Finder has no Quit row.
 - [self] Escape closes the second menu first, then the jump list.
 - [snap] The app's name row shows a small chevron at its right end, so the second menu can be found.
 Decided 2026-12-09: Pin to Start and Quit leave the jump list's own rows, as in the chosen mockup, to keep it as short as Windows 11's.
+Changed 2026-12-09 after testing: a click on the name opened the app while a right-drag opened the second menu. A row with a chevron now always opens its menu, and New window or Open moved into it.
 Check: the self-test and the jump-menu-app snapshot, light and dark, pass (2026-12-09). The second menu is drawn in the same panel as the first, its last row level with the app's name, so it grows upward and never covers the taskbar; it moves to the left when the display ends. Rebar's own icon has "Quit Rebar" there.
 Status: done
 
