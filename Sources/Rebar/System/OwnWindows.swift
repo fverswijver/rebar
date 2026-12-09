@@ -71,4 +71,10 @@ final class OwnWindows: WindowActing {
     func open(bundleID: String) { showSettings() }
     func openProfile(_ entry: AppEntry) {}
     func newWindow(of entry: AppEntry) { showSettings() }
+    /// Test runs must keep running: they only note the request.
+    private(set) var quitAsked = false
+    func quit(bundleID: String) {
+        quitAsked = true
+        if !Store.isOverridden { NSApp.terminate(nil) }
+    }
 }

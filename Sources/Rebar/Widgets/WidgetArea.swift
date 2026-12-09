@@ -40,6 +40,7 @@ struct WidgetArea: View {
 /// One widget on the taskbar: its face, the drag that moves or removes it, and its menu.
 private struct WidgetCell: View {
     @Environment(WidgetStore.self) private var widgets
+    @Environment(MenuController.self) private var menus
     let widget: any TaskbarWidget
     let isFirst: Bool
 
@@ -58,11 +59,8 @@ private struct WidgetCell: View {
                     .onChanged { _ in widgets.drag(widget.id, to: NSEvent.mouseLocation) }
                     .onEnded { _ in widgets.endDrag() }
             )
-            .contextMenu {
-                Button("Remove from taskbar") { widgets.remove(widget.id) }
-                Divider()
-                Button("Widgets…") { widgets.open(.drawer) }
-            }
+            // The widget's menu, drawn like Windows 11 (S-085).
+            .rebarMenu(menus) { cell, bar, _ in menus.open(.widget(widget.id), centeredOn: cell.midX, above: bar) }
             .accessibilityElement(children: .contain)
             .accessibilityLabel(widget.name)
     }

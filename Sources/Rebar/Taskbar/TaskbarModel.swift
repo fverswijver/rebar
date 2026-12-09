@@ -19,6 +19,8 @@ final class TaskbarModel {
     @ObservationIgnored var actions: WindowActing?
     @ObservationIgnored var showPermissions: () -> Void = {}
     @ObservationIgnored var showSettings: () -> Void = {}
+    /// True while a Rebar menu is open: hovering an app icon then opens no thumbnail picker.
+    @ObservationIgnored var isMenuOpen: () -> Bool = { false }
     /// Shows, minimizes, and closes Rebar's own windows; `actions` does the same for every other app.
     @ObservationIgnored var ownActions: WindowActing?
     /// Called when the pointer comes onto a running app's icon, before its picker opens.
@@ -275,6 +277,18 @@ final class TaskbarModel {
 
     // MARK: - Jump menu
 
+    /// A window chosen in the jump list: brought forward, restored when minimized.
+    func show(_ window: WindowInfo) {
+        closeFlyout()
+        if window.isMinimized { acting(window.bundleID)?.restore(window) } else { acting(window.bundleID)?.focus(window) }
+    }
+
+    /// Asks an app to quit, from the jump list.
+    func quit(_ bundleID: String) {
+        closeFlyout()
+        acting(bundleID)?.quit(bundleID: bundleID)
+    }
+
     func newWindow(_ entry: AppEntry) {
         closeFlyout()
         acting(entry.bundleID)?.newWindow(of: entry)
@@ -359,7 +373,7 @@ final class TaskbarModel {
         if inside {
             hoveredCell = cell
             hoveredEntry = entry
-            guard entry.isRunning, flyout?.isPinned != true else { return }
+            guard entry.isRunning, flyout?.isPinned != true, !isMenuOpen() else { return }
             willShowPicker(entry.windows)
             hoverTask?.cancel()
             // With a picker already showing, the next app's picker opens at once.

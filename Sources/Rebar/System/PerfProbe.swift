@@ -12,6 +12,8 @@ enum PerfProbe {
     nonisolated static let startOnly = "start"
     /// Sent along by `Rebar --perf windows`: time the window scans only.
     nonisolated static let windowsOnly = "windows"
+    /// Sent along by `Rebar --perf menu`: time the menus only.
+    nonisolated static let menuOnly = "menu"
     /// How long the live part runs, so `top` can watch from outside.
     static let liveSeconds = 10.0
 
@@ -20,7 +22,8 @@ enum PerfProbe {
         setvbuf(stdout, nil, _IOLBF, 0)
         try? FileManager.default.removeItem(atPath: path)
         let only = CommandLine.arguments.contains("start") ? startOnly
-            : CommandLine.arguments.contains("windows") ? windowsOnly : nil
+            : CommandLine.arguments.contains("windows") ? windowsOnly
+            : CommandLine.arguments.contains("menu") ? menuOnly : nil
         DistributedNotificationCenter.default().postNotificationName(request, object: only, userInfo: nil, deliverImmediately: true)
         for _ in 0..<600 where !FileManager.default.fileExists(atPath: path) { Thread.sleep(forTimeInterval: 0.1) }
         guard let text = try? String(contentsOfFile: path, encoding: .utf8) else {
@@ -170,6 +173,40 @@ enum PerfProbe {
             lines.append("Start, All as \(next.title): jump to All \(describe([jump])), scroll to the end \(scrolled)")
             _ = await timed { start.scroll(to: .top) }
         }
+    }
+
+    /// `--perf menu`: the taskbar menu and the jump list of the app with the
+    /// most windows, opened as a right-click does. The first open is the cold one.
+    static func measureMenus(_ menus: MenuController, model: TaskbarModel, bar: TaskbarController) async {
+        var lines: [String] = []
+        defer { try? lines.joined(separator: "\n").write(toFile: path, atomically: true, encoding: .utf8) }
+        guard let panel = bar.mainPanel else {
+            lines.append("No taskbar to open a menu on")
+            return
+        }
+        menus.close()
+        let frame = panel.frame
+        var taskbar: [(frame: Double, block: Double)] = []
+        for _ in 0..<6 {
+            try? await Task.sleep(for: .milliseconds(300))
+            taskbar.append(await timed(until: { menus.panel.isVisible }) {
+                menus.open(.taskbar(model.mainDisplay), centeredOn: frame.midX, above: frame)
+            })
+            menus.close()
+        }
+        lines.append(String(format: "Taskbar menu, right-click to first frame: first %.0f ms (blocks %.0f), then %@",
+                            taskbar[0].frame, taskbar[0].block, describe(Array(taskbar.dropFirst()))))
+        guard let busiest = model.entries.max(by: { $0.windows.count < $1.windows.count }) else { return }
+        var jump: [(frame: Double, block: Double)] = []
+        for _ in 0..<6 {
+            try? await Task.sleep(for: .milliseconds(300))
+            jump.append(await timed(until: { menus.panel.isVisible }) {
+                menus.open(.app(busiest.id, model.mainDisplay), centeredOn: frame.midX, above: frame)
+            })
+            menus.close()
+        }
+        lines.append(String(format: "Jump list, %d windows, right-click to first frame: first %.0f ms (blocks %.0f), then %@",
+                            busiest.windows.count, jump[0].frame, jump[0].block, describe(Array(jump.dropFirst()))))
     }
 
     /// Runs `action`, and gives how long until the first frame with `ready`

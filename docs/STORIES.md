@@ -1221,7 +1221,10 @@ UX:
 - Flow: right-click empty taskbar -> taskbar menu -> choose a row -> its window or drawer opens; Escape or a click elsewhere is the way out
 - Surface: a menu panel of Rebar's own, at the popup level, above the taskbar
 - Words: "Widgets", "Taskbar settings", "Permissions", "Quit Rebar" (no ellipses, as on Windows 11)
-Status: todo
+Check: [unit], the self-test, and the bar-menu snapshot, light and dark, pass (2026-12-09). One `MenuPanel` (non-activating, may become key) shows every menu; a view on each target catches right-clicks and Control-clicks only and lets left clicks through, and follows the held button so letting go over a row chooses it. VoiceOver: the panel is a menu, each row a button with its label (SwiftUI cannot mark a row as a menu item).
+Measured with `Rebar --perf menu` on the user's Mac (2026-12-09): a right-click to the first frame takes 4 to 9 ms once the panel has been used, 23 to 75 ms the first time after launch (it varies from launch to launch). Taking the keyboard is a round trip to the window server that keeps the main thread 15 to 26 ms; it happens 20 ms after the first frame, so the menu shows at once and takes the keyboard just after. A menu that takes the keyboard cannot avoid that round trip, so the 16 ms block target is missed by design. Before the fix, taking the keyboard first made every open 30 ms.
+Needs a person: right-click-drag-release, Up, Down, Return, and a letter in a real menu, and VoiceOver.
+Status: doing
 
 ### S-082 Right-click an app icon for its jump list, drawn like Windows 11
 As the user, I right-click an app icon and its jump list opens above it,
@@ -1240,7 +1243,8 @@ UX:
 - Flow: right-click an app icon -> jump list above it -> choose a row; the app's name is the main action, nearest the pointer
 - Surface: the menu panel of S-081, anchored to the app icon
 - Words: the app's name as Finder shows it, "Pin to taskbar", "Unpin from taskbar", "Close window", "Close all windows"
-Status: todo
+Check: the self-test and the jump-menu, jump-menu-closed, and jump-menu-profile snapshots, light and dark, pass (2026-12-09). App icons come from `IconPictures`, drawn ahead of time off the main thread whenever the taskbar's app icons change. Needs a person: right-click-drag-release on an app icon, and Control-click.
+Status: doing
 
 ### S-083 Switch to a window from the jump list
 As the user, I right-click an app icon with several windows and choose
@@ -1252,7 +1256,8 @@ Acceptance:
 - [snap] An app with one window, or none, has no Windows section; at most ten windows show, the rest are in the thumbnail picker.
 - [self] Choosing a row focuses that window, restoring it when minimized.
 - [self] The list comes from the windows the taskbar already knows, so opening the jump list asks Accessibility nothing.
-Status: todo
+Check: the self-test and the jump-menu and jump-menu-minimized snapshots, light and dark, pass (2026-12-09).
+Status: done
 
 ### S-084 Pin an app to Start or quit it from the jump list
 As the user, I right-click the app's name in the jump list and choose
@@ -1266,7 +1271,8 @@ Acceptance:
 - [self] Escape closes the second menu first, then the jump list.
 - [snap] The app's name row shows a small chevron at its right end, so the second menu can be found.
 Decided 2026-12-09: Pin to Start and Quit leave the jump list's own rows, as in the chosen mockup, to keep it as short as Windows 11's.
-Status: todo
+Check: the self-test and the jump-menu-app snapshot, light and dark, pass (2026-12-09). The second menu is drawn in the same panel as the first, its last row level with the app's name, so it grows upward and never covers the taskbar; it moves to the left when the display ends. Rebar's own icon has "Quit Rebar" there.
+Status: done
 
 ### S-085 Right-click a widget for its menu, drawn like Windows 11
 As the user, I right-click a widget and its menu opens in the same look as
@@ -1276,7 +1282,8 @@ Depends: S-081, S-042
 Acceptance:
 - [snap] The menu opens above the widget in the look of S-081: "Remove from taskbar", a separator, "Widgets".
 - [self] Each row does what the old menu did; the widget's popup closes when its menu opens.
-Status: todo
+Check: the self-test and the widget-menu snapshot, light and dark, pass (2026-12-09).
+Status: done
 
 ## Dropped
 - Accounts, sync, sharing, analytics, onboarding tour: one user, one Mac.

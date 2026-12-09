@@ -103,6 +103,30 @@ enum Win11 {
     static let seekShadow = 0.2
     static let popupFade: TimeInterval = 0.14
 
+    // Menus drawn like Windows 11 (taskbar menu, jump list, widget menu). These do not follow the Size setting.
+    static let menuPad: CGFloat = 4
+    static let menuRow: CGFloat = 32
+    static let menuHeading: CGFloat = 28
+    static let menuRowInset: CGFloat = 12
+    static let menuIcon: CGFloat = 16
+    static let menuIconGap: CGFloat = 12
+    static let menuMinWidth: CGFloat = 200
+    static let menuMaxWidth: CGFloat = 320
+    static let menuRowRadius: CGFloat = 4
+    static let menuSeparatorGap: CGFloat = 4
+    static let menuMark: CGFloat = 9
+    static let menuMarkFont = Font.system(size: 6, weight: .semibold)
+    static let menuFont = Font.system(size: 13)
+    static let menuHeadingFont = Font.system(size: 12, weight: .semibold)
+    static let menuSymbolFont = Font.system(size: 13)
+    static let menuChevronFont = Font.system(size: 10, weight: .semibold)
+    /// The second menu sits this far from the first, as on Windows 11.
+    static let menuMoreGap: CGFloat = 4
+    /// At most this many windows in a jump list; the rest are in the thumbnail picker.
+    static let menuWindows = 10
+    /// The menu takes the keyboard this long after it opens, once its first frame is on screen.
+    static let menuKeyDelay: TimeInterval = 0.02
+
     // The thumbnail picker. These do not follow the Size setting.
     static let flyoutGap: CGFloat = 12
     static let flyoutPad: CGFloat = 8

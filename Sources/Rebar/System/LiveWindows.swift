@@ -12,6 +12,8 @@ protocol WindowActing: AnyObject {
     func openProfile(_ entry: AppEntry)
     func close(_ window: WindowInfo)
     func newWindow(of entry: AppEntry)
+    /// Asks the app to quit, as Command-Q does; never forces it.
+    func quit(bundleID: String)
 }
 
 /// The strip of a display its taskbar reserves, in Accessibility
@@ -272,6 +274,12 @@ final class LiveWindows: WindowActing {
         scanner.newWindow(pid: pid) { [weak self] _ in
             Task { @MainActor in self?.scheduleScan() }
         }
+    }
+
+    func quit(bundleID: String) {
+        // terminate() asks politely, as Command-Q does; an app may still ask to save first.
+        for app in NSRunningApplication.runningApplications(withBundleIdentifier: bundleID) { app.terminate() }
+        scheduleScan()
     }
 
     // MARK: - Quit on last window
