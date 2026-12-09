@@ -93,6 +93,14 @@ enum Win11 {
     static let artwork: CGFloat = 96
     static let mediaPopup: CGFloat = 360
     static let popupButton: CGFloat = 28
+    /// Windows 11's slider: a 4 pt track, and a 20 pt thumb with an accent dot
+    /// that grows under the pointer and shrinks while held.
+    static let seekTrack: CGFloat = 4
+    static let seekThumb: CGFloat = 20
+    static let seekDot: CGFloat = 12
+    static let seekDotHover: CGFloat = 14
+    static let seekDotHeld: CGFloat = 10
+    static let seekShadow = 0.2
     static let popupFade: TimeInterval = 0.14
 
     // The thumbnail picker. These do not follow the Size setting.
@@ -204,6 +212,16 @@ enum Win11 {
 
     static func cellStroke(_ scheme: ColorScheme) -> Color {
         scheme == .dark ? Color.white.opacity(0.06) : Color.black.opacity(0.06)
+    }
+
+    /// The unplayed part of the Media popup's progress bar.
+    static func seekRest(_ scheme: ColorScheme) -> Color {
+        scheme == .dark ? Color.white.opacity(0.54) : Color.black.opacity(0.45)
+    }
+
+    /// The ring around the slider's accent dot.
+    static func seekThumbFill(_ scheme: ColorScheme) -> Color {
+        scheme == .dark ? Color(white: 0.27) : Color.white
     }
 
     static func pillIdle(_ scheme: ColorScheme) -> Color {

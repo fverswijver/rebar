@@ -149,12 +149,15 @@ struct AppIconCell: View {
                 if entry.isRunning { model.newWindow(entry) } else { model.click(entry, on: display) }
             }
             Divider()
-            if model.isPinned(entry.id) {
+            // Rebar's own icon shows only while one of its windows is open, and is never pinned.
+            if entry.bundleID == OwnWindows.bundleID {
+                EmptyView()
+            } else if model.isPinned(entry.id) {
                 Button("Unpin from taskbar") { model.unpin(entry.id) }
             } else {
                 Button("Pin to taskbar") { model.pin(entry.id) }
             }
-            if TaskbarSettings.shared.showStartButton {
+            if TaskbarSettings.shared.showStartButton && entry.bundleID != OwnWindows.bundleID {
                 if start.isPinned(entry.bundleID) {
                     Button("Unpin from Start") { start.unpin(entry.bundleID) }
                 } else {

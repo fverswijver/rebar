@@ -12,6 +12,7 @@ import RebarKit
 //   Rebar --windows            print the windows Accessibility reports, then quit
 //   Rebar --perf               ask the running copy to time Start and its live thumbnails, print the numbers
 //   Rebar --perf start         the same, Start only
+//   Rebar --version            print the version and build number, then quit
 
 @main
 struct RebarApp: App {
@@ -31,6 +32,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var permissionsWindow: PermissionsWindow!
     private var settingsWindow: AuxWindow<SettingsView>!
     private var live: LiveWindows?
+    private var own: OwnWindows!
     private var flyout: FlyoutController!
     private var widgets: WidgetStore!
     private var popups: WidgetPopups!
@@ -38,6 +40,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var perfToken: NSObjectProtocol?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        if CommandLine.arguments.contains("--version") { return AppVersion.run() }
         if CommandLine.arguments.contains("--windows") { return WindowDump.run() }
         if CommandLine.arguments.contains("--perf") { return PerfProbe.run() }
         let container = Store.makeContainer()
@@ -51,6 +54,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         permissionsWindow = PermissionsWindow(permissions: permissions, widgets: widgets)
         model.showPermissions = { [weak self] in self?.permissionsWindow.show() }
         model.showSettings = { [weak self] in self?.settingsWindow.show() }
+        own = OwnWindows(model: model)
+        own.showSettings = { [weak self] in self?.settingsWindow.show() }
+        model.ownActions = own
         let isTest = Store.isOverridden
         let startModel = StartModel(source: isTest ? SampleStartSource() : LiveStartSource(),
                                     system: isTest ? RecordingSystemActions() : LiveSystemActions(), taskbarPins: model.pinned)
