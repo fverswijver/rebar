@@ -353,7 +353,7 @@ final class LiveWindows: WindowActing {
                   let bounds = info[kCGWindowBounds as String] as? NSDictionary,
                   let frame = CGRect(dictionaryRepresentation: bounds as CFDictionary) else { return nil }
             let id = info[kCGWindowNumber as String] as? UInt32 ?? 0
-            return Cover.Window(frame: frame, layer: layer, isFullScreen: fullScreen.contains(id))
+            return Cover.Window(app: pid, frame: frame, layer: layer, isFullScreen: fullScreen.contains(id))
         }
     }
 

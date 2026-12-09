@@ -102,8 +102,8 @@ enum SelfTest {
 
             // A window covering a display, such as a video full screen (S-077)
             let mainFrame = SeedData.displays[0].frame
-            let video = Cover.Window(frame: mainFrame)
-            let browser = Cover.Window(frame: CGRect(x: 100, y: 100, width: 800, height: 600))
+            let video = Cover.Window(app: 101, frame: mainFrame)
+            let browser = Cover.Window(app: 102, frame: CGRect(x: 100, y: 100, width: 800, height: 600))
             model.cover(with: [video, browser])
             try? await Task.sleep(for: .seconds(0.3))
             check("a window covering the main display hides its taskbar and keeps the other",
@@ -112,12 +112,18 @@ enum SelfTest {
             try? await Task.sleep(for: .seconds(0.3))
             check("the taskbar shows again when another window comes to the front",
                   taskbar.panels[SeedData.mainDisplay]?.isVisible == true && taskbar.panels[second]?.isVisible == true)
-            model.cover(with: [Cover.Window(frame: CGRect(x: 0, y: 25, width: mainFrame.width, height: mainFrame.height - 85)), browser])
+            // A browser full screen keeps its hidden toolbar in a window of its own in front of the video.
+            let toolbar = Cover.Window(app: 101, frame: CGRect(x: 0, y: 0, width: mainFrame.width, height: 108))
+            model.cover(with: [toolbar, video, browser])
+            try? await Task.sleep(for: .seconds(0.3))
+            check("the app's own window in front of its full-screen video keeps the taskbar hidden",
+                  taskbar.panels[SeedData.mainDisplay]?.isVisible == false)
+            model.cover(with: [Cover.Window(app: 101, frame: CGRect(x: 0, y: 25, width: mainFrame.width, height: mainFrame.height - 85)), browser])
             try? await Task.sleep(for: .seconds(0.3))
             check("a window that fills only the area above the taskbar keeps it", taskbar.panels[SeedData.mainDisplay]?.isVisible == true)
             model.cover(with: [video], menuBarHides: [SeedData.mainDisplay])
             check("where the menu bar hides, a window filling the display is taken as zoomed and keeps the taskbar", model.covered.isEmpty)
-            model.cover(with: [Cover.Window(frame: mainFrame, isFullScreen: true)], menuBarHides: [SeedData.mainDisplay])
+            model.cover(with: [Cover.Window(app: 101, frame: mainFrame, isFullScreen: true)], menuBarHides: [SeedData.mainDisplay])
             check("a full-screen Space hides the taskbar", model.covered == [SeedData.mainDisplay])
             model.cover(with: [])
             try? await Task.sleep(for: .seconds(0.3))
@@ -407,7 +413,7 @@ enum SelfTest {
         try? await Task.sleep(for: Win11.hoverDelay + .milliseconds(200))
         check("while a menu is open, hovering an app icon opens no thumbnail picker", model.flyout == nil)
         if let first = model.entries.first(where: \.isRunning) { model.hover(first, false) }
-        model.cover(with: [Cover.Window(frame: SeedData.displays[0].frame)])
+        model.cover(with: [Cover.Window(app: 101, frame: SeedData.displays[0].frame)])
         try? await Task.sleep(for: .seconds(0.3))
         check("the menu closes when the taskbar hides for a full-screen window", !menus.isOpen)
         model.cover(with: [])
