@@ -10,6 +10,8 @@ enum PerfProbe {
     static let path = "/tmp/Rebar-perf.txt"
     /// Sent along by `Rebar --perf start`: time Start only.
     nonisolated static let startOnly = "start"
+    /// Sent along by `Rebar --perf windows`: time the window scans only.
+    nonisolated static let windowsOnly = "windows"
     /// How long the live part runs, so `top` can watch from outside.
     static let liveSeconds = 10.0
 
@@ -17,7 +19,8 @@ enum PerfProbe {
     static func run() {
         setvbuf(stdout, nil, _IOLBF, 0)
         try? FileManager.default.removeItem(atPath: path)
-        let only = CommandLine.arguments.contains("start") ? startOnly : nil
+        let only = CommandLine.arguments.contains("start") ? startOnly
+            : CommandLine.arguments.contains("windows") ? windowsOnly : nil
         DistributedNotificationCenter.default().postNotificationName(request, object: only, userInfo: nil, deliverImmediately: true)
         for _ in 0..<600 where !FileManager.default.fileExists(atPath: path) { Thread.sleep(forTimeInterval: 0.1) }
         guard let text = try? String(contentsOfFile: path, encoding: .utf8) else {
@@ -258,6 +261,29 @@ enum PerfProbe {
     private static func describe(_ times: [Double]) -> String {
         let sorted = times.sorted()
         return String(format: "median %.0f, worst %.0f", sorted[sorted.count / 2], sorted.last ?? 0)
+    }
+
+    /// `Rebar --perf windows`: what a window scan costs the main thread and
+    /// in all, and how the main thread keeps up while scans run as usual.
+    static func measureWindows(_ live: LiveWindows) async {
+        var lines: [String] = []
+        let stalls = StallMonitor()
+        stalls.start()
+        var main: [Double] = [], total: [Double] = []
+        for _ in 0..<20 {
+            let times = await live.timedScan()
+            main.append(times.main)
+            total.append(times.total)
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        lines.append(String(format: "scan, main thread: median %.1f, worst %.1f ms", main.sorted()[10], main.max() ?? 0))
+        lines.append(String(format: "scan, round trip: median %.1f, worst %.1f ms", total.sorted()[10], total.max() ?? 0))
+        let cpu = cpuSeconds()
+        try? await Task.sleep(for: .seconds(liveSeconds))
+        lines.append(String(format: "idle %.0f s with scans: CPU %.1f%%", liveSeconds, (cpuSeconds() - cpu) / liveSeconds * 100))
+        let blocks = stalls.stop()
+        lines.append(String(format: "longest main-thread block %.0f ms, %d over 50 ms", blocks.longest, blocks.over))
+        try? lines.joined(separator: "\n").write(toFile: path, atomically: true, encoding: .utf8)
     }
 
     /// User and system CPU time this process has used.

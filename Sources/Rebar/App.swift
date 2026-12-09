@@ -85,8 +85,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             trackDock()
             perfToken = DistributedNotificationCenter.default().addObserver(forName: PerfProbe.request, object: nil, queue: .main) { [weak self] note in
                 let startOnly = note.object as? String == PerfProbe.startOnly
+                let windowsOnly = note.object as? String == PerfProbe.windowsOnly
                 MainActor.assumeIsolated {
                     guard let self else { return }
+                    if windowsOnly, let live = self.live {
+                        Task { await PerfProbe.measureWindows(live) }
+                        return
+                    }
                     Task { await PerfProbe.measure(model: self.model, thumbnails: self.flyout.thumbnails, start: self.start, startOnly: startOnly) }
                 }
             }

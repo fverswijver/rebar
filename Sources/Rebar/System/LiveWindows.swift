@@ -146,23 +146,29 @@ final class LiveWindows: WindowActing {
         }
     }
 
-    private func scan() {
+    /// `Rebar --perf windows`: one scan, timed. `main` is the part that runs
+    /// before the scan leaves the main thread; `total` lasts until the
+    /// taskbar has the result.
+    func timedScan() async -> (main: Double, total: Double) {
+        let start = CACurrentMediaTime()
+        var main = 0.0
+        await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
+            scan { done.resume() }
+            main = (CACurrentMediaTime() - start) * 1000
+        }
+        return (main, (CACurrentMediaTime() - start) * 1000)
+    }
+
+    private func scan(then done: (@MainActor () -> Void)? = nil) {
         guard AXIsProcessTrusted() else {
             model.apply(windows: [], active: nil)
+            done?()
             return
         }
         let own = ProcessInfo.processInfo.processIdentifier
-        let apps = NSWorkspace.shared.runningApplications.compactMap { app -> AppRef? in
-            guard app.activationPolicy == .regular, app.processIdentifier != own,
-                  let id = app.bundleIdentifier else { return nil }
-            return AppRef(pid: app.processIdentifier, bundleID: id)
-        }
         let active = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
-        // Every app's windows can cover a display, even an app with no bundle id.
-        let pids = Set(NSWorkspace.shared.runningApplications.compactMap { app in
-            app.activationPolicy == .regular && app.processIdentifier != own ? app.processIdentifier : nil
-        })
-        scanner.scan(apps: apps, separateProfiles: TaskbarSettings.shared.separateProfiles) { [weak self] windows, floating in
+        // Every app's windows can cover a display, even an app with no bundle id, so `pids` has them all.
+        scanner.scanRunning(except: own, separateProfiles: TaskbarSettings.shared.separateProfiles) { [weak self] apps, pids, windows, floating in
             let shown = Self.shownWindows(of: pids, fullScreen: Set(windows.filter(\.isFullScreen).map(\.id)))
             Task { @MainActor in
                 self?.model.apply(windows: windows, active: active)
@@ -170,6 +176,7 @@ final class LiveWindows: WindowActing {
                 self?.takePictures(windows, active: active)
                 self?.keepClear(windows + floating)
                 self?.quitWindowless(apps, windows)
+                done?()
             }
         }
         if let dock = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first {
