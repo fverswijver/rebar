@@ -23,7 +23,7 @@ final class StartController {
         host.sizingOptions = []
         panel.contentView = host
         start.willOpen = { [weak self] in
-            self?.model.closeFlyout()
+            self?.model.picker.close()
             self?.widgets.close()
         }
         start.openApp = { [weak self] id in self?.model.bringForward(id) }
@@ -78,13 +78,13 @@ final class StartController {
     /// and Start goes with its button.
     private func trackOthers() {
         withObservationTracking {
-            _ = model.flyout
+            _ = model.picker.open
             _ = widgets.popup
             _ = TaskbarSettings.shared.showStartButton
         } onChange: { [weak self] in
             Task { @MainActor in
                 guard let self else { return }
-                if self.model.flyout != nil || self.widgets.popup != nil || !TaskbarSettings.shared.showStartButton {
+                if self.model.picker.open != nil || self.widgets.popup != nil || !TaskbarSettings.shared.showStartButton {
                     self.start.close()
                 }
                 self.trackOthers()

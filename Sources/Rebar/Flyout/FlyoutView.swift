@@ -10,7 +10,7 @@ struct FlyoutView: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 0) {
-            ForEach(model.flyoutWindows) { window in
+            ForEach(model.picker.windows) { window in
                 ThumbnailCard(window: window, image: thumbnails.images[window.id],
                               showsIcon: thumbnails.failed.contains(window.id) || !thumbnails.samples && !Thumbnails.isAllowed,
                               width: cardWidth)
@@ -25,7 +25,7 @@ struct FlyoutView: View {
         }
         .clipShape(RoundedRectangle(cornerRadius: Win11.flyoutRadius))
         .overlay { RoundedRectangle(cornerRadius: Win11.flyoutRadius).strokeBorder(Win11.barEdge(scheme), lineWidth: Win11.edge) }
-        .onHover { model.hoverFlyout($0) }
+        .onHover { model.picker.hoverPicker($0) }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Thumbnail picker")
     }
@@ -74,9 +74,9 @@ struct ThumbnailCard: View {
         .onHover { inside in
             hovering = inside
             if inside {
-                model.hoveredWindow = window.id
-            } else if model.hoveredWindow == window.id {
-                model.hoveredWindow = nil
+                model.picker.hoveredWindow = window.id
+            } else if model.picker.hoveredWindow == window.id {
+                model.picker.hoveredWindow = nil
             }
         }
         .help(title)

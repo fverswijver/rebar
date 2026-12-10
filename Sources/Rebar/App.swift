@@ -67,15 +67,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if isTest { contents.quitRebar = {} }
         menus.build = { contents.items(for: $0) }
         menus.willOpen = { [weak self] in
-            self?.model.closeFlyout()
+            self?.model.picker.close()
             self?.widgets.close()
             self?.start.start.close()
         }
-        model.isMenuOpen = { [weak self] in self?.menus.isOpen ?? false }
+        model.picker.mayOpen = { [weak self] in !(self?.menus.isOpen ?? false) }
         taskbar = TaskbarController(model: model, widgets: widgets, start: startModel, menus: menus)
         widgets.barFrame = { [weak self] in self?.taskbar.mainPanel?.frame ?? .zero }
         widgets.willOpenPopup = { [weak self] in
-            self?.model.closeFlyout()
+            self?.model.picker.close()
             self?.menus.close()
         }
         popups = WidgetPopups(store: widgets)

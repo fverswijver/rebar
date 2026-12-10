@@ -36,7 +36,7 @@ final class FlyoutController {
         self.model = model
         self.barFrame = barFrame
         peekPanel.ignoresMouseEvents = true
-        model.willShowPicker = { [weak self] windows in self?.thumbnails.prepare(windows) }
+        model.picker.willOpen = { [weak self] windows in self?.thumbnails.prepare(windows) }
         track()
         trackPeek()
         // Test runs must not react to the real mouse and keyboard of whoever is using the Mac.
@@ -46,11 +46,11 @@ final class FlyoutController {
         }
         // Clicks in other apps, and Escape, close the picker. Middle-clicks on the taskbar act.
         if let outside = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown], handler: { [weak self] _ in
-            MainActor.assumeIsolated { self?.model.closeFlyout() }
+            MainActor.assumeIsolated { self?.model.picker.close() }
         }) { monitors.append(outside) }
         if let escape = NSEvent.addGlobalMonitorForEvents(matching: .keyDown, handler: { [weak self] event in
             let code = event.keyCode
-            MainActor.assumeIsolated { if code == 53 { self?.model.closeFlyout() } }
+            MainActor.assumeIsolated { if code == 53 { self?.model.picker.close() } }
         }) { monitors.append(escape) }
         if let middle = NSEvent.addLocalMonitorForEvents(matching: .otherMouseUp, handler: { [weak self] event in
             if event.buttonNumber == 2 { self?.model.middleClick() }
@@ -60,8 +60,8 @@ final class FlyoutController {
 
     private func track() {
         withObservationTracking {
-            _ = model.flyout
-            _ = model.flyoutWindows
+            _ = model.picker.open
+            _ = model.picker.windows
         } onChange: { [weak self] in
             Task { @MainActor in
                 self?.update()
@@ -71,9 +71,9 @@ final class FlyoutController {
     }
 
     private func update() {
-        let windows = model.flyoutWindows
+        let windows = model.picker.windows
         thumbnails.keep(only: model.windowIDs)
-        guard let flyout = model.flyout, !windows.isEmpty else {
+        guard let flyout = model.picker.open, !windows.isEmpty else {
             hide()
             return
         }
@@ -155,7 +155,7 @@ final class FlyoutController {
 
     private func trackPeek() {
         withObservationTracking {
-            _ = model.hoveredWindow
+            _ = model.picker.hoveredWindow
         } onChange: { [weak self] in
             Task { @MainActor in
                 self?.updatePeek()
@@ -169,7 +169,7 @@ final class FlyoutController {
     /// leaving the thumbnail puts everything back.
     private func updatePeek() {
         peekTask?.cancel()
-        guard let id = model.hoveredWindow, let window = model.flyoutWindows.first(where: { $0.id == id }),
+        guard let id = model.picker.hoveredWindow, let window = model.picker.windows.first(where: { $0.id == id }),
               !window.isMinimized, !thumbnails.samples else {
             peekPanel.orderOut(nil)
             return
@@ -177,7 +177,7 @@ final class FlyoutController {
         peekTask = Task { [weak self] in
             try? await Task.sleep(for: Win11.peekDelay)
             guard !Task.isCancelled, let image = await Thumbnails.fullSize(id) else { return }
-            guard !Task.isCancelled, let self, self.model.hoveredWindow == id,
+            guard !Task.isCancelled, let self, self.model.picker.hoveredWindow == id,
                   let main = NSScreen.screens.first else { return }
             // Accessibility frames have a top-left origin on the main display.
             let frame = CGRect(x: window.frame.minX, y: main.frame.height - window.frame.maxY,
