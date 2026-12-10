@@ -64,6 +64,42 @@ func shrinksWindow() {
     #expect(Nudge.shrunk(CGRect(x: 0, y: 1000, width: 800, height: 400), limit: 1032) == nil)
 }
 
+@Test("A window left on an unplugged display counts as stranded; one whose title bar shows does not")
+func findsStrandedWindows() {
+    // The internal display alone, 1512 x 982, menu bar 33 pt, taskbar 60 pt.
+    let areas = [CGRect(x: 0, y: 33, width: 1512, height: 889)]
+    // Where the external display to the right used to be.
+    #expect(Stranded.isStranded(CGRect(x: 1800, y: 200, width: 1200, height: 800), areas: areas))
+    // Above the internal display, where an external one sat on top of it.
+    #expect(Stranded.isStranded(CGRect(x: 100, y: -900, width: 1200, height: 800), areas: areas))
+    // Title bar behind the taskbar, the rest below the display.
+    #expect(Stranded.isStranded(CGRect(x: 100, y: 930, width: 800, height: 600), areas: areas))
+    // Only a sliver of the title bar shows at the right edge.
+    #expect(Stranded.isStranded(CGRect(x: 1490, y: 200, width: 800, height: 600), areas: areas))
+    // On the display, or hanging off it with enough title bar to drag.
+    #expect(!Stranded.isStranded(CGRect(x: 100, y: 33, width: 800, height: 600), areas: areas))
+    #expect(!Stranded.isStranded(CGRect(x: 1400, y: 200, width: 800, height: 600), areas: areas))
+    #expect(!Stranded.isStranded(CGRect(x: -700, y: 200, width: 800, height: 600), areas: areas))
+    // Most of it below the taskbar, but the title bar shows.
+    #expect(!Stranded.isStranded(CGRect(x: 100, y: 900, width: 800, height: 600), areas: areas))
+    // A window on the second display, while both are connected.
+    #expect(!Stranded.isStranded(CGRect(x: 1800, y: 200, width: 1200, height: 800),
+                                 areas: areas + [CGRect(x: 1512, y: 25, width: 2560, height: 1355)]))
+    // No frame read: left alone.
+    #expect(!Stranded.isStranded(.zero, areas: areas))
+}
+
+@Test("A stranded window comes back centered on the display, no larger than it")
+func placesStrandedWindow() {
+    let area = CGRect(x: 0, y: 33, width: 1512, height: 889)
+    #expect(Stranded.placed(CGRect(x: 1800, y: 200, width: 1200, height: 800), in: area)
+            == CGRect(x: 156, y: 77, width: 1200, height: 800))
+    #expect(Stranded.placed(CGRect(x: 1800, y: 0, width: 2560, height: 1400), in: area) == area)
+    let second = CGRect(x: 1512, y: 25, width: 2560, height: 1355)
+    #expect(Stranded.placed(CGRect(x: 0, y: -900, width: 800, height: 600), in: second)
+            == CGRect(x: 2392, y: 402, width: 800, height: 600))
+}
+
 @Test("A window that cannot shrink moves up, but not above the menu bar")
 func movesWindow() {
     let frame = CGRect(x: 100, y: 600, width: 800, height: 500)

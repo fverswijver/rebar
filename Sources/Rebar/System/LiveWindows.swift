@@ -38,6 +38,11 @@ struct ReservedStrip {
 
     static var main: ReservedStrip? { all.first }
 
+    /// Where windows may sit: below the menu bar, above the taskbar.
+    var area: CGRect {
+        CGRect(x: display.minX, y: top, width: display.width, height: max(0, limit - top))
+    }
+
     /// The display as the full-screen rule sees it: where the menu bar
     /// hides, a zoomed window reaches the top edge too.
     var cover: Cover.Display {
@@ -193,12 +198,22 @@ final class LiveWindows: WindowActing {
     func focus(_ window: WindowInfo) {
         let app = NSRunningApplication(processIdentifier: window.pid)
         if app?.isHidden == true { app?.unhide() }
-        scanner.focus(window.id, pid: window.pid) { [weak self] alone in
+        scanner.focus(window.id, pid: window.pid, rescue: Self.rescue) { [weak self] alone in
             Task { @MainActor in
                 if !alone { app?.activate() }
                 self?.scheduleScan()
             }
         }
+    }
+
+    /// Where a window that no display shows is brought back to: the display
+    /// under the pointer, whose taskbar was clicked, else the main one.
+    static var rescue: WindowScanner.Rescue? {
+        let strips = ReservedStrip.all
+        let pointer = NSEvent.mouseLocation
+        let index = NSScreen.screens.firstIndex { NSMouseInRect(pointer, $0.frame, false) } ?? 0
+        guard strips.indices.contains(index) else { return nil }
+        return WindowScanner.Rescue(areas: strips.map(\.area), target: strips[index].area)
     }
 
     func minimize(_ window: WindowInfo) {

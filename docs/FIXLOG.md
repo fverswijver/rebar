@@ -53,3 +53,14 @@ Symptom: on the taskbar the Acira Browser icon and Rebar's own icon on the Start
 Cause: two things. An old icon that fills its whole square (no rounded shape of its own) is shrunk by macOS onto a gray plate; on a dark taskbar the plate disappears and only the smaller art shows. And an icon comes in several sizes whose plates differ (89% of the side at 18 pt, 81% at 128 pt): a view picks the size nearest to what it shows, so a picture from another source (the app's own `.icns` for the Start button, a single 256 px bitmap in the first fix) is not as large as its neighbors.
 Fix: `AppIcons.icon(forApp:)` draws a full-square icon's own art over the plate, cut to the plate's shape, in every size the system's icon comes in. The Start button takes Rebar's icon from the same place as every app icon.
 Rule: Take every app icon from one source, and keep all its sizes. Alpha alone does not show how large an icon looks: measure the live taskbar's pixels.
+
+## 2026-12-10 Window restored off-screen after unplugging a display
+Symptom: after a colleague went from several displays back to the internal
+one, the taskbar listed every window, but a click restored some of them
+where no display showed them, and they could not be seen or moved.
+Cause: macOS moves the windows showing on an unplugged display, but a
+minimized window keeps its old place and comes back there. Rebar
+un-minimized and raised the window without checking where it was.
+Fix: a click that brings a window forward first moves it onto the clicked
+display when no display shows its title bar (S-090).
+Rule: before bringing a window forward, make sure a display shows it.

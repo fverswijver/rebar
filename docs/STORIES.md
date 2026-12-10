@@ -1193,6 +1193,21 @@ Decided: the System page, like Windows 11's Settings > System > About, rather th
 Check: the self-test and the settings-system snapshot, light and dark, pass (2026-12-09); `Rebar --version` on the installed build printed "Rebar Version 0.4.0 (66)".
 Status: done
 
+### S-090 Bring back a window left on an unplugged display
+As the user, I unplug my external displays and click a window in the
+taskbar, and it comes back on the display I am using, where I can see
+and move it.
+Screens: bar-default.png
+Depends: S-010
+Acceptance:
+- [unit] A window counts as stranded when no display shows at least 40 by 12 pt of the top 20 pt of the window, between the menu bar and the taskbar; a window hanging off a display with enough title bar to drag is left where it is.
+- [unit] A stranded window comes back centered on the display, its size kept but no larger than the space between the menu bar and the taskbar.
+- [self] The display it comes back on is the one whose taskbar was clicked (under the pointer), else the main one; the check uses the real displays.
+- [manual] With an external display, minimize a window there, unplug the display, and click the window's app icon or thumbnail: the window comes out of the Dock onto the internal display. The same for a window that was not minimized, should macOS leave it behind.
+Decided: only the window that is clicked moves, when it is clicked; nothing moves when a display is unplugged, so windows never jump around unasked. Windows are asked again twice, a quarter of a second apart, since an app may ignore a move while the window comes out of the Dock.
+Check: [unit] and the self-test pass (2026-12-10). Needs a person: a tester with an external display tries the manual step.
+Status: doing
+
 ## M11 Menus drawn like Windows 11
 
 Chosen by the user on 2026-12-09 from mockups: the jump menu becomes a
