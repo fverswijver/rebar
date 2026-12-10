@@ -1376,7 +1376,8 @@ UX:
 - States: dimmed while transparency effects are off
 - Words: label "Strength", values "0%" to "100%"; hover help "How much of the windows behind or the wallpaper shows through"
 - Access: a standard slider; VoiceOver "Strength, 50%"
-Status: todo
+Check: [unit], the self-test, and the settings, bar-mica-strong, and bar-acrylic-strong snapshots, light and dark, pass (2026-12-10); Acrylic at 50% is still pixel for pixel the look from before S-086. Each type's gray and its opacity at 0%, 50%, and 100% live in RebarKit (`TransparencyKind.tint`), where the contrast test checks the worst background: white behind a dark tint, black behind a light one. That keeps 100% at a 68% tint in dark and 53% in light, so the dark look changes less than the light one. Acrylic's snapshot at 100% shows little, since the screen behind it is plain. Needs a person: drag the slider with Mica and with Acrylic over real windows and wallpaper.
+Status: doing
 
 ### S-089 See a new wallpaper in Mica after changing it
 As the user, I change my wallpaper, or switch to a Space with another

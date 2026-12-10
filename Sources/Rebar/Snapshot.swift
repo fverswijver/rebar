@@ -17,6 +17,8 @@ enum Snapshot {
         case barDefault = "bar-default"
         case barSolid = "bar-solid"
         case barMica = "bar-mica"
+        case barMicaStrong = "bar-mica-strong"
+        case barAcrylicStrong = "bar-acrylic-strong"
         case barActive = "bar-active"
         case barLaunching = "bar-launching"
         case barCrowded = "bar-crowded"
@@ -160,12 +162,14 @@ enum Snapshot {
                     // Transparency effects off on the -solid pages only (S-086).
                     TaskbarSettings.shared.transparency = .standard
                     TaskbarSettings.shared.transparency.isOn = ![.barSolid, .startSolid, .barMenuSolid].contains(page)
-                    if [.barMica, .startMica, .barMenuMica].contains(page) { TaskbarSettings.shared.transparency.kind = .mica }
+                    if [.barMica, .barMicaStrong, .startMica, .barMenuMica].contains(page) { TaskbarSettings.shared.transparency.kind = .mica }
+                    // Strength at 100% (S-088).
+                    if [.barMicaStrong, .barAcrylicStrong].contains(page) { TaskbarSettings.shared.transparency.strength = 1 }
                     switch page {
                     case .barEmpty:
                         pinned.forEach(model.unpin)
                         model.apply(windows: [], active: nil)
-                    case .barDefault, .barSolid, .barMica:
+                    case .barDefault, .barSolid, .barMica, .barMicaStrong, .barAcrylicStrong:
                         model.apply(windows: SeedData.windows, active: nil)
                     case .barActive:
                         model.apply(windows: SeedData.windows, active: SeedData.safari)

@@ -221,22 +221,18 @@ enum Win11 {
     static let motion = Animation.easeOut(duration: 0.15)
     static let pulse = Animation.easeInOut(duration: 0.6).repeatForever(autoreverses: true)
 
-    static func barTint(_ scheme: ColorScheme) -> Color {
-        scheme == .dark ? Color(white: 0.11).opacity(0.82) : Color(white: 0.95).opacity(0.82)
-    }
-
     /// Every surface with transparency effects off, or with the Mac's Reduce
     /// transparency on: Windows 11's solid taskbar colors, nothing behind shows.
     static func surfaceSolid(_ scheme: ColorScheme) -> Color {
         scheme == .dark ? Color(white: 0.11) : Color(white: 0.95)
     }
 
-    /// The tint over a transparency effect, per type (S-086).
-    static func surfaceTint(_ kind: TransparencyKind, _ scheme: ColorScheme) -> Color {
-        switch kind {
-        case .acrylic: barTint(scheme)
-        case .mica: scheme == .dark ? Color(white: 0.125).opacity(0.80) : Color(white: 0.953).opacity(0.70)
-        }
+    /// The tint over a transparency effect, per type, at a Strength (S-086,
+    /// S-088). Its gray and opacities are `TransparencyKind.tint` in RebarKit,
+    /// where a unit test keeps text readable at every Strength.
+    static func surfaceTint(_ kind: TransparencyKind, _ scheme: ColorScheme, strength: Double) -> Color {
+        let tint = kind.tint(dark: scheme == .dark)
+        return Color(white: tint.gray).opacity(tint.opacity(strength: strength))
     }
 
     /// Mica: the wallpaper is read at most this many pixels wide, drawn at

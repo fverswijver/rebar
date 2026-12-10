@@ -3,7 +3,7 @@ import RebarKit
 import SwiftUI
 
 /// What each transparency type is called and how it draws. A new type adds
-/// its case here, its tint in `Win11.surfaceTint`, and one view below.
+/// its case here, its tint in `TransparencyKind.tint` (RebarKit), and one view below.
 extension TransparencyKind: Identifiable {
     public var id: String { rawValue }
 
@@ -45,7 +45,7 @@ private struct AcrylicMaterial: View {
     var body: some View {
         ZStack {
             BehindWindowBlur()
-            Win11.surfaceTint(.acrylic, scheme)
+            Win11.surfaceTint(.acrylic, scheme, strength: TaskbarSettings.shared.transparency.strength)
         }
     }
 }
@@ -59,7 +59,7 @@ private struct MicaMaterial: View {
         ZStack {
             // Read here, so a newly made wallpaper redraws the surface.
             WallpaperPart(pictures: Wallpapers.shared.pictures)
-            Win11.surfaceTint(.mica, scheme)
+            Win11.surfaceTint(.mica, scheme, strength: TaskbarSettings.shared.transparency.strength)
         }
     }
 }
