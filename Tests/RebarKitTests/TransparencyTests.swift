@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 import Testing
 @testable import RebarKit
 
@@ -82,4 +83,58 @@ func wallpaperPart() {
     let second = CGRect(x: 1440, y: 0, width: 1440, height: 900)
     #expect(WallpaperLayout.part(of: CGRect(x: 1440, y: 0, width: 720, height: 60), on: second)
             == CGRect(x: 0, y: 0, width: 0.5, height: 60.0 / 900))
+}
+
+@Test("Strength starts at 50%, each type's own look, and is kept per type")
+func strengthPerType() {
+    var transparency = Transparency.standard
+    #expect(transparency.strength == 0.5)
+    transparency.strength = 0.8
+    transparency.kind = .mica
+    #expect(transparency.strength == 0.5)
+    transparency.strength = 0.2
+    transparency.kind = .acrylic
+    #expect(transparency.strength == 0.8)
+    // Saved and read back by type name; values outside 0...1 are kept inside.
+    let saved = Transparency(saved: true, kind: "mica", strengths: transparency.savedStrengths.merging(["frosted": 0.3]) { a, _ in a })
+    #expect(saved.strengths == [.acrylic: 0.8, .mica: 0.2])
+    #expect(Transparency(saved: true, kind: "acrylic", strengths: ["acrylic": 4]).strength == 1)
+}
+
+@Test("At 50% Acrylic is Rebar's look before Strength: an 82% tint")
+func acrylicStandard() {
+    #expect(TransparencyKind.acrylic.tint(dark: true).opacity(strength: 0.5) == 0.82)
+    #expect(TransparencyKind.acrylic.tint(dark: false).opacity(strength: 0.5) == 0.82)
+    #expect(TransparencyKind.acrylic.tint(dark: true).gray == 0.11)
+    #expect(TransparencyKind.acrylic.tint(dark: false).gray == 0.95)
+}
+
+@Test("More strength means a thinner tint; 0% is almost solid")
+func strengthLowersTint() {
+    for kind in TransparencyKind.allCases {
+        for dark in [false, true] {
+            let tint = kind.tint(dark: dark)
+            let steps = stride(from: 0.0, through: 1.0, by: 0.05).map(tint.opacity(strength:))
+            #expect(zip(steps, steps.dropFirst()).allSatisfy { $0 > $1 }, "\(kind) dark \(dark)")
+            #expect(tint.opacity(strength: 0) == SurfaceTint.most && SurfaceTint.most >= 0.95)
+            #expect(tint.opacity(strength: 1) == tint.least)
+        }
+    }
+}
+
+@Test("At 100%, text keeps a 4.5:1 contrast over a white or black background")
+func strengthKeepsContrast() {
+    // Text is .primary: black (light) or white (dark) at 85%, as macOS's label color.
+    func luminance(_ gray: Double) -> Double { gray <= 0.04045 ? gray / 12.92 : pow((gray + 0.055) / 1.055, 2.4) }
+    for kind in TransparencyKind.allCases {
+        for dark in [false, true] {
+            let tint = kind.tint(dark: dark), opacity = tint.opacity(strength: 1)
+            // The worst background: white behind a dark tint, black behind a light one.
+            let surface = tint.gray * opacity + (dark ? 1 : 0) * (1 - opacity)
+            let text = (dark ? 1 : 0) * 0.85 + surface * 0.15
+            let (a, b) = (luminance(text), luminance(surface))
+            let contrast = (max(a, b) + 0.05) / (min(a, b) + 0.05)
+            #expect(contrast >= 4.5, "\(kind) dark \(dark): \(contrast)")
+        }
+    }
 }

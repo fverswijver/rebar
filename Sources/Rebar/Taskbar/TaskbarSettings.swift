@@ -83,6 +83,7 @@ final class TaskbarSettings {
         didSet {
             defaults.set(transparency.isOn, forKey: "look.transparency")
             defaults.set(transparency.kind.rawValue, forKey: "look.transparencyKind")
+            defaults.set(transparency.savedStrengths, forKey: "look.strengths")
         }
     }
 
@@ -162,7 +163,8 @@ final class TaskbarSettings {
         iconLift = Self.liftRange.contains(lift) ? lift : Self.defaultLift
         appearance = BarAppearance(rawValue: defaults.string(forKey: "taskbar.appearance") ?? "") ?? .system
         transparency = Transparency(saved: defaults.object(forKey: "look.transparency") as? Bool,
-                                    kind: defaults.string(forKey: "look.transparencyKind"))
+                                    kind: defaults.string(forKey: "look.transparencyKind"),
+                                    strengths: defaults.dictionary(forKey: "look.strengths") as? [String: Double] ?? [:])
         quitOnLastWindow = defaults.object(forKey: "apps.quitOnLastWindow") as? Bool ?? true
         keepRunning = defaults.stringArray(forKey: "apps.keepRunning") ?? ["com.apple.finder"]
         hideDock = defaults.bool(forKey: "system.hideDock")

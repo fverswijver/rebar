@@ -12,6 +12,44 @@ public enum TransparencyKind: String, CaseIterable, Sendable {
     case mica
 
     public static let standard: TransparencyKind = .acrylic
+
+    /// The tint over this type, in a light or dark appearance (S-088). The
+    /// app draws it through `Win11.surfaceTint`.
+    public func tint(dark: Bool) -> SurfaceTint {
+        switch self {
+        case .acrylic: dark ? SurfaceTint(gray: 0.11, standard: 0.82, least: 0.68) : SurfaceTint(gray: 0.95, standard: 0.82, least: 0.53)
+        case .mica: dark ? SurfaceTint(gray: 0.125, standard: 0.80, least: 0.69) : SurfaceTint(gray: 0.953, standard: 0.70, least: 0.53)
+        }
+    }
+}
+
+/// A gray laid over a transparency effect. Strength sets how opaque it is:
+/// almost solid at 0%, the type's own look at 50% (Windows 11's, or Rebar's
+/// look before Strength for Acrylic), and at 100% the least that keeps
+/// text readable (4.5:1) over a white or black background.
+public struct SurfaceTint: Equatable, Sendable {
+    /// The gray, from black (0) to white (1).
+    public let gray: Double
+    /// The opacity at 50%.
+    public let standard: Double
+    /// The opacity at 100%.
+    public let least: Double
+    /// The opacity at 0%: almost solid, so only a hint shows through.
+    public static let most = 0.97
+
+    public init(gray: Double, standard: Double, least: Double) {
+        self.gray = gray
+        self.standard = standard
+        self.least = least
+    }
+
+    /// The opacity at `strength` (0 to 1). Strength changes only this; the blur stays.
+    public func opacity(strength: Double) -> Double {
+        let strength = min(max(strength, 0), 1)
+        return strength <= 0.5
+            ? Self.most + (standard - Self.most) * strength / 0.5
+            : standard + (least - standard) * (strength - 0.5) / 0.5
+    }
 }
 
 /// How every Rebar surface is drawn: solid, or with one transparency effect.
@@ -24,21 +62,44 @@ public enum SurfaceLook: Equatable, Sendable {
 public struct Transparency: Equatable, Sendable {
     public var isOn: Bool
     public var kind: TransparencyKind
+    /// How much shows through, 0 to 1, per type (S-088): switching types
+    /// brings back the value last set for that type.
+    public var strengths: [TransparencyKind: Double]
+
+    /// 50%: each type's own look.
+    public static let standardStrength = 0.5
+
+    /// The strength of the chosen type.
+    public var strength: Double {
+        get { strengths[kind] ?? Self.standardStrength }
+        set { strengths[kind] = min(max(newValue, 0), 1) }
+    }
 
     /// On, with Acrylic: the look Rebar had before the choice existed.
     public static let standard = Transparency(isOn: true, kind: .standard)
 
-    public init(isOn: Bool, kind: TransparencyKind) {
+    public init(isOn: Bool, kind: TransparencyKind, strengths: [TransparencyKind: Double] = [:]) {
         self.isOn = isOn
         self.kind = kind
+        self.strengths = strengths
     }
 
     /// From what was saved. Nothing saved (a fresh install, or a copy
     /// updated from a build without the choice) gives the standard look; a
     /// type this build does not know gives the standard type.
-    public init(saved isOn: Bool?, kind: String?) {
+    public init(saved isOn: Bool?, kind: String?, strengths saved: [String: Double] = [:]) {
         self.isOn = isOn ?? Self.standard.isOn
         self.kind = kind.flatMap(TransparencyKind.init(rawValue:)) ?? .standard
+        var strengths: [TransparencyKind: Double] = [:]
+        for (name, value) in saved {
+            if let kind = TransparencyKind(rawValue: name) { strengths[kind] = min(max(value, 0), 1) }
+        }
+        self.strengths = strengths
+    }
+
+    /// The strengths to save, by type name.
+    public var savedStrengths: [String: Double] {
+        Dictionary(uniqueKeysWithValues: strengths.map { ($0.key.rawValue, $0.value) })
     }
 
     /// The Mac's Reduce transparency makes every surface solid, whatever the switch says.

@@ -111,6 +111,10 @@ private struct TaskbarPage: View {
                     }
                 }
                 .disabled(!settings.transparency.isOn)
+                SettingsSlider(title: "Strength", value: $settings.transparency.strength, range: 0...1, step: nil,
+                               shows: "\(Int((settings.transparency.strength * 100).rounded()))%",
+                               help: "How much of the windows behind or the wallpaper shows through")
+                    .disabled(!settings.transparency.isOn)
             } header: {
                 Text("Transparency")
             } footer: {

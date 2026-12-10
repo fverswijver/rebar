@@ -47,7 +47,10 @@ enum SelfTest {
             check("the taskbar starts at the saved Size", panel?.frame.height == 66, "\(panel?.frame.height ?? 0)")
             check("the taskbar starts with the saved Appearance", panel?.appearance?.name == .darkAqua)
             check("Transparency effects off and Mica are kept after a restart, and the taskbar starts solid",
-                  TaskbarSettings.shared.transparency == Transparency(isOn: false, kind: .mica) && !hasBlur(panel) && wallpaperPart(panel) == nil)
+                  !TaskbarSettings.shared.transparency.isOn && TaskbarSettings.shared.transparency.kind == .mica
+                  && !hasBlur(panel) && wallpaperPart(panel) == nil)
+            check("each type's Strength is kept after a restart",
+                  TaskbarSettings.shared.transparency.strengths == [.mica: 0.9, .acrylic: 0.25], "\(TaskbarSettings.shared.transparency.strengths)")
             print(failures == 0 ? "SELFTEST PASS \(count) checks" : "SELFTEST FAIL \(failures) of \(count) checks")
             finish(code: failures == 0 ? 0 : 1)
             return
@@ -987,6 +990,21 @@ enum SelfTest {
                   && Wallpapers.shared.made == made, "\(Wallpapers.shared.made)")
         }
         check("Mica is saved", settings.defaults.string(forKey: "look.transparencyKind") == "mica")
+
+        // S-088 Strength, per type.
+        check("Strength starts at 50% for each type", settings.transparency.strength == 0.5
+              && settings.transparency.strengths.isEmpty)
+        settings.transparency.strength = 0.9
+        settings.transparency.kind = .acrylic
+        check("Acrylic keeps its own Strength when Mica's changes", settings.transparency.strength == 0.5)
+        settings.transparency.strength = 0.25
+        settings.transparency.kind = .mica
+        check("switching back to Mica brings back its Strength", settings.transparency.strength == 0.9)
+        check("both Strengths are saved", settings.defaults.dictionary(forKey: "look.strengths") as? [String: Double]
+              == ["mica": 0.9, "acrylic": 0.25], "\(settings.defaults.dictionary(forKey: "look.strengths") ?? [:])")
+        check("Strength changes only the tint, and a stronger one is thinner",
+              Win11.surfaceTint(.mica, .dark, strength: 0.9) != Win11.surfaceTint(.mica, .dark, strength: 0.5)
+              && TransparencyKind.mica.tint(dark: true).opacity(strength: 0.9) < TransparencyKind.mica.tint(dark: true).opacity(strength: 0.5))
         settings.transparency.isOn = false
         menus.close()
     }
