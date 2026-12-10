@@ -91,7 +91,7 @@ struct TaskbarView: View {
             }
             Win11.barEdge(scheme).frame(height: Win11.edge)
         }
-        .onTapGesture { model.closeFlyout() }
+        .onTapGesture { model.picker.close() }
         // Empty taskbar space, and the Start button, open the taskbar menu (S-081).
         .rebarMenu(menus) { _, bar, point in menus.open(.taskbar(display), centeredOn: point.x, above: bar) }
     }
@@ -126,10 +126,10 @@ struct AppIconCell: View {
         .overlay(alignment: .bottom) { indicator }
         .onHover { inside in
             hovering = inside
-            model.hover(entry, on: display, inside)
+            model.picker.hover(entry, on: display, inside)
         }
         .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).midX } action: { middle in
-            model.setAnchor(middle, for: entry.id, on: display)
+            model.picker.setAnchor(middle, for: entry.id, on: display)
         }
         // A running app shows its thumbnails instead of a tooltip, as on Windows 11.
         .help(entry.isRunning ? "" : name)
