@@ -72,7 +72,16 @@ Plan: 1. add `Picker` and make the model's picker methods forward to it.
 and `App.swift` to `model.picker`. 3. move `SelfTest` and `Snapshot`, then
 delete the forwards. About 9 files in all.
 
-## One overlay at a time, written four ways  [Strong]
+## One overlay at a time, written four ways  [Strong, done]
+
+Done on 2026-12-10: pair checks first (6395ee1, 4 of 260 failed against
+the old code), then `Overlays` (012585b). The interface ended up smaller
+than sketched below: it keeps no `open` state of its own, but asks each
+registered overlay, so it cannot drift from them. The picker's old
+`willOpen` (start taking pictures on hover) is now `willHover`, and
+`StartController` no longer needs the widget store. Behavior that changed,
+all toward the rule: the picker now closes an open widget popup, and the
+picker and Start now close an open menu.
 
 Files: Sources/Rebar/App.swift, Start/StartController.swift,
 Menus/MenuController.swift, Widgets/WidgetStore.swift,
