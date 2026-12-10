@@ -138,3 +138,23 @@ func strengthKeepsContrast() {
         }
     }
 }
+
+@Test("Only displays whose wallpaper changed, and new ones, are made again")
+func wallpaperChanges() {
+    let before: [UInt32: String] = [1: "a", 2: "b", 3: "c"]
+    #expect(WallpaperWatch.changed(from: before, to: before).isEmpty)
+    #expect(WallpaperWatch.changed(from: before, to: [1: "a", 2: "B", 3: "c"]) == [2])
+    #expect(WallpaperWatch.changed(from: before, to: [1: "a", 2: "b", 3: "c", 4: "d"]) == [4])
+    #expect(WallpaperWatch.changed(from: before, to: [1: "a"]).isEmpty)
+    #expect(WallpaperWatch.checkEvery <= 1 && WallpaperWatch.refreshEvery <= 60)
+}
+
+@Test("A wallpaper capture leaves out every window above the desktop level")
+func wallpaperCaptureLeavesOutWindows() {
+    // Levels as macOS reports them: the wallpaper sits below the desktop level.
+    let desktop = -2_147_483_623
+    #expect(!WallpaperWatch.leavesOut(layer: -2_147_483_624, desktopLevel: desktop)) // the wallpaper
+    #expect(WallpaperWatch.leavesOut(layer: -2_147_483_603, desktopLevel: desktop))  // desktop icons
+    #expect(WallpaperWatch.leavesOut(layer: 0, desktopLevel: desktop))               // app windows
+    #expect(WallpaperWatch.leavesOut(layer: 24, desktopLevel: desktop))              // the menu bar
+}
