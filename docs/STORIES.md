@@ -971,7 +971,7 @@ with: each browser profile has its own app icon, can be pinned, and opens
 new windows in that profile.
 
 What the probe in `Rebar --windows` found (2026-12-08):
-- Chromium browsers (Edge, Chrome, Brave, Vivaldi, Arc; `BrowserProfiles`)
+- Chromium browsers (Edge, Chrome, Brave, Vivaldi, Arc, Helium; `BrowserProfiles`)
   run every profile in one process, so all their windows share one bundle ID.
 - Window titles hold only the page title ("New Tab"), never the profile.
 - Each window's toolbar has a profile button, readable through
@@ -1004,7 +1004,7 @@ Acceptance:
 - [self] A profile icon's thumbnail picker lists only that profile's windows, and Command-click cycles only them.
 - [unit] Profile icons can be dragged and keep their place like any app icon, and secondary taskbars split profiles the same way.
 - [manual] With Edge's Work and Personal windows open, the taskbar shows two Edge icons, and `Rebar --windows` names each window's profile.
-Check: [unit], the self-test, and bar-profiles pass (2026-12-08). The profile button is found by its view class (`EdgeAvatarToolbarButton`, Chromium's `AvatarToolbarButton`), not by its words. The English Edge toolbar is recorded; the Dutch Edge and Chrome toolbars are built from it and from Chromium's class names, not recorded. On the user's Mac, `Rebar --windows` reads "Work Profile" and "Personal Profile" and the running Rebar shows two Edge icons. Until S-072, "Pin to taskbar" on a profile icon pins the browser itself. Needs a person: look at the two Edge icons and use them.
+Check: [unit], the self-test, and bar-profiles pass (2026-12-08). The profile button is found by its view class (`EdgeAvatarToolbarButton`, Chromium's `AvatarToolbarButton`), not by its words. The English Edge toolbar is recorded; the Dutch Edge and Chrome toolbars are built from it and from Chromium's class names, not recorded. On the user's Mac, `Rebar --windows` reads "Work Profile" and "Personal Profile" and the running Rebar shows two Edge icons. Until S-072, "Pin to taskbar" on a profile icon pins the browser itself. Needs a person: look at the two Edge icons and use them. Helium (`net.imput.helium`, 2026-12-10): its windows carry Chromium's `AvatarToolbarButton`, and `Rebar --windows` reads "Personal" from one; its profile picker window has no toolbar and stays on Helium's own icon.
 Status: done
 
 ### S-069 Tell profile icons apart
