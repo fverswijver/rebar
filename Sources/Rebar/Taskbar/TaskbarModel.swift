@@ -19,55 +19,47 @@ final class TaskbarModel {
     @ObservationIgnored var actions: WindowActing?
     @ObservationIgnored var showPermissions: () -> Void = {}
     @ObservationIgnored var showSettings: () -> Void = {}
-    /// True while a Rebar menu is open: hovering an app icon then opens no thumbnail picker.
-    @ObservationIgnored var isMenuOpen: () -> Bool = { false }
     /// Shows, minimizes, and closes Rebar's own windows; `actions` does the same for every other app.
     @ObservationIgnored var ownActions: WindowActing?
-    /// Called when the pointer comes onto a running app's icon, before its picker opens.
-    @ObservationIgnored var willShowPicker: ([WindowInfo]) -> Void = { _ in }
     /// Every window now known, for dropping pictures of closed ones.
     var windowIDs: Set<UInt32> { Set((windows + ownWindows).map(\.id)) }
 
     /// False while Accessibility is not allowed: the taskbar then says so,
     /// because it cannot see or switch any window.
     var canSeeWindows = true
-    /// The thumbnail picker, when it is open.
-    private(set) var flyout: Flyout?
-    /// The thumbnail the pointer rests on, for Peek and middle-click.
-    var hoveredWindow: UInt32?
-    /// Where each app icon sits in its taskbar: the middle of the cell, from the taskbar's left edge.
-    @ObservationIgnored private var anchors: [String: CGFloat] = [:]
-    @ObservationIgnored private var hoveredCell: String?
-    @ObservationIgnored private var hoveredEntry: AppEntry?
-    @ObservationIgnored private var pointerInFlyout = false
-    @ObservationIgnored private var hoverTask: Task<Void, Never>?
-
-    struct Flyout: Equatable {
-        var display: UInt32
-        /// The app icon's id: its app, or its browser profile.
-        var iconID: String
-        var anchor: CGFloat
-        /// Opened by a click: stays until a window is picked, Escape, or a click elsewhere.
-        var isPinned: Bool
-    }
-
-    /// The windows the open picker shows.
-    var flyoutWindows: [WindowInfo] {
-        guard let flyout else { return [] }
-        return entries(on: flyout.display).first { $0.id == flyout.iconID }?.windows ?? []
-    }
+    /// The thumbnail picker. It finds its app icon's windows in `entries(on:)`.
+    let picker = ThumbnailPicker()
 
     /// The app icons of one display's taskbar.
     func entries(on display: UInt32) -> [AppEntry] {
         display == mainDisplay ? entries : secondary[display] ?? []
     }
 
-    private func key(_ display: UInt32, _ iconID: String) -> String { "\(display)/\(iconID)" }
+    // MARK: - Forwards to the picker, until every caller uses `picker`
 
-    /// Tells the model where an app icon sits in its taskbar.
-    func setAnchor(_ middle: CGFloat, for iconID: String, on display: UInt32) {
-        anchors[key(display, iconID)] = middle
+    typealias Flyout = ThumbnailPicker.Flyout
+    var flyout: Flyout? { picker.open }
+    var flyoutWindows: [WindowInfo] { picker.windows }
+    var hoveredWindow: UInt32? {
+        get { picker.hoveredWindow }
+        set { picker.hoveredWindow = newValue }
     }
+    var willShowPicker: ([WindowInfo]) -> Void {
+        get { picker.willOpen }
+        set { picker.willOpen = newValue }
+    }
+    var isMenuOpen: () -> Bool {
+        get { { [picker] in !picker.mayOpen() } }
+        set { picker.mayOpen = { !newValue() } }
+    }
+    func setAnchor(_ middle: CGFloat, for iconID: String, on display: UInt32) {
+        picker.setAnchor(middle, for: iconID, on: display)
+    }
+    func closeFlyout() { picker.close() }
+    func hover(_ entry: AppEntry, on display: UInt32? = nil, _ inside: Bool) {
+        picker.hover(entry, on: display ?? mainDisplay, inside)
+    }
+    func hoverFlyout(_ inside: Bool) { picker.hoverPicker(inside) }
 
     private let pins: PinStore
     private var windows: [WindowInfo] = []
@@ -96,6 +88,7 @@ final class TaskbarModel {
     init(pins: PinStore) {
         self.pins = pins
         pinned = pins.load()
+        picker.entries = { [weak self] display in self?.entries(on: display) ?? [] }
         rebuild()
     }
 
@@ -158,8 +151,7 @@ final class TaskbarModel {
                                                           windows: windows, activeBundleID: active)
         }
         if others != secondary { secondary = others }
-        // The picker closes when its app has no windows left.
-        if flyout != nil, flyoutWindows.isEmpty { closeFlyout() }
+        picker.closeIfEmpty()
     }
 
     // MARK: - Browser profiles
@@ -238,12 +230,7 @@ final class TaskbarModel {
         case .restore(let id):
             if let window = entry.windows.first(where: { $0.id == id }) { acting(window.bundleID)?.restore(window) }
         case .openPicker:
-            hoverTask?.cancel()
-            if flyout?.iconID == entry.id, flyout?.display == display, flyout?.isPinned == true {
-                closeFlyout()
-            } else {
-                flyout = Flyout(display: display, iconID: entry.id, anchor: anchors[key(display, entry.id)] ?? 0, isPinned: true)
-            }
+            picker.toggle(entry, on: display)
         }
     }
 
@@ -267,9 +254,9 @@ final class TaskbarModel {
 
     /// Middle-click on an app icon opens a new window; on a thumbnail it closes that window.
     func middleClick() {
-        if let id = hoveredWindow, let window = flyoutWindows.first(where: { $0.id == id }) {
+        if let id = picker.hoveredWindow, let window = picker.windows.first(where: { $0.id == id }) {
             close(window)
-        } else if let entry = hoveredEntry, entry.isRunning {
+        } else if let entry = picker.hoveredEntry, entry.isRunning {
             closeFlyout()
             acting(entry.bundleID)?.newWindow(of: entry)
         }
@@ -356,55 +343,8 @@ final class TaskbarModel {
     }
 
     func close(_ window: WindowInfo) {
-        if hoveredWindow == window.id { hoveredWindow = nil }
+        if picker.hoveredWindow == window.id { picker.hoveredWindow = nil }
         acting(window.bundleID)?.close(window)
-    }
-
-    func closeFlyout() {
-        hoverTask?.cancel()
-        hoveredWindow = nil
-        if flyout != nil { flyout = nil }
-    }
-
-    /// The pointer came onto or left an app icon.
-    func hover(_ entry: AppEntry, on display: UInt32? = nil, _ inside: Bool) {
-        let display = display ?? mainDisplay
-        let cell = key(display, entry.id)
-        if inside {
-            hoveredCell = cell
-            hoveredEntry = entry
-            guard entry.isRunning, flyout?.isPinned != true, !isMenuOpen() else { return }
-            willShowPicker(entry.windows)
-            hoverTask?.cancel()
-            // With a picker already showing, the next app's picker opens at once.
-            let wait = flyout == nil ? Win11.hoverDelay : .zero
-            hoverTask = Task {
-                try? await Task.sleep(for: wait)
-                guard !Task.isCancelled, hoveredCell == cell else { return }
-                flyout = Flyout(display: display, iconID: entry.id, anchor: anchors[key(display, entry.id)] ?? 0, isPinned: false)
-            }
-        } else if hoveredCell == cell {
-            hoveredCell = nil
-            hoveredEntry = nil
-            leave()
-        }
-    }
-
-    /// The pointer came onto or left the picker.
-    func hoverFlyout(_ inside: Bool) {
-        pointerInFlyout = inside
-        if inside { hoverTask?.cancel() } else { leave() }
-    }
-
-    /// A hover picker closes shortly after the pointer has left both the app icon and the picker.
-    private func leave() {
-        guard flyout?.isPinned != true else { return }
-        hoverTask?.cancel()
-        hoverTask = Task {
-            try? await Task.sleep(for: Win11.leaveDelay)
-            guard !Task.isCancelled, hoveredCell == nil, !pointerInFlyout else { return }
-            closeFlyout()
-        }
     }
 
     /// Brings an app forward by its bundle id, as the Media widget's player icon does:
