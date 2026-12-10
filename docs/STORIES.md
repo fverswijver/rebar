@@ -1333,7 +1333,8 @@ UX:
 - Access: a standard switch and pop-up button; VoiceOver "Transparency effects, on, switch" and "Type, Acrylic, pop-up button"
 Notes: the site's working taskbar keeps its blur; its copy names Transparency effects among the settings.
 Check: [unit], the self-test, and the settings, bar-default, bar-solid, start-default, start-solid, bar-menu, and bar-menu-solid snapshots, light and dark, pass (2026-12-10). With Acrylic, bar-default, start-default, bar-menu, flyout-many, and calendar-popup are pixel for pixel the shots taken before the change. Every surface draws through one `SurfaceBackground` (`UI/Transparency.swift`); the menus, the thumbnail picker, and widget popups now also turn solid with the Mac's Reduce transparency, which before only the taskbar and Start did. Needs a person: turn the switch off and on with Start and a menu open, and see the footer with Reduce transparency on.
-Status: doing
+Confirmed: the user tried transparency effects on their Mac and said they work (2026-12-10).
+Status: done
 
 ### S-087 Choose Mica to see the wallpaper through the taskbar
 As the user, with transparency effects on, I pick "Mica" in the Type menu,
@@ -1357,7 +1358,8 @@ UX:
 Notes: the snapshot and the self-test use a sample wallpaper from `SeedData`, never the user's.
 Check: [unit], the self-test, and the bar-mica, start-mica, and bar-menu-mica snapshots, light and dark, pass (2026-12-10); Acrylic's snapshots are still pixel for pixel the shots from before S-086. `Wallpapers` (`UI/Wallpapers.swift`) draws each display's wallpaper at an eighth of the display's size, blurs it, and softens its color, once per display and off the main thread; each surface shows its part through a layer's `contentsRect`, moved when its window moves. Start and the thumbnail picker rise a few points as they open; the wallpaper follows at the end of the rise. Not measured: `Rebar --perf start` and `--perf menu` with Mica, which need the running copy switched to Mica. Needs a person: a real wallpaper on each display, and a moving one.
 Changed 2026-12-10 with S-089: on the user's Mac, macOS reports the default still picture for every display, whatever moving wallpaper is set, so with Screen Recording allowed Rebar now captures each display with every window above the desktop level left out, which is the wallpaper as shown. The file is read only without Screen Recording.
-Status: doing
+Confirmed: the user tried transparency effects on their Mac and said they work (2026-12-10).
+Status: done
 
 ### S-088 Set how strongly transparency shows through
 As the user, with transparency effects on, I drag the "Strength" slider,
@@ -1379,7 +1381,8 @@ UX:
 - Access: a standard slider; VoiceOver "Strength, 50%"
 Check: [unit], the self-test, and the settings, bar-mica-strong, and bar-acrylic-strong snapshots, light and dark, pass (2026-12-10); Acrylic at 50% is still pixel for pixel the look from before S-086. Each type's gray and its opacity at 0%, 50%, and 100% live in RebarKit (`TransparencyKind.tint`), where the contrast test checks the worst background: white behind a dark tint, black behind a light one. That keeps 100% at a 68% tint in dark and 53% in light, so the dark look changes less than the light one. Acrylic's snapshot at 100% shows little, since the screen behind it is plain. Needs a person: drag the slider with Mica and with Acrylic over real windows and wallpaper.
 Changed 2026-12-10 after the user tried it: Acrylic at 100% was barely different from 50%. The system blur under Acrylic has its own fill (84% white or dark) and Strength never touched it, and 100% stopped where text keeps 4.5:1 over any background (a 68% tint in dark). The user wants 100% nearly see-through and blurred, so 100% now drops that fill and thins Rebar's tint to 12%, for Mica too; text over a busy or very bright background can be hard to read there, which is the user's choice. 50% and below are unchanged, pixel for pixel. The Acrylic snapshots now show a busy sample window behind the taskbar and Start, taken from the screen, since a capture of the window alone blurs nothing. `BlurView` finds the fill by the names macOS gives its layers ("fill", "tone"); should those change, Acrylic keeps macOS's own fill at every Strength, and the self-test's "drops the material's own fill" check fails.
-Status: doing
+Confirmed: the user tried transparency effects on their Mac and said they work (2026-12-10).
+Status: done
 
 ### S-089 See a new wallpaper in Mica after changing it
 As the user, I change my wallpaper, or switch to a Space with another
@@ -1392,7 +1395,8 @@ Acceptance:
 - [manual] A wallpaper that changes with the time of day or with light and dark follows the picture macOS shows, within a minute of the change.
 - [manual] Changing a display's resolution or arrangement keeps the right strip of the wallpaper under each taskbar.
 Check: [unit] and the self-test pass (2026-12-10), and Acrylic's snapshots still match the shots from before S-086. While Mica is in use, `Wallpapers` compares each display's wallpaper file, placement, size, appearance, and when System Settings last set a wallpaper every second, and makes again only the displays that changed; a Space switch or a display change makes every display again once it has settled, and every display is read again each minute for moving and dynamic wallpapers. A new picture fades in over 0.4 s. With Mica not in use nothing is read or captured. Tried on the user's Mac outside the app: a capture of each of the three displays with every window above the desktop level left out gave the moving wallpaper's current picture, with no windows, menu bar, or desktop icons, in 40 ms plus the capture. Needs a person: change the wallpaper, switch to a Space with another one, wait for a moving one to change, and rearrange the displays; also whether the Screen Recording indicator shows at each minute's capture.
-Status: doing
+Confirmed: the user tried transparency effects on their Mac and said they work (2026-12-10).
+Status: done
 
 ## Dropped
 - Accounts, sync, sharing, analytics, onboarding tour: one user, one Mac.
