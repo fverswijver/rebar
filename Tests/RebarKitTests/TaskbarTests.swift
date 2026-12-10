@@ -248,6 +248,7 @@ func knowsProfileBrowsers() {
     #expect(BrowserProfiles.hasProfiles("com.microsoft.edgemac"))
     #expect(BrowserProfiles.hasProfiles("com.microsoft.edgemac.Beta"))
     #expect(BrowserProfiles.hasProfiles("com.google.Chrome.canary"))
+    #expect(BrowserProfiles.hasProfiles("net.imput.helium"))
     #expect(!BrowserProfiles.hasProfiles("com.apple.Safari"))
     #expect(!BrowserProfiles.hasProfiles("com.microsoft.edgemacx"))
     #expect(!BrowserProfiles.hasProfiles("com.microsoft.edgemac.app.abcdef"))

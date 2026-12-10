@@ -374,7 +374,7 @@ public enum BrowserProfiles {
     /// Installed web apps add `.app.` and an id: each is its own app.
     static let families = [
         "com.microsoft.edgemac", "com.google.Chrome", "com.brave.Browser",
-        "com.vivaldi.Vivaldi", "company.thebrowser.Browser",
+        "com.vivaldi.Vivaldi", "company.thebrowser.Browser", "net.imput.helium",
     ]
 
     /// Whether the scanner reads a window's profile: only for a browser
