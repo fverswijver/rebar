@@ -987,7 +987,8 @@ enum SelfTest {
         let made = Wallpapers.shared.made
         check("with Mica the taskbar shows its display's wallpaper, and nothing behind it",
               (wallpaperPart(panel) != nil && !hasBlur(panel)) != reduced)
-        check("the wallpaper is blurred off the main thread", made >= 1 && !Wallpapers.shared.madeOnMain, "\(made)")
+        // With Reduce transparency on (as on GitHub's runners) Mica is solid and needs no wallpaper.
+        check("the wallpaper is blurred off the main thread", reduced || (made >= 1 && !Wallpapers.shared.madeOnMain), "\(made)")
         if !reduced, let screen = panel?.screen {
             menus.open(.taskbar(SeedData.mainDisplay), centeredOn: bar.midX - 200, above: bar)
             try? await Task.sleep(for: .seconds(0.3))

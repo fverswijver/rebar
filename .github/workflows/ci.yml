@@ -20,6 +20,9 @@ concurrency:
 jobs:
   build:
     name: build
+    # A release push (tools/release.sh's "Version X.Y.Z" commit) is checked by
+    # the Release workflow, which runs the same build and checks.
+    if: ${{ !(github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Version ')) }}
     runs-on: macos-26
     timeout-minutes: 20
     steps:
