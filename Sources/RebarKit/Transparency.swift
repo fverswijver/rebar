@@ -170,3 +170,29 @@ public enum WallpaperLayout {
                       height: surface.height / display.height)
     }
 }
+
+/// When Mica makes a display's wallpaper again (S-089).
+public enum WallpaperWatch {
+    /// How often what each display shows is compared with the last time:
+    /// a new wallpaper reaches the surfaces within two seconds.
+    public static let checkEvery: TimeInterval = 1
+    /// A moving or dynamic wallpaper changes with no other sign, so it is
+    /// read again this often while Mica is in use.
+    public static let refreshEvery: TimeInterval = 60
+    /// After a Space switch, how long to wait for its animation to end
+    /// before reading the new Space's wallpaper.
+    public static let afterSpaceSwitch: TimeInterval = 0.6
+
+    /// The displays to make again: those whose wallpaper, placement, size,
+    /// or appearance changed, and new ones. Displays that are gone are not made.
+    public static func changed<ID: Hashable>(from old: [ID: String], to new: [ID: String]) -> Set<ID> {
+        Set(new.compactMap { id, now in old[id] == now ? nil : id })
+    }
+
+    /// Whether a capture of a display leaves out a window at `layer`: every
+    /// window above the desktop level (apps, the menu bar, desktop icons,
+    /// Rebar itself), so only the wallpaper is left.
+    public static func leavesOut(layer: Int, desktopLevel: Int) -> Bool {
+        layer > desktopLevel
+    }
+}

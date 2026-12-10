@@ -242,6 +242,8 @@ enum Win11 {
     nonisolated static let micaShrink: CGFloat = 0.125
     nonisolated static let micaBlur: CGFloat = 48
     nonisolated static let micaSaturation: CGFloat = 0.8
+    /// A new wallpaper fades in over this long, so a change is calm.
+    static let micaChange: TimeInterval = 0.4
 
     static func barEdge(_ scheme: ColorScheme) -> Color {
         scheme == .dark ? Color.white.opacity(0.08) : Color.black.opacity(0.08)

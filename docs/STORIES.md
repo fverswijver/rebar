@@ -1348,7 +1348,7 @@ Acceptance:
 - [self] The blurred wallpaper is made once per wallpaper and display, off the main thread; moving windows, opening a menu, or hovering an app icon draws nothing new. Opening Start or a menu is no slower than with Acrylic (`Rebar --perf start`, `Rebar --perf menu`).
 - [self] The choice applies at once to every open surface and is kept after a restart.
 - [unit] Mica is a second case of `TransparencyKind` with its own view; no other file changed to add it.
-- [manual] With a real wallpaper on each display, each display's taskbar shows its own wallpaper; a wallpaper that cannot be read (a moving one, or a plain color) gives its color, and never a blur of the windows behind.
+- [manual] With a real wallpaper on each display, each display's taskbar shows its own wallpaper. With Screen Recording allowed it is the wallpaper as macOS shows it, moving ones included; without it, the wallpaper's file, and a moving one gives only its color. Never a blur of the windows behind.
 UX:
 - Flow: Taskbar settings -> Type -> "Mica" -> every surface changes at once; "Acrylic" is the way back
 - Surface: the Type menu of S-086
@@ -1356,6 +1356,7 @@ UX:
 - Access: VoiceOver "Type, Mica, pop-up button"
 Notes: the snapshot and the self-test use a sample wallpaper from `SeedData`, never the user's.
 Check: [unit], the self-test, and the bar-mica, start-mica, and bar-menu-mica snapshots, light and dark, pass (2026-12-10); Acrylic's snapshots are still pixel for pixel the shots from before S-086. `Wallpapers` (`UI/Wallpapers.swift`) draws each display's wallpaper at an eighth of the display's size, blurs it, and softens its color, once per display and off the main thread; each surface shows its part through a layer's `contentsRect`, moved when its window moves. Start and the thumbnail picker rise a few points as they open; the wallpaper follows at the end of the rise. Not measured: `Rebar --perf start` and `--perf menu` with Mica, which need the running copy switched to Mica. Needs a person: a real wallpaper on each display, and a moving one.
+Changed 2026-12-10 with S-089: on the user's Mac, macOS reports the default still picture for every display, whatever moving wallpaper is set, so with Screen Recording allowed Rebar now captures each display with every window above the desktop level left out, which is the wallpaper as shown. The file is read only without Screen Recording.
 Status: doing
 
 ### S-088 Set how strongly transparency shows through
@@ -1389,7 +1390,8 @@ Acceptance:
 - [self] A Space with its own wallpaper shows that wallpaper once the switch to it ends.
 - [manual] A wallpaper that changes with the time of day or with light and dark follows the picture macOS shows, within a minute of the change.
 - [manual] Changing a display's resolution or arrangement keeps the right strip of the wallpaper under each taskbar.
-Status: todo
+Check: [unit] and the self-test pass (2026-12-10), and Acrylic's snapshots still match the shots from before S-086. While Mica is in use, `Wallpapers` compares each display's wallpaper file, placement, size, appearance, and when System Settings last set a wallpaper every second, and makes again only the displays that changed; a Space switch or a display change makes every display again once it has settled, and every display is read again each minute for moving and dynamic wallpapers. A new picture fades in over 0.4 s. With Mica not in use nothing is read or captured. Tried on the user's Mac outside the app: a capture of each of the three displays with every window above the desktop level left out gave the moving wallpaper's current picture, with no windows, menu bar, or desktop icons, in 40 ms plus the capture. Needs a person: change the wallpaper, switch to a Space with another one, wait for a moving one to change, and rearrange the displays; also whether the Screen Recording indicator shows at each minute's capture.
+Status: doing
 
 ## Dropped
 - Accounts, sync, sharing, analytics, onboarding tour: one user, one Mac.

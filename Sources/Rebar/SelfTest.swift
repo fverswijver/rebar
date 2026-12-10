@@ -990,6 +990,7 @@ enum SelfTest {
                   && Wallpapers.shared.made == made, "\(Wallpapers.shared.made)")
         }
         check("Mica is saved", settings.defaults.string(forKey: "look.transparencyKind") == "mica")
+        if !reduced { await testWallpaperChanges(panel: panel) }
 
         // S-088 Strength, per type.
         check("Strength starts at 50% for each type", settings.transparency.strength == 0.5
@@ -1007,6 +1008,50 @@ enum SelfTest {
               && TransparencyKind.mica.tint(dark: true).opacity(strength: 0.9) < TransparencyKind.mica.tint(dark: true).opacity(strength: 0.5))
         settings.transparency.isOn = false
         menus.close()
+        // Nothing is read or captured while Mica is not in use.
+        let before = Wallpapers.shared.made
+        Wallpapers.shared.makeAll()
+        NSWorkspace.shared.notificationCenter.post(name: NSWorkspace.activeSpaceDidChangeNotification, object: NSWorkspace.shared)
+        try? await Task.sleep(for: .seconds(WallpaperWatch.afterSpaceSwitch + 0.6))
+        check("with Mica not in use, no wallpaper is made again", Wallpapers.shared.made == before, "\(Wallpapers.shared.made - before)")
+    }
+
+    /// S-089: a new wallpaper, or a Space switch, reaches Mica without a restart.
+    private static func testWallpaperChanges(panel: NSWindow?) async {
+        let wallpapers = Wallpapers.shared
+        let screens = NSScreen.screens.compactMap { screen in screen.displayID.map { ($0, screen) } }
+        for (_, screen) in screens { _ = wallpapers.picture(for: screen) }
+        for _ in 0..<20 where screens.contains(where: { wallpapers.pictures[$0.0] == nil }) { try? await Task.sleep(for: .seconds(0.1)) }
+        guard let main = panel?.screen?.displayID, let old = wallpapers.pictures[main]?.image else {
+            check("every display's wallpaper is made", false)
+            return
+        }
+        let others = screens.filter { $0.0 != main }.compactMap { id, _ in wallpapers.pictures[id]?.image.map { (id, $0) } }
+        let started = Date()
+        wallpapers.sampleChoice[main] = 1
+        for _ in 0..<25 where wallpapers.pictures[main]?.image === old { try? await Task.sleep(for: .seconds(0.1)) }
+        let new = wallpapers.pictures[main]?.image
+        check("a new wallpaper reaches its display's surfaces within two seconds",
+              new != nil && new !== old && Date().timeIntervalSince(started) <= 2, "\(Date().timeIntervalSince(started)) s")
+        try? await Task.sleep(for: .seconds(0.2))
+        check("the taskbar shows the new wallpaper", wallpaperImage(panel) === new)
+        check("other displays keep theirs (\(others.count) other display\(others.count == 1 ? "" : "s"))",
+              others.allSatisfy { id, image in wallpapers.pictures[id]?.image === image })
+        let made = wallpapers.made
+        NSWorkspace.shared.notificationCenter.post(name: NSWorkspace.activeSpaceDidChangeNotification, object: NSWorkspace.shared)
+        try? await Task.sleep(for: .seconds(WallpaperWatch.afterSpaceSwitch + 0.8))
+        check("once a Space switch ends, every display's wallpaper is read again",
+              wallpapers.made - made == screens.count, "\(wallpapers.made - made) of \(screens.count)")
+        wallpapers.sampleChoice[main] = 0
+    }
+
+    /// The picture a window's Mica layer shows.
+    private static func wallpaperImage(_ window: NSWindow?) -> CGImage? {
+        func search(_ view: NSView) -> CGImage? {
+            if view is WallpaperPartView, let contents = view.layer?.contents { return (contents as! CGImage) }
+            return view.subviews.lazy.compactMap(search).first
+        }
+        return window?.contentView.flatMap(search)
     }
 
     /// The part of its display's wallpaper a window shows with Mica, or nil when it shows none.

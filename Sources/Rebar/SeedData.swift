@@ -78,14 +78,17 @@ enum SeedData {
 
     /// A sample wallpaper for Mica in snapshots and the self-test: a blue to
     /// orange sweep with two large shapes, so each part of it looks different.
-    nonisolated static var wallpaper: CGImage? {
+    /// Choice 1 is another wallpaper (green to pink), for the self-test to change to.
+    nonisolated static func wallpaper(_ choice: Int = 0) -> CGImage? {
         let size = CGSize(width: 1440, height: 900)
         let space = CGColorSpace(name: CGColorSpace.sRGB)!
         guard let context = CGContext(data: nil, width: Int(size.width), height: Int(size.height), bitsPerComponent: 8, bytesPerRow: 0,
                                       space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
-              let sweep = CGGradient(colorsSpace: space, colors: [CGColor(red: 0.10, green: 0.25, blue: 0.70, alpha: 1),
-                                                                  CGColor(red: 0.10, green: 0.60, blue: 0.65, alpha: 1),
-                                                                  CGColor(red: 0.95, green: 0.55, blue: 0.20, alpha: 1)] as CFArray,
+              let sweep = CGGradient(colorsSpace: space, colors: (choice == 0
+                                        ? [CGColor(red: 0.10, green: 0.25, blue: 0.70, alpha: 1), CGColor(red: 0.10, green: 0.60, blue: 0.65, alpha: 1),
+                                           CGColor(red: 0.95, green: 0.55, blue: 0.20, alpha: 1)]
+                                        : [CGColor(red: 0.15, green: 0.55, blue: 0.25, alpha: 1), CGColor(red: 0.60, green: 0.75, blue: 0.30, alpha: 1),
+                                           CGColor(red: 0.90, green: 0.40, blue: 0.60, alpha: 1)]) as CFArray,
                                      locations: [0, 0.5, 1]) else { return nil }
         context.drawLinearGradient(sweep, start: CGPoint(x: 0, y: size.height), end: CGPoint(x: size.width, y: 0), options: [])
         context.setFillColor(CGColor(red: 0.55, green: 0.20, blue: 0.70, alpha: 1))

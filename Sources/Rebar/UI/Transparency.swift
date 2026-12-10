@@ -119,6 +119,13 @@ final class WallpaperPartView: NSView {
         if let image = picture.image {
             let onScreen = window.convertToScreen(convert(bounds, to: nil))
             let part = WallpaperLayout.part(of: onScreen, on: screen.frame)
+            // A new wallpaper fades in (S-089); a move only picks another part.
+            if let shown = layer?.contents, (shown as AnyObject) !== image {
+                let fade = CATransition()
+                fade.type = .fade
+                fade.duration = Win11.micaChange
+                layer?.add(fade, forKey: "wallpaper")
+            }
             layer?.contents = image
             layer?.contentsRect = part
             self.part = part
