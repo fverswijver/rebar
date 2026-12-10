@@ -1287,6 +1287,104 @@ Acceptance:
 Check: the self-test and the widget-menu snapshot, light and dark, pass (2026-12-09).
 Status: done
 
+## M12 Transparency effects
+
+From the user's idea on 2026-12-10. Today every Rebar surface (taskbar,
+Start, menus, thumbnail picker, widget popups) blurs whatever is behind it
+under an 82% tint. That becomes one choice of several.
+
+Decided with the user on 2026-12-10:
+- Off by default: a fresh install, and the user's own copy after updating,
+  draw the solid Windows 11 colors, as Windows 11 does with "Transparency
+  effects" off.
+- One switch for every surface, as on Windows 11.
+- Two types to start: Mica (the wallpaper, blurred and tinted; windows
+  behind never show) and Acrylic (today's look: a blur of whatever is
+  behind). More types come later, so a type is one case in RebarKit and
+  one view that draws it; nothing else in Rebar names a type.
+- Strength sets how much shows through: it lowers the tint, the blur
+  stays.
+
+Ends with: a solid taskbar by default, and in Taskbar settings a switch,
+a Type menu, and a Strength slider that change the taskbar, Start, menus,
+the thumbnail picker, and widget popups at once.
+
+### S-086 Turn on transparency effects to see the wallpaper through the taskbar
+As the user, I turn on "Transparency effects" on the Taskbar page of
+Taskbar settings, and the taskbar, Start, menus, the thumbnail picker, and
+widget popups show my wallpaper, blurred and tinted, as Windows 11's Mica
+does; turned off, they are solid.
+Screens: settings.png, bar-default.png, bar-mica.png, start-mica.png, bar-menu-mica.png
+Depends: S-074
+Acceptance:
+- [snap] The Taskbar page has a "Transparency" section under Appearance: a "Transparency effects" switch, off by default, and a "Type" menu showing "Mica". The menu is dimmed while the switch is off.
+- [snap] Off: every surface is the solid Windows 11 color for its appearance, the color Rebar draws today when the Mac's Reduce transparency is on; nothing behind shows.
+- [snap] On with Mica, against the sample wallpaper: the taskbar shows the strip of the wallpaper it sits on, heavily blurred under the Mica tint; Start and an open menu show the part of the wallpaper behind them. A window behind the taskbar does not show through.
+- [unit] Which part of the wallpaper a surface shows follows the surface's frame on its display and the wallpaper's placement there (fill, fit, stretch, center, tile), so a menu opened anywhere matches the taskbar under it.
+- [self] The blurred wallpaper is made once per wallpaper and display, off the main thread; moving windows, opening a menu, or hovering an app icon draws nothing new. Opening Start or a menu is no slower than with the switch off (`Rebar --perf start`, `Rebar --perf menu`).
+- [self] The switch and the type apply at once to every open surface and are kept after a restart.
+- [self] With the Mac's Reduce transparency on, every surface is solid whatever the switch says, and the Transparency section says so in its footer.
+- [unit] `TransparencyKind` lists the types; each has its own tint for light and dark, from `Win11`. Adding a type is one case there and one view that draws it.
+- [manual] With a real wallpaper on each display, each display's taskbar shows its own wallpaper; a wallpaper that cannot be read (a moving one, or a plain color) gives its color, and never a blur of the windows behind.
+UX:
+- Flow: right-click the taskbar > "Taskbar settings" -> Taskbar page -> "Transparency effects" on -> every surface changes at once; turning it off is the way back
+- Surface: inline switch and menu on the Taskbar page (they change something already on screen)
+- States: off (solid, default); on with Mica; Reduce transparency on (solid, controls still work, footer explains)
+- Words: section "Transparency", switch "Transparency effects" (Windows 11's own name), menu "Type", value "Mica"; footer "Mica tints the taskbar, Start, and menus with your wallpaper." and, with Reduce transparency on, "Reduce transparency is on in System Settings, so Rebar stays solid."
+- Access: a standard switch and pop-up button; VoiceOver "Transparency effects, off, switch" and "Type, Mica, pop-up button"
+Notes: the snapshot and the self-test use a sample wallpaper from `SeedData`, never the user's. The site's working taskbar keeps its blur; its copy names Transparency effects among the settings.
+Status: todo
+
+### S-087 Choose Acrylic to see the windows behind the taskbar
+As the user, with transparency effects on, I pick "Acrylic" in the Type
+menu, and every surface blurs whatever is behind it, windows included, as
+Windows 11's Acrylic does.
+Screens: settings.png, bar-acrylic.png, start-acrylic.png
+Depends: S-086
+Acceptance:
+- [snap] The Type menu lists "Mica" and "Acrylic", in that order; Mica is the default.
+- [snap] With Acrylic, against a sample window behind the taskbar, the window shows through blurred under the Acrylic tint, as the taskbar looks today.
+- [self] The choice applies at once to every open surface and is kept after a restart.
+- [unit] Acrylic is a second case of `TransparencyKind` with its own view; no other file changed to add it.
+UX:
+- Flow: Taskbar settings -> Type -> "Acrylic" -> every surface changes at once; "Mica" is the way back
+- Surface: the Type menu of S-086
+- Words: value "Acrylic"; the footer gains "Acrylic blurs the windows behind them."
+- Access: VoiceOver "Type, Acrylic, pop-up button"
+Status: todo
+
+### S-088 Set how strongly transparency shows through
+As the user, with transparency effects on, I drag the "Strength" slider,
+and more or less of the wallpaper (Mica) or the windows behind (Acrylic)
+shows through every surface.
+Screens: settings.png, bar-mica.png, bar-mica-strong.png, bar-acrylic-strong.png
+Depends: S-086
+Acceptance:
+- [snap] Under Type, a "Strength" slider from 0% to 100% in steps of 1%, with the value beside it; 50% is the default and looks like Windows 11's own Mica or Acrylic. It is dimmed while the switch is off.
+- [snap] At 100% the wallpaper's colors are clearly stronger than at 50%; at 0% the surface is almost solid.
+- [unit] Strength lowers the type's tint opacity only; the blur stays the same. At 100%, over a white and a black wallpaper, the taskbar's clock and Start's text keep a contrast of at least 4.5:1 in light and dark.
+- [manual] Every surface follows the slider while it is dragged.
+- [self] Each type keeps its own strength, so switching between Mica and Acrylic brings back the value last set for that type; both are kept after a restart.
+UX:
+- Flow: Taskbar settings -> Strength -> every surface follows while the slider moves; the old value is the way back
+- Surface: inline slider on the Taskbar page, under Type, the `SettingsSlider` of Size
+- States: dimmed while transparency effects are off
+- Words: label "Strength", values "0%" to "100%"; hover help "How much of the wallpaper or the windows behind shows through"
+- Access: a standard slider; VoiceOver "Strength, 50%"
+Status: todo
+
+### S-089 See a new wallpaper in Mica after changing it
+As the user, I change my wallpaper, or switch to a Space with another
+wallpaper, and Mica shows the new one without a restart.
+Screens: bar-mica.png
+Depends: S-086
+Acceptance:
+- [self] A wallpaper change on a display reaches that display's surfaces within two seconds; other displays keep theirs.
+- [self] A Space with its own wallpaper shows that wallpaper once the switch to it ends.
+- [manual] A wallpaper that changes with the time of day or with light and dark follows the picture macOS shows, within a minute of the change.
+- [manual] Changing a display's resolution or arrangement keeps the right strip of the wallpaper under each taskbar.
+Status: todo
+
 ## Dropped
 - Accounts, sync, sharing, analytics, onboarding tour: one user, one Mac.
 - Windows jump list of recent files and tasks: needs per-app integrations.
@@ -1304,3 +1402,4 @@ Status: done
 - "All Spaces" mode; never-combine and labelled buttons.
 - Browser profiles: the profile's own picture as the profile mark; profiles in Safari and Firefox, which work differently from Chromium.
 - Start's own right-click menus (pinned apps, All, Recommended) drawn like Windows 11, with the menu panel of S-081.
+- More transparency types (such as a clear Liquid Glass look), a tint from the accent color, and a separate choice per surface.
