@@ -116,7 +116,7 @@ private struct TaskbarPage: View {
             } footer: {
                 Text(reduceTransparency
                      ? "Reduce transparency is on in System Settings, so Rebar stays solid."
-                     : "Acrylic blurs the windows behind the taskbar, Start, and menus.")
+                     : "Acrylic blurs the windows behind the taskbar, Start, and menus. Mica tints them with your wallpaper instead.")
             }
         }
     }

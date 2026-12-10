@@ -10,6 +10,7 @@ extension TransparencyKind: Identifiable {
     var title: String {
         switch self {
         case .acrylic: "Acrylic"
+        case .mica: "Mica"
         }
     }
 
@@ -17,6 +18,7 @@ extension TransparencyKind: Identifiable {
     var material: some View {
         switch self {
         case .acrylic: AcrylicMaterial()
+        case .mica: MicaMaterial()
         }
     }
 }
@@ -45,6 +47,87 @@ private struct AcrylicMaterial: View {
             BehindWindowBlur()
             Win11.surfaceTint(.acrylic, scheme)
         }
+    }
+}
+
+/// Mica: the part of the display's wallpaper behind the surface, blurred,
+/// under the tint. Windows behind never show.
+private struct MicaMaterial: View {
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        ZStack {
+            // Read here, so a newly made wallpaper redraws the surface.
+            WallpaperPart(pictures: Wallpapers.shared.pictures)
+            Win11.surfaceTint(.mica, scheme)
+        }
+    }
+}
+
+/// Shows the part of `Wallpapers`' picture of its display that lies behind
+/// it, by moving a layer's `contentsRect`: nothing is drawn again when the
+/// surface moves.
+struct WallpaperPart: NSViewRepresentable {
+    let pictures: [CGDirectDisplayID: Wallpapers.Picture]
+
+    func makeNSView(context: Context) -> WallpaperPartView { WallpaperPartView() }
+
+    func updateNSView(_ view: WallpaperPartView, context: Context) { view.refresh() }
+}
+
+final class WallpaperPartView: NSView {
+    private var watching: [NSObjectProtocol] = []
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        wantsLayer = true
+        layer?.contentsGravity = .resize
+        // Smooth when the small picture is scaled up.
+        layer?.magnificationFilter = .linear
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("not used") }
+
+    override var isFlipped: Bool { false }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        watching.forEach(NotificationCenter.default.removeObserver)
+        watching = []
+        guard let window else { return }
+        for name in [NSWindow.didMoveNotification, NSWindow.didResizeNotification, NSWindow.didChangeScreenNotification] {
+            watching.append(NotificationCenter.default.addObserver(forName: name, object: window, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.refresh() }
+            })
+        }
+        refresh()
+    }
+
+    override func layout() {
+        super.layout()
+        refresh()
+    }
+
+    /// The part of the display's wallpaper this view covers, as a fraction of the display; for the self-test.
+    private(set) var part: CGRect?
+
+    func refresh() {
+        guard let window, let screen = window.screen, let picture = Wallpapers.shared.picture(for: screen) else { return }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        if let image = picture.image {
+            let onScreen = window.convertToScreen(convert(bounds, to: nil))
+            let part = WallpaperLayout.part(of: onScreen, on: screen.frame)
+            layer?.contents = image
+            layer?.contentsRect = part
+            self.part = part
+        } else {
+            layer?.contents = nil
+            layer?.backgroundColor = picture.color
+            part = nil
+        }
+        CATransaction.commit()
     }
 }
 

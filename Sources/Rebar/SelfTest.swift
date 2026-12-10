@@ -46,8 +46,8 @@ enum SelfTest {
                   "\(TaskbarSettings.shared.profileMarks)")
             check("the taskbar starts at the saved Size", panel?.frame.height == 66, "\(panel?.frame.height ?? 0)")
             check("the taskbar starts with the saved Appearance", panel?.appearance?.name == .darkAqua)
-            check("Transparency effects off is kept after a restart, and the taskbar starts solid",
-                  !TaskbarSettings.shared.transparency.isOn && !hasBlur(panel))
+            check("Transparency effects off and Mica are kept after a restart, and the taskbar starts solid",
+                  TaskbarSettings.shared.transparency == Transparency(isOn: false, kind: .mica) && !hasBlur(panel) && wallpaperPart(panel) == nil)
             print(failures == 0 ? "SELFTEST PASS \(count) checks" : "SELFTEST FAIL \(failures) of \(count) checks")
             finish(code: failures == 0 ? 0 : 1)
             return
@@ -964,7 +964,44 @@ enum SelfTest {
         check("turned off, the type is kept for turning it on again", settings.transparency.kind == .acrylic)
         check("the switch is saved", settings.defaults.object(forKey: "look.transparency") as? Bool == false
               && settings.defaults.string(forKey: "look.transparencyKind") == "acrylic")
+
+        // S-087 Mica: the wallpaper, never the windows behind.
+        settings.transparency = Transparency(isOn: true, kind: .mica)
+        for _ in 0..<20 where wallpaperPart(panel) == nil { try? await Task.sleep(for: .seconds(0.1)) }
+        let made = Wallpapers.shared.made
+        check("with Mica the taskbar shows its display's wallpaper, and nothing behind it",
+              (wallpaperPart(panel) != nil && !hasBlur(panel)) != reduced)
+        check("the wallpaper is blurred off the main thread", made >= 1 && !Wallpapers.shared.madeOnMain, "\(made)")
+        if !reduced, let screen = panel?.screen {
+            menus.open(.taskbar(SeedData.mainDisplay), centeredOn: bar.midX - 200, above: bar)
+            try? await Task.sleep(for: .seconds(0.3))
+            let expected = WallpaperLayout.part(of: menus.panel.frame, on: screen.frame)
+            let shown = wallpaperPart(menus.panel)
+            check("a menu shows the part of the wallpaper behind it", shown.map { close($0, expected) } == true,
+                  "\(String(describing: shown)) vs \(expected)")
+            menus.close()
+            menus.open(.taskbar(SeedData.mainDisplay), centeredOn: bar.midX + 200, above: bar)
+            try? await Task.sleep(for: .seconds(0.3))
+            check("opened elsewhere, it follows, and no wallpaper is made again",
+                  wallpaperPart(menus.panel).map { close($0, WallpaperLayout.part(of: menus.panel.frame, on: screen.frame)) } == true
+                  && Wallpapers.shared.made == made, "\(Wallpapers.shared.made)")
+        }
+        check("Mica is saved", settings.defaults.string(forKey: "look.transparencyKind") == "mica")
+        settings.transparency.isOn = false
         menus.close()
+    }
+
+    /// The part of its display's wallpaper a window shows with Mica, or nil when it shows none.
+    private static func wallpaperPart(_ window: NSWindow?) -> CGRect? {
+        func search(_ view: NSView) -> CGRect? {
+            if let part = (view as? WallpaperPartView)?.part, view.layer?.contents != nil { return part }
+            return view.subviews.lazy.compactMap(search).first
+        }
+        return window?.contentView.flatMap(search)
+    }
+
+    private static func close(_ a: CGRect, _ b: CGRect) -> Bool {
+        abs(a.minX - b.minX) < 0.001 && abs(a.minY - b.minY) < 0.001 && abs(a.width - b.width) < 0.001 && abs(a.height - b.height) < 0.001
     }
 
     /// Whether a window draws a blur of what is behind it.

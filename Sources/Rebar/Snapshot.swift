@@ -16,6 +16,7 @@ enum Snapshot {
         case barEmpty = "bar-empty"
         case barDefault = "bar-default"
         case barSolid = "bar-solid"
+        case barMica = "bar-mica"
         case barActive = "bar-active"
         case barLaunching = "bar-launching"
         case barCrowded = "bar-crowded"
@@ -60,6 +61,7 @@ enum Snapshot {
         case mediaPopupSeeking = "media-popup-seeking"
         case barMenu = "bar-menu"
         case barMenuSolid = "bar-menu-solid"
+        case barMenuMica = "bar-menu-mica"
         case jumpMenu = "jump-menu"
         case jumpMenuClosed = "jump-menu-closed"
         case jumpMenuProfile = "jump-menu-profile"
@@ -73,6 +75,7 @@ enum Snapshot {
         case barNoStart = "bar-no-start"
         case startDefault = "start-default"
         case startSolid = "start-solid"
+        case startMica = "start-mica"
         case startPinnedEmpty = "start-pinned-empty"
         case startPinnedAll = "start-pinned-all"
         case startPinnedDrag = "start-pinned-drag"
@@ -157,11 +160,12 @@ enum Snapshot {
                     // Transparency effects off on the -solid pages only (S-086).
                     TaskbarSettings.shared.transparency = .standard
                     TaskbarSettings.shared.transparency.isOn = ![.barSolid, .startSolid, .barMenuSolid].contains(page)
+                    if [.barMica, .startMica, .barMenuMica].contains(page) { TaskbarSettings.shared.transparency.kind = .mica }
                     switch page {
                     case .barEmpty:
                         pinned.forEach(model.unpin)
                         model.apply(windows: [], active: nil)
-                    case .barDefault, .barSolid:
+                    case .barDefault, .barSolid, .barMica:
                         model.apply(windows: SeedData.windows, active: nil)
                     case .barActive:
                         model.apply(windows: SeedData.windows, active: SeedData.safari)
@@ -273,7 +277,7 @@ enum Snapshot {
                         TaskbarSettings.shared.showStartButton = page != .barNoStart
                         model.apply(windows: SeedData.windows, active: SeedData.safari)
                         if page == .barStartOpen { start.open(on: model.mainDisplay) }
-                    case .startDefault, .startSolid, .startPinnedEmpty, .startPinnedAll, .startPinnedDrag, .startRecommendedEmpty, .startRecommendedAsk,
+                    case .startDefault, .startSolid, .startMica, .startPinnedEmpty, .startPinnedAll, .startPinnedDrag, .startRecommendedEmpty, .startRecommendedAsk,
                          .startNoRecommended, .startAllCategory, .startCategoryOpen, .startAllGrid, .startAllList, .startViewMenu, .startAccountMenu, .startPowerMenu:
                         model.apply(windows: SeedData.windows, active: SeedData.safari)
                         if page == .startPinnedEmpty { start.shownPinned.forEach(start.unpin) }
@@ -305,7 +309,7 @@ enum Snapshot {
                         settingsWindow.show()
                         try? await Task.sleep(for: .seconds(0.3))
                         model.apply(windows: SeedData.windows, active: OwnWindows.bundleID)
-                    case .barMenu, .barMenuSolid, .jumpMenu, .jumpMenuClosed, .jumpMenuProfile, .jumpMenuMinimized, .jumpMenuApp, .widgetMenu:
+                    case .barMenu, .barMenuSolid, .barMenuMica, .jumpMenu, .jumpMenuClosed, .jumpMenuProfile, .jumpMenuMinimized, .jumpMenuApp, .widgetMenu:
                         // Menus drawn like Windows 11 (S-081 to S-085). The frame is the taskbar's.
                         let bar = taskbar.frame
                         var windows = page == .jumpMenuProfile ? SeedData.profileWindows : SeedData.windows
@@ -313,7 +317,7 @@ enum Snapshot {
                         model.apply(windows: windows, active: "com.apple.mail")
                         if page == .widgetMenu { widgets.place(both) }
                         let target: MenuController.Target = switch page {
-                        case .barMenu, .barMenuSolid: .taskbar(model.mainDisplay)
+                        case .barMenu, .barMenuSolid, .barMenuMica: .taskbar(model.mainDisplay)
                         case .jumpMenuClosed: .app("com.apple.iCal", model.mainDisplay)
                         case .jumpMenuProfile: .app(AppEntry.iconID(bundleID: SeedData.edge, profile: SeedData.work), model.mainDisplay)
                         case .widgetMenu: .widget(clock?.id ?? "clock")
@@ -324,7 +328,7 @@ enum Snapshot {
                         // The row under the pointer, as a person would see it.
                         menus.state.highlighted = switch page {
                         case .jumpMenuApp: menus.more.first?.id
-                        case .barMenu, .barMenuSolid, .widgetMenu: menus.items.first { $0.row != nil }?.id
+                        case .barMenu, .barMenuSolid, .barMenuMica, .widgetMenu: menus.items.first { $0.row != nil }?.id
                         default: "app"
                         }
                         menus.state.inMore = page == .jumpMenuApp
