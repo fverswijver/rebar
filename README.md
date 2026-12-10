@@ -9,8 +9,9 @@ which stays hidden while Rebar runs.
 **[Try the demo](https://fverswijver.github.io/rebar/)**: a working copy of the
 taskbar in your browser.
 
-Rebar is a personal project built for one Mac. There is no download: you
-build it from this repository. It needs macOS 26 or later.
+Rebar is a personal project, shared as it is. It needs macOS 26 or later on
+a Mac with Apple silicon. [Install](#install) the latest release with one
+command, or [build it](#run-it-on-your-mac) from this repository.
 
 ## Features
 
@@ -66,10 +67,29 @@ build it from this repository. It needs macOS 26 or later.
   login, hide the Dock, and the Start options. Right-click the taskbar and
   choose "Taskbar settings".
 
+## Install
+
+Run this in Terminal:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/fverswijver/rebar/main/install.sh | bash
+```
+
+It downloads the latest release, installs `/Applications/Rebar.app`, and
+opens it. Then allow Accessibility and Screen Recording when Rebar asks
+(see [the permissions](#5-allow-the-permissions)). Run the same command to
+update: it quits Rebar, replaces it, and opens the new version.
+
+Rebar is not notarized. A dmg downloaded from the Releases page in a
+browser is blocked on first open until you choose Open Anyway under System
+Settings > Privacy & Security. The script downloads with `curl`, which
+does not mark the file, so Rebar opens straight away. Read
+[`install.sh`](install.sh) before you run it.
+
 ## Run it on your Mac
 
-You need a Mac with macOS 26 or later, Xcode 26 or later, and an Apple
-Account. A free account is enough.
+To build Rebar from source you need a Mac with macOS 26 or later, Xcode 26
+or later, and an Apple Account. A free account is enough.
 
 ### With an AI assistant
 

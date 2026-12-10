@@ -96,9 +96,14 @@ jobs:
             echo
             echo "## Install"
             echo
-            echo "Open the dmg and drag Rebar to Applications. It needs macOS 26 or later."
-            echo "Rebar is not notarized: the first time, open it, then choose Open Anyway"
-            echo "under System Settings > Privacy & Security."
+            echo "Rebar needs macOS 26 or later on a Mac with Apple silicon. To install or update, run this in Terminal:"
+            echo
+            echo '```bash'
+            echo "curl -fsSL https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/main/install.sh | bash"
+            echo '```'
+            echo
+            echo "Or open the dmg and drag Rebar to Applications. Rebar is not notarized: the first"
+            echo "time, open it, then choose Open Anyway under System Settings > Privacy & Security."
           } > "$RUNNER_TEMP/notes.md"
           cat "$RUNNER_TEMP/notes.md"
 
