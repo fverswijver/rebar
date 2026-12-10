@@ -5,7 +5,6 @@ import RebarKit
 struct TaskbarView: View {
     @Environment(TaskbarModel.self) private var model
     @Environment(\.colorScheme) private var scheme
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(WidgetStore.self) private var widgets
     @Environment(MenuController.self) private var menus
     let display: UInt32
@@ -83,12 +82,7 @@ struct TaskbarView: View {
 
     private var background: some View {
         ZStack(alignment: .top) {
-            if reduceTransparency {
-                Win11.barTint(scheme).opacity(1)
-            } else {
-                BehindWindowBlur()
-                Win11.barTint(scheme)
-            }
+            SurfaceBackground()
             Win11.barEdge(scheme).frame(height: Win11.edge)
         }
         .onTapGesture { model.picker.close() }
@@ -268,17 +262,4 @@ struct CellButtonStyle: ButtonStyle {
             .animation(Win11.motion, value: configuration.isPressed)
             .animation(Win11.motion, value: fill)
     }
-}
-
-/// Blurs what is behind the taskbar, like Mica.
-struct BehindWindowBlur: NSViewRepresentable {
-    func makeNSView(context: Context) -> NSVisualEffectView {
-        let view = NSVisualEffectView()
-        view.material = .underWindowBackground
-        view.blendingMode = .behindWindow
-        view.state = .active
-        return view
-    }
-
-    func updateNSView(_ view: NSVisualEffectView, context: Context) {}
 }

@@ -7,7 +7,6 @@ import RebarKit
 struct StartView: View {
     @Environment(StartModel.self) private var start
     @Environment(\.colorScheme) private var scheme
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     var body: some View {
         VStack(spacing: 0) {
@@ -66,16 +65,7 @@ struct StartView: View {
                 .accessibilityLabel("Power")
             }
         }
-        .background {
-            ZStack {
-                if reduceTransparency {
-                    Win11.barTint(scheme).opacity(1)
-                } else {
-                    BehindWindowBlur()
-                    Win11.barTint(scheme)
-                }
-            }
-        }
+        .background { SurfaceBackground() }
         .clipShape(RoundedRectangle(cornerRadius: Win11.startRadius))
         .overlay { RoundedRectangle(cornerRadius: Win11.startRadius).strokeBorder(Win11.barEdge(scheme), lineWidth: Win11.edge) }
         // Start never has the keyboard, so nothing in it shows a focus ring.

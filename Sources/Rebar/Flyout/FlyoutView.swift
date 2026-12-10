@@ -17,12 +17,7 @@ struct FlyoutView: View {
             }
         }
         .padding(Win11.flyoutPad)
-        .background {
-            ZStack {
-                BehindWindowBlur()
-                Win11.barTint(scheme)
-            }
-        }
+        .background { SurfaceBackground() }
         .clipShape(RoundedRectangle(cornerRadius: Win11.flyoutRadius))
         .overlay { RoundedRectangle(cornerRadius: Win11.flyoutRadius).strokeBorder(Win11.barEdge(scheme), lineWidth: Win11.edge) }
         .onHover { model.picker.hoverPicker($0) }

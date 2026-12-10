@@ -87,12 +87,7 @@ private struct MenuCard: View {
         .padding(Win11.menuPad)
         .frame(minWidth: Win11.menuMinWidth, maxWidth: Win11.menuMaxWidth, alignment: .leading)
         .fixedSize(horizontal: false, vertical: true)
-        .background {
-            ZStack {
-                BehindWindowBlur()
-                Win11.barTint(scheme)
-            }
-        }
+        .background { SurfaceBackground() }
         .clipShape(RoundedRectangle(cornerRadius: Win11.popupRadius))
         .overlay { RoundedRectangle(cornerRadius: Win11.popupRadius).strokeBorder(Win11.barEdge(scheme), lineWidth: Win11.edge) }
         .accessibilityElement(children: .contain)

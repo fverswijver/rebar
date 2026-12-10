@@ -1,3 +1,4 @@
+import RebarKit
 import SwiftUI
 
 /// Sizes, colors, and timing of the Windows 11 taskbar. Sizes are given at
@@ -222,6 +223,19 @@ enum Win11 {
 
     static func barTint(_ scheme: ColorScheme) -> Color {
         scheme == .dark ? Color(white: 0.11).opacity(0.82) : Color(white: 0.95).opacity(0.82)
+    }
+
+    /// Every surface with transparency effects off, or with the Mac's Reduce
+    /// transparency on: Windows 11's solid taskbar colors, nothing behind shows.
+    static func surfaceSolid(_ scheme: ColorScheme) -> Color {
+        scheme == .dark ? Color(white: 0.11) : Color(white: 0.95)
+    }
+
+    /// The tint over a transparency effect, per type (S-086).
+    static func surfaceTint(_ kind: TransparencyKind, _ scheme: ColorScheme) -> Color {
+        switch kind {
+        case .acrylic: barTint(scheme)
+        }
     }
 
     static func barEdge(_ scheme: ColorScheme) -> Color {
