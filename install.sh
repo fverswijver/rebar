@@ -51,15 +51,21 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# Find and download the newest release's dmg.
+# Find and download the newest release's dmg. The releases/latest page
+# redirects to the newest tag; GitHub's API is not used, because it allows
+# only 60 requests an hour per network without a login, shared by everyone
+# in an office. tools/make_dmg.sh names the dmg Rebar-<version>.dmg.
 dmg=""
-api="https://api.github.com/repos/$repo/releases/latest"
-if release=$(curl -fsSL -H "Accept: application/vnd.github+json" "$api" 2>/dev/null); then
-  url=$(printf '%s' "$release" | grep -o '"browser_download_url": *"[^"]*\.dmg"' | head -1 | sed 's/.*"\(https[^"]*\)"/\1/' || true)
-  [[ -n "$url" ]] || fail "the latest release has no dmg yet. Try again in a few minutes."
-  say "Downloading ${url##*/}…"
-  dmg="$work/${url##*/}"
-  curl -fL --progress-bar -o "$dmg" "$url" || fail "the download failed."
+latest=$(curl -fsSIL -o /dev/null -w '%{url_effective}' "https://github.com/$repo/releases/latest" 2>/dev/null || true)
+tag=${latest##*/}
+if [[ "$tag" == v[0-9]* ]]; then
+  file="$name-${tag#v}.dmg"
+  say "Downloading ${file}…"
+  dmg="$work/$file"
+  curl -fL --progress-bar -o "$dmg" "https://github.com/$repo/releases/download/$tag/$file" \
+    || fail "could not download $file. If $tag was released minutes ago, try again in a few minutes."
+elif [[ "$latest" == */releases ]]; then
+  fail "$repo has no release yet."
 elif command -v gh > /dev/null && gh auth status > /dev/null 2>&1; then
   say "Downloading the latest release with gh…"
   gh release download --repo "$repo" --pattern '*.dmg' --dir "$work" \
@@ -81,13 +87,13 @@ version=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$new/C
 
 # Quit a running Rebar so its files can be replaced.
 if (( open_after )) && pgrep -x "$name" > /dev/null; then
-  say "Quitting the running $name…"
+  say "Quitting the running ${name}…"
   osascript -e "tell application id \"$bundle_id\" to quit" > /dev/null 2>&1 || true
   for _ in 1 2 3 4 5 6 7 8 9 10; do pgrep -x "$name" > /dev/null || break; sleep 0.5; done
   pkill -x "$name" 2>/dev/null || true
 fi
 
-say "Installing $name $version in $dir…"
+say "Installing $name $version in ${dir}…"
 rm -rf "$dest"
 ditto "$new" "$dest" || fail "could not copy $name to $dir."
 xattr -dr com.apple.quarantine "$dest" 2>/dev/null || true
