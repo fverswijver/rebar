@@ -1,5 +1,11 @@
-rebar-signing.p12
+*.p12
+*.pem
+*.key
+*.cer
+.env
+.env.*
 .build/
+.swiftpm/
 dist/
 
 .DS_Store

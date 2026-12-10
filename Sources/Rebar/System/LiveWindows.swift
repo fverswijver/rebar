@@ -114,7 +114,7 @@ final class LiveWindows: WindowActing {
         scanner.describe(apps: apps) { raw in
             let text = raw + "\n\napp icons: " + shown.joined(separator: ", ")
                 + "\ntaskbars hidden for a full-screen window: " + (hidden.isEmpty ? "none" : hidden)
-            try? text.write(toFile: path, atomically: true, encoding: .utf8)
+            WindowDump.writePrivate(text, to: path)
         }
     }
 

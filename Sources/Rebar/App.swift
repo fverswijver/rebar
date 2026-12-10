@@ -235,7 +235,16 @@ enum Store {
 /// `--windows`: prints what the scanner sees, to check Accessibility from a terminal.
 enum WindowDump {
     static let request = Notification.Name("com.verswfi.rebar.windows")
-    static let path = "/tmp/Rebar-windows.txt"
+    static let path = URL.cachesDirectory.appending(path: "Rebar/windows.txt").path(percentEncoded: false)
+
+    /// Writes CLI reply data inside a user-only (0700) directory with 0600 permissions.
+    nonisolated static func writePrivate(_ text: String, to path: String) {
+        let dir = (path as NSString).deletingLastPathComponent
+        try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: dir)
+        try? text.write(toFile: path, atomically: true, encoding: .utf8)
+        try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: path)
+    }
 
     static func run() {
         setvbuf(stdout, nil, _IOLBF, 0)
@@ -248,6 +257,7 @@ enum WindowDump {
                 print("Accessibility is not allowed for this process, and no running Rebar answered")
                 exit(2)
             }
+            try? FileManager.default.removeItem(atPath: path)
             print(text)
             exit(0)
         }

@@ -14,4 +14,4 @@ soon as I can.
 
 ## Supported versions
 
-Only the latest commit on `main`. There are no releases.
+The latest published release and the latest commit on `main`.
