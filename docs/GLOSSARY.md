@@ -34,7 +34,7 @@ buttons in Settings and Permissions use Mac title case.
 | Icon lift | How far the app icons sit above the middle of the taskbar, clear of the indicator, in points at 100% Size | offset, raise, bottom padding |
 | Appearance | Whether the taskbar is light, dark, or follows the Mac (System) | theme, mode |
 | Transparency effects | The switch that lets the wallpaper or the windows behind show through the taskbar, Start, menus, the thumbnail picker, and widget popups; off, they are solid (Windows 11's own name) | translucency, glass, blur |
-| Type | Which transparency effect is used: Mica or Acrylic | style, material, effect |
+| Type | Which transparency effect is used: Acrylic (the default) or Mica | style, material, effect |
 | Mica | The type that shows the wallpaper, blurred and tinted; windows behind never show | wallpaper tint, frosted |
 | Acrylic | The type that blurs whatever is behind, windows included | blur, frosted glass, vibrancy |
 | Strength | How much shows through when transparency effects are on, 0% to 100% | opacity, intensity, amount |
