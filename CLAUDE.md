@@ -7,7 +7,7 @@ hosts SwiftUI views. Local SwiftData database, no server.
 ## Layout
 
 - `Sources/Rebar/` the app. `App.swift` wires it up and has the database location.
-  - `Taskbar/` the panel, its views, and `TaskbarModel` (what shows, what a click does).
+  - `Taskbar/` the panel, its views, and `TaskbarModel` (what shows, what a click does), and `Overlays`: only one of the thumbnail picker, a menu, a widget popup, and Start shows at a time. A new overlay registers there (`App.connectOverlays`) and calls `opening(_:)` as it shows; never make one overlay close another directly.
   - `Flyout/` the thumbnail picker: `ThumbnailPicker` (which app icon it shows, hover and leave timing; owned by `TaskbarModel` as `model.picker`, which finds windows through `entries(on:)`), `FlyoutController` (the panel and Peek), and `Thumbnails` (window pictures). Picking or closing a window stays on `TaskbarModel`. Do not name a type `Picker`: SwiftUI has one.
   - `Widgets/` the widgets on the main taskbar's right end. `TaskbarWidget` is the protocol every widget conforms to; `WidgetStore` (placed list, drag, popups), `WidgetArea`, `WidgetDrawer`, and `WidgetPopups` know widgets only through it. To add a widget: one new file with a class conforming to `TaskbarWidget`, and one line in `WidgetRegistry.make`. Nothing else changes.
   - `Start/` the Start button and Start: `StartModel` (open, pins, Recommended, All), `StartController` (the panel), `StartSource` (apps, recent files, account; `SampleStartSource` in test runs), and `SystemActing` (lock, sleep, restart; recorded in test runs).
