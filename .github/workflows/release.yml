@@ -76,8 +76,15 @@ jobs:
         run: tools/make_dmg.sh
 
       - name: Release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          previous=$(git describe --tags --abbrev=0 --match 'v*' "$GITHUB_REF_NAME^" 2>/dev/null || true)
+          # The newest earlier tag that was published: a tag whose release
+          # failed has no notes of its own, so its changes go in this one.
+          previous=""
+          for tag in $(git tag --list 'v*' --sort=-v:refname --merged "$GITHUB_REF_NAME^"); do
+            if gh release view "$tag" > /dev/null 2>&1; then previous=$tag; break; fi
+          done
           {
             if [[ -n "$previous" ]]; then
               echo "## Changes since ${previous#v}"
