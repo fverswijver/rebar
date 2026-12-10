@@ -41,11 +41,12 @@ struct SurfaceBackground: View {
 /// Acrylic: whatever is behind, windows included, blurred under the tint.
 private struct AcrylicMaterial: View {
     @Environment(\.colorScheme) private var scheme
+    private var strength: Double { TaskbarSettings.shared.transparency.strength }
 
     var body: some View {
         ZStack {
-            BehindWindowBlur()
-            Win11.surfaceTint(.acrylic, scheme, strength: TaskbarSettings.shared.transparency.strength)
+            BehindWindowBlur(systemFill: TransparencyKind.systemFill(strength: strength))
+            Win11.surfaceTint(.acrylic, scheme, strength: strength)
         }
     }
 }
@@ -139,14 +140,74 @@ final class WallpaperPartView: NSView {
 }
 
 /// Blurs whatever is behind a surface's window, windows included.
+/// `systemFill` is how much of the system material's own fill and tone
+/// shows (S-088): 1 keeps the material as macOS draws it; less lets what is
+/// behind show through, blurred. Should macOS name those layers otherwise,
+/// the material stays as it is.
 struct BehindWindowBlur: NSViewRepresentable {
-    func makeNSView(context: Context) -> NSVisualEffectView {
-        let view = NSVisualEffectView()
+    var systemFill: Double = 1
+
+    func makeNSView(context: Context) -> BlurView {
+        let view = BlurView()
         view.material = .underWindowBackground
         view.blendingMode = .behindWindow
         view.state = .active
         return view
     }
 
-    func updateNSView(_ view: NSVisualEffectView, context: Context) {}
+    func updateNSView(_ view: BlurView, context: Context) {
+        view.systemFill = systemFill
+    }
+}
+
+final class BlurView: NSVisualEffectView {
+    /// The material's own layers that tint the blur.
+    private static let fills: Set<String> = ["fill", "tone"]
+
+    var systemFill: Double = 1 {
+        didSet { if systemFill != oldValue { applyFill() } }
+    }
+
+    // macOS rebuilds the material's layers on these.
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        applyFill()
+    }
+
+    override func layout() {
+        super.layout()
+        applyFill()
+    }
+
+    override func updateLayer() {
+        super.updateLayer()
+        applyFill()
+    }
+
+    /// The opacity of the material's own fill, or nil when macOS names its layers otherwise: for the self-test.
+    var shownFill: Float? {
+        func find(_ layer: CALayer) -> Float? {
+            if layer.name == "fill" { return layer.opacity }
+            return layer.sublayers?.lazy.compactMap(find).first
+        }
+        return layer.flatMap(find)
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        applyFill()
+    }
+
+    private func applyFill() {
+        guard let layer else { return }
+        let opacity = Float(systemFill)
+        func walk(_ layer: CALayer) {
+            if let name = layer.name, Self.fills.contains(name), layer.opacity != opacity { layer.opacity = opacity }
+            layer.sublayers?.forEach(walk)
+        }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        walk(layer)
+        CATransaction.commit()
+    }
 }

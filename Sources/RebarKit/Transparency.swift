@@ -17,16 +17,25 @@ public enum TransparencyKind: String, CaseIterable, Sendable {
     /// app draws it through `Win11.surfaceTint`.
     public func tint(dark: Bool) -> SurfaceTint {
         switch self {
-        case .acrylic: dark ? SurfaceTint(gray: 0.11, standard: 0.82, least: 0.68) : SurfaceTint(gray: 0.95, standard: 0.82, least: 0.53)
-        case .mica: dark ? SurfaceTint(gray: 0.125, standard: 0.80, least: 0.69) : SurfaceTint(gray: 0.953, standard: 0.70, least: 0.53)
+        case .acrylic: dark ? SurfaceTint(gray: 0.11, standard: 0.82, least: 0.12) : SurfaceTint(gray: 0.95, standard: 0.82, least: 0.12)
+        case .mica: dark ? SurfaceTint(gray: 0.125, standard: 0.80, least: 0.12) : SurfaceTint(gray: 0.953, standard: 0.70, least: 0.12)
         }
+    }
+
+    /// How much of the system blur's own fill shows under Acrylic's tint:
+    /// all of it up to 50% (Rebar's look before Strength), none at 100%, so
+    /// only the blur is left and what is behind shows through.
+    public static func systemFill(strength: Double) -> Double {
+        let strength = min(max(strength, 0), 1)
+        return strength <= 0.5 ? 1 : 1 - (strength - 0.5) / 0.5
     }
 }
 
 /// A gray laid over a transparency effect. Strength sets how opaque it is:
 /// almost solid at 0%, the type's own look at 50% (Windows 11's, or Rebar's
-/// look before Strength for Acrylic), and at 100% the least that keeps
-/// text readable (4.5:1) over a white or black background.
+/// look before Strength for Acrylic, where text keeps 4.5:1 over a white or
+/// black background), and at 100% a thin veil, so what is behind shows
+/// through nearly as it is, blurred (decided with the user on 2026-12-10).
 public struct SurfaceTint: Equatable, Sendable {
     /// The gray, from black (0) to white (1).
     public let gray: Double

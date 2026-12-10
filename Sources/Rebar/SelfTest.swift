@@ -1003,6 +1003,19 @@ enum SelfTest {
         check("switching back to Mica brings back its Strength", settings.transparency.strength == 0.9)
         check("both Strengths are saved", settings.defaults.dictionary(forKey: "look.strengths") as? [String: Double]
               == ["mica": 0.9, "acrylic": 0.25], "\(settings.defaults.dictionary(forKey: "look.strengths") ?? [:])")
+        // Acrylic at 100%: the system blur's own fill fades out, so what is behind shows through, blurred.
+        settings.transparency.kind = .acrylic
+        settings.transparency.strength = 1
+        try? await Task.sleep(for: .seconds(0.3))
+        if !reduced {
+            check("Acrylic at 100% keeps the blur and drops the material's own fill",
+                  blur(panel)?.shownFill == 0 && hasBlur(panel), "\(String(describing: blur(panel)?.shownFill))")
+            settings.transparency.strength = 0.5
+            try? await Task.sleep(for: .seconds(0.3))
+            check("Acrylic at 50% keeps the material as macOS draws it", blur(panel)?.shownFill == 1)
+        }
+        settings.transparency.strength = 0.25
+        settings.transparency.kind = .mica
         check("Strength changes only the tint, and a stronger one is thinner",
               Win11.surfaceTint(.mica, .dark, strength: 0.9) != Win11.surfaceTint(.mica, .dark, strength: 0.5)
               && TransparencyKind.mica.tint(dark: true).opacity(strength: 0.9) < TransparencyKind.mica.tint(dark: true).opacity(strength: 0.5))
@@ -1065,6 +1078,15 @@ enum SelfTest {
 
     private static func close(_ a: CGRect, _ b: CGRect) -> Bool {
         abs(a.minX - b.minX) < 0.001 && abs(a.minY - b.minY) < 0.001 && abs(a.width - b.width) < 0.001 && abs(a.height - b.height) < 0.001
+    }
+
+    /// The system blur a window draws, if any.
+    private static func blur(_ window: NSWindow?) -> BlurView? {
+        func find(_ view: NSView) -> BlurView? {
+            if let blur = view as? BlurView { return blur }
+            return view.subviews.lazy.compactMap(find).first
+        }
+        return window?.contentView.flatMap(find)
     }
 
     /// Whether a window draws a blur of what is behind it.

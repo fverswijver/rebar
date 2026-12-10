@@ -1363,12 +1363,12 @@ Status: doing
 As the user, with transparency effects on, I drag the "Strength" slider,
 and more or less of the windows behind (Acrylic) or the wallpaper (Mica)
 shows through every surface.
-Screens: settings.png, bar-default.png, bar-acrylic-strong.png, bar-mica-strong.png
+Screens: settings.png, bar-default.png, bar-acrylic.png, bar-acrylic-strong.png, start-acrylic-strong.png, bar-mica-strong.png
 Depends: S-086
 Acceptance:
 - [snap] Under Type, a "Strength" slider from 0% to 100% in steps of 1%, with the value beside it; 50% is the default. It is dimmed while the switch is off.
-- [snap] Acrylic at 50% is today's look (the 82% tint); Mica at 50% looks like Windows 11's own Mica. At 100% what is behind is clearly stronger than at 50%; at 0% the surface is almost solid.
-- [unit] Strength lowers the type's tint opacity only; the blur stays the same. At 100%, over a white and a black background, the taskbar's clock and Start's text keep a contrast of at least 4.5:1 in light and dark.
+- [snap] Acrylic at 50% is today's look (the 82% tint); Mica at 50% looks like Windows 11's own Mica. At 100% the surfaces are nearly see-through: what is behind shows in its own colors, blurred; at 0% the surface is almost solid.
+- [unit] Strength lowers the type's tint, down to 12% at 100%; above 50% it also fades out the system blur's own fill under Acrylic. The blur stays the same. At 50%, over a white and a black background, the taskbar's clock and Start's text keep a contrast of at least 4.5:1 in light and dark.
 - [manual] Every surface follows the slider while it is dragged.
 - [self] Each type keeps its own strength, so switching between Acrylic and Mica brings back the value last set for that type; both are kept after a restart.
 UX:
@@ -1378,6 +1378,7 @@ UX:
 - Words: label "Strength", values "0%" to "100%"; hover help "How much of the windows behind or the wallpaper shows through"
 - Access: a standard slider; VoiceOver "Strength, 50%"
 Check: [unit], the self-test, and the settings, bar-mica-strong, and bar-acrylic-strong snapshots, light and dark, pass (2026-12-10); Acrylic at 50% is still pixel for pixel the look from before S-086. Each type's gray and its opacity at 0%, 50%, and 100% live in RebarKit (`TransparencyKind.tint`), where the contrast test checks the worst background: white behind a dark tint, black behind a light one. That keeps 100% at a 68% tint in dark and 53% in light, so the dark look changes less than the light one. Acrylic's snapshot at 100% shows little, since the screen behind it is plain. Needs a person: drag the slider with Mica and with Acrylic over real windows and wallpaper.
+Changed 2026-12-10 after the user tried it: Acrylic at 100% was barely different from 50%. The system blur under Acrylic has its own fill (84% white or dark) and Strength never touched it, and 100% stopped where text keeps 4.5:1 over any background (a 68% tint in dark). The user wants 100% nearly see-through and blurred, so 100% now drops that fill and thins Rebar's tint to 12%, for Mica too; text over a busy or very bright background can be hard to read there, which is the user's choice. 50% and below are unchanged, pixel for pixel. The Acrylic snapshots now show a busy sample window behind the taskbar and Start, taken from the screen, since a capture of the window alone blurs nothing. `BlurView` finds the fill by the names macOS gives its layers ("fill", "tone"); should those change, Acrylic keeps macOS's own fill at every Strength, and the self-test's "drops the material's own fill" check fails.
 Status: doing
 
 ### S-089 See a new wallpaper in Mica after changing it
