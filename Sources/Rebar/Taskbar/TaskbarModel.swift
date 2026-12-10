@@ -35,32 +35,6 @@ final class TaskbarModel {
         display == mainDisplay ? entries : secondary[display] ?? []
     }
 
-    // MARK: - Forwards to the picker, until every caller uses `picker`
-
-    typealias Flyout = ThumbnailPicker.Flyout
-    var flyout: Flyout? { picker.open }
-    var flyoutWindows: [WindowInfo] { picker.windows }
-    var hoveredWindow: UInt32? {
-        get { picker.hoveredWindow }
-        set { picker.hoveredWindow = newValue }
-    }
-    var willShowPicker: ([WindowInfo]) -> Void {
-        get { picker.willOpen }
-        set { picker.willOpen = newValue }
-    }
-    var isMenuOpen: () -> Bool {
-        get { { [picker] in !picker.mayOpen() } }
-        set { picker.mayOpen = { !newValue() } }
-    }
-    func setAnchor(_ middle: CGFloat, for iconID: String, on display: UInt32) {
-        picker.setAnchor(middle, for: iconID, on: display)
-    }
-    func closeFlyout() { picker.close() }
-    func hover(_ entry: AppEntry, on display: UInt32? = nil, _ inside: Bool) {
-        picker.hover(entry, on: display ?? mainDisplay, inside)
-    }
-    func hoverFlyout(_ inside: Bool) { picker.hoverPicker(inside) }
-
     private let pins: PinStore
     private var windows: [WindowInfo] = []
     /// Rebar's own open windows (Taskbar settings, Permissions), front to back.
@@ -207,19 +181,19 @@ final class TaskbarModel {
         // The mouse-up that ends a drag is not a click.
         guard !didDrag else { return }
         if modifiers.contains(.shift), entry.isRunning {
-            closeFlyout()
+            picker.close()
             acting(entry.bundleID)?.newWindow(of: entry)
             return
         }
         if modifiers.contains(.command), entry.isRunning {
-            closeFlyout()
+            picker.close()
             if let id = Click.cycleTarget(entry), let window = entry.windows.first(where: { $0.id == id }) {
                 acting(window.bundleID)?.focus(window)
             }
             return
         }
         let action = Click.resolve(entry)
-        if action != .openPicker { closeFlyout() }
+        if action != .openPicker { picker.close() }
         switch action {
         case .open:
             open(entry)
@@ -257,7 +231,7 @@ final class TaskbarModel {
         if let id = picker.hoveredWindow, let window = picker.windows.first(where: { $0.id == id }) {
             close(window)
         } else if let entry = picker.hoveredEntry, entry.isRunning {
-            closeFlyout()
+            picker.close()
             acting(entry.bundleID)?.newWindow(of: entry)
         }
     }
@@ -266,24 +240,24 @@ final class TaskbarModel {
 
     /// A window chosen in the jump list: brought forward, restored when minimized.
     func show(_ window: WindowInfo) {
-        closeFlyout()
+        picker.close()
         if window.isMinimized { acting(window.bundleID)?.restore(window) } else { acting(window.bundleID)?.focus(window) }
     }
 
     /// Asks an app to quit, from the jump list.
     func quit(_ bundleID: String) {
-        closeFlyout()
+        picker.close()
         acting(bundleID)?.quit(bundleID: bundleID)
     }
 
     func newWindow(_ entry: AppEntry) {
-        closeFlyout()
+        picker.close()
         acting(entry.bundleID)?.newWindow(of: entry)
     }
 
     /// Closes every window of an app icon (an app, or one browser profile) on the Spaces now showing.
     func closeAll(_ iconID: String) {
-        closeFlyout()
+        picker.close()
         for window in windows + ownWindows where window.iconID == iconID { acting(window.bundleID)?.close(window) }
     }
 
@@ -293,7 +267,7 @@ final class TaskbarModel {
     func drag(_ entry: AppEntry, translation: CGFloat, pitch: CGFloat) {
         guard let index = entries.firstIndex(where: { $0.id == entry.id }) else { return }
         if dragging != entry.id {
-            closeFlyout()
+            picker.close()
             dragging = entry.id
             dragStart = index
             didDrag = true
@@ -338,7 +312,7 @@ final class TaskbarModel {
     // MARK: - Thumbnail picker
 
     func pick(_ window: WindowInfo) {
-        closeFlyout()
+        picker.close()
         acting(window.bundleID)?.focus(window)
     }
 

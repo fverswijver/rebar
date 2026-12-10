@@ -116,7 +116,7 @@ enum Snapshot {
                 for page in Page.allCases where only?.contains(page.rawValue) ?? true {
                     var window: NSWindow = taskbar
                     flyout.thumbnails.samples = true
-                    model.closeFlyout()
+                    model.picker.close()
                     model.endDrag()
                     model.canSeeWindows = true
                     model.setBadges([:])
@@ -143,7 +143,7 @@ enum Snapshot {
                     start.view = .category
                     // Longer than the moment after a drag in which clicks are ignored.
                     try? await Task.sleep(for: .milliseconds(400))
-                    model.entries.forEach { model.hover($0, false) }
+                    model.entries.forEach { model.picker.hover($0, on: model.mainDisplay, false) }
                     pinned.forEach(model.pin)
                     TaskbarSettings.shared.scale = 1
                     TaskbarSettings.shared.appearance = .system
@@ -196,7 +196,7 @@ enum Snapshot {
                         let id = page == .flyoutOne ? "com.apple.finder" : SeedData.safari
                         if let entry = model.entries.first(where: { $0.bundleID == id }) {
                             // A click pins the picker for Safari; for one window, hover opens it.
-                            if page == .flyoutOne { model.hover(entry, true) } else { model.click(entry) }
+                            if page == .flyoutOne { model.picker.hover(entry, on: model.mainDisplay, true) } else { model.click(entry) }
                         }
                         window = flyout.panel
                     case .barNoAccess:
