@@ -33,6 +33,12 @@ buttons in Settings and Permissions use Mac title case.
 | Icon spacing | How much room there is between neighboring app icons, in points at 100% Size | gap, margin, padding |
 | Icon lift | How far the app icons sit above the middle of the taskbar, clear of the indicator, in points at 100% Size | offset, raise, bottom padding |
 | Appearance | Whether the taskbar is light, dark, or follows the Mac (System) | theme, mode |
+| Transparency effects | The switch that lets the wallpaper or the windows behind show through the taskbar, Start, menus, the thumbnail picker, and widget popups; off, they are solid (Windows 11's own name) | translucency, glass, blur |
+| Type | Which transparency effect is used: Mica or Acrylic | style, material, effect |
+| Mica | The type that shows the wallpaper, blurred and tinted; windows behind never show | wallpaper tint, frosted |
+| Acrylic | The type that blurs whatever is behind, windows included | blur, frosted glass, vibrancy |
+| Strength | How much shows through when transparency effects are on, 0% to 100% | opacity, intensity, amount |
+| Wallpaper | The picture on a display's desktop, as System Settings names it | desktop picture, background |
 | Widget | A small live tool on the right end of the main taskbar, such as the clock | gadget, tray item, applet |
 | Widget drawer | The panel that lists every available widget, opened with "Widgets…" | gallery, store, picker |
 | Clock | The widget that shows the time and date and opens the calendar | date widget |
