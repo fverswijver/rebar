@@ -46,6 +46,8 @@ enum SelfTest {
                   "\(TaskbarSettings.shared.profileMarks)")
             check("the taskbar starts at the saved Size", panel?.frame.height == 66, "\(panel?.frame.height ?? 0)")
             check("the taskbar starts with the saved Appearance", panel?.appearance?.name == .darkAqua)
+            check("Transparency effects off is kept after a restart, and the taskbar starts solid",
+                  !TaskbarSettings.shared.transparency.isOn && !hasBlur(panel))
             print(failures == 0 ? "SELFTEST PASS \(count) checks" : "SELFTEST FAIL \(failures) of \(count) checks")
             finish(code: failures == 0 ? 0 : 1)
             return
@@ -280,6 +282,7 @@ enum SelfTest {
             await testMenus(model: model, actions: actions, widgets: widgets, taskbar: taskbar, menus: menus, own: own)
             await testOverlays(model: model, widgets: widgets, taskbar: taskbar, start: start, menus: menus)
             testVersion()
+            await testTransparency(taskbar: taskbar, menus: menus)
 
             let settings = TaskbarSettings.shared
             check("quitting on the last window is on, and Finder is kept running", settings.quitOnLastWindow && settings.keepRunning == ["com.apple.finder"])
@@ -938,6 +941,39 @@ enum SelfTest {
         settings.useWindowsLogo = true
         check("the Windows logo is off until asked for, and is saved", settings.defaults.bool(forKey: "start.windowsLogo"))
         model.apply(windows: SeedData.windows, active: mail)
+    }
+
+    /// Transparency effects (S-086): on with Acrylic by default, off makes
+    /// every surface solid at once. Left off for the --after-restart run.
+    private static func testTransparency(taskbar: TaskbarController, menus: MenuController) async {
+        let settings = TaskbarSettings.shared
+        let panel = taskbar.mainPanel
+        // With the Mac's Reduce transparency on, every surface is solid whatever the switch says.
+        let reduced = NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
+        if reduced { print("NOTE Reduce transparency is on in System Settings: every surface stays solid") }
+        check("Transparency effects start on, with Acrylic", settings.transparency == .standard,
+              "\(settings.transparency)")
+        check("with Acrylic the taskbar blurs what is behind it", hasBlur(panel) != reduced)
+        let bar = panel?.frame ?? .zero
+        menus.open(.taskbar(SeedData.mainDisplay), centeredOn: bar.midX, above: bar)
+        try? await Task.sleep(for: .seconds(0.3))
+        check("with Acrylic a menu blurs what is behind it", hasBlur(menus.panel) != reduced)
+        settings.transparency.isOn = false
+        try? await Task.sleep(for: .seconds(0.3))
+        check("turned off, the taskbar and an open menu turn solid at once", !hasBlur(panel) && !hasBlur(menus.panel))
+        check("turned off, the type is kept for turning it on again", settings.transparency.kind == .acrylic)
+        check("the switch is saved", settings.defaults.object(forKey: "look.transparency") as? Bool == false
+              && settings.defaults.string(forKey: "look.transparencyKind") == "acrylic")
+        menus.close()
+    }
+
+    /// Whether a window draws a blur of what is behind it.
+    private static func hasBlur(_ window: NSWindow?) -> Bool {
+        func search(_ view: NSView) -> Bool {
+            if let effect = view as? NSVisualEffectView, effect.blendingMode == .behindWindow, !effect.isHidden { return true }
+            return view.subviews.contains(where: search)
+        }
+        return window?.contentView.map(search) ?? false
     }
 
     private static func check(_ name: String, _ ok: Bool, _ detail: String = "") {

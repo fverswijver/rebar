@@ -155,12 +155,7 @@ private struct PopupChrome: View {
         content
             .padding(Win11.popupPad)
             .fixedSize()
-            .background {
-                ZStack {
-                    BehindWindowBlur()
-                    Win11.barTint(scheme)
-                }
-            }
+            .background { SurfaceBackground() }
             .clipShape(RoundedRectangle(cornerRadius: Win11.popupRadius))
             .overlay { RoundedRectangle(cornerRadius: Win11.popupRadius).strokeBorder(Win11.barEdge(scheme), lineWidth: Win11.edge) }
             .onGeometryChange(for: CGSize.self) { $0.size } action: { onSize($0) }
@@ -176,12 +171,7 @@ private struct GhostView: View {
     var body: some View {
         widget.face
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background {
-                ZStack {
-                    BehindWindowBlur()
-                    Win11.barTint(scheme)
-                }
-            }
+            .background { SurfaceBackground() }
             .clipShape(RoundedRectangle(cornerRadius: Win11.cellRadius))
             .allowsHitTesting(false)
     }

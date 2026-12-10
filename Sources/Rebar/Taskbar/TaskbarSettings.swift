@@ -1,5 +1,6 @@
 import AppKit
 import Observation
+import RebarKit
 import ServiceManagement
 import SwiftUI
 import UniformTypeIdentifiers
@@ -77,6 +78,14 @@ final class TaskbarSettings {
         didSet { defaults.set(appearance.rawValue, forKey: "taskbar.appearance") }
     }
 
+    /// Transparency effects on every Rebar surface, and which type (S-086).
+    var transparency: Transparency {
+        didSet {
+            defaults.set(transparency.isOn, forKey: "look.transparency")
+            defaults.set(transparency.kind.rawValue, forKey: "look.transparencyKind")
+        }
+    }
+
     /// Quit an app when its last window closes, as on Windows.
     var quitOnLastWindow: Bool {
         didSet { defaults.set(quitOnLastWindow, forKey: "apps.quitOnLastWindow") }
@@ -152,6 +161,8 @@ final class TaskbarSettings {
         let lift = defaults.object(forKey: "taskbar.iconLift") as? Double ?? Self.defaultLift
         iconLift = Self.liftRange.contains(lift) ? lift : Self.defaultLift
         appearance = BarAppearance(rawValue: defaults.string(forKey: "taskbar.appearance") ?? "") ?? .system
+        transparency = Transparency(saved: defaults.object(forKey: "look.transparency") as? Bool,
+                                    kind: defaults.string(forKey: "look.transparencyKind"))
         quitOnLastWindow = defaults.object(forKey: "apps.quitOnLastWindow") as? Bool ?? true
         keepRunning = defaults.stringArray(forKey: "apps.keepRunning") ?? ["com.apple.finder"]
         hideDock = defaults.bool(forKey: "system.hideDock")

@@ -1,4 +1,5 @@
 import AppKit
+import RebarKit
 import ServiceManagement
 import SwiftUI
 import UniformTypeIdentifiers
@@ -83,6 +84,7 @@ struct SettingsView: View {
 
 private struct TaskbarPage: View {
     @Bindable private var settings = TaskbarSettings.shared
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     var body: some View {
         Form {
@@ -99,6 +101,22 @@ private struct TaskbarPage: View {
                 .horizontalRadioGroupLayout()
             } footer: {
                 Text("Size also sets how large the app icons are. Appearance keeps the taskbar light or dark, or follows the Mac.")
+            }
+            Section {
+                Toggle("Transparency effects", isOn: $settings.transparency.isOn)
+                    .help("Let what is behind the taskbar, Start, and menus show through")
+                Picker("Type", selection: $settings.transparency.kind) {
+                    ForEach(TransparencyKind.allCases) { kind in
+                        Text(kind.title).tag(kind)
+                    }
+                }
+                .disabled(!settings.transparency.isOn)
+            } header: {
+                Text("Transparency")
+            } footer: {
+                Text(reduceTransparency
+                     ? "Reduce transparency is on in System Settings, so Rebar stays solid."
+                     : "Acrylic blurs the windows behind the taskbar, Start, and menus.")
             }
         }
     }

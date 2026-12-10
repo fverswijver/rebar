@@ -1332,7 +1332,8 @@ UX:
 - Words: section "Transparency", switch "Transparency effects" (Windows 11's own name), menu "Type", value "Acrylic"; footer "Acrylic blurs the windows behind the taskbar, Start, and menus." and, with Reduce transparency on, "Reduce transparency is on in System Settings, so Rebar stays solid."
 - Access: a standard switch and pop-up button; VoiceOver "Transparency effects, on, switch" and "Type, Acrylic, pop-up button"
 Notes: the site's working taskbar keeps its blur; its copy names Transparency effects among the settings.
-Status: todo
+Check: [unit], the self-test, and the settings, bar-default, bar-solid, start-default, start-solid, bar-menu, and bar-menu-solid snapshots, light and dark, pass (2026-12-10). With Acrylic, bar-default, start-default, bar-menu, flyout-many, and calendar-popup are pixel for pixel the shots taken before the change. Every surface draws through one `SurfaceBackground` (`UI/Transparency.swift`); the menus, the thumbnail picker, and widget popups now also turn solid with the Mac's Reduce transparency, which before only the taskbar and Start did. Needs a person: turn the switch off and on with Start and a menu open, and see the footer with Reduce transparency on.
+Status: doing
 
 ### S-087 Choose Mica to see the wallpaper through the taskbar
 As the user, with transparency effects on, I pick "Mica" in the Type menu,
