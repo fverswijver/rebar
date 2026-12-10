@@ -39,6 +39,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var popups: WidgetPopups!
     private var start: StartController!
     private var menus: MenuController!
+    private let overlays = Overlays()
     private var perfToken: NSObjectProtocol?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -66,22 +67,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         var contents = MenuContents(model: model, widgets: widgets, start: startModel)
         if isTest { contents.quitRebar = {} }
         menus.build = { contents.items(for: $0) }
-        menus.willOpen = { [weak self] in
-            self?.model.picker.close()
-            self?.widgets.close()
-            self?.start.start.close()
-        }
-        model.picker.mayOpen = { [weak self] in !(self?.menus.isOpen ?? false) }
+        connectOverlays(start: startModel)
         taskbar = TaskbarController(model: model, widgets: widgets, start: startModel, menus: menus)
         widgets.barFrame = { [weak self] in self?.taskbar.mainPanel?.frame ?? .zero }
-        widgets.willOpenPopup = { [weak self] in
-            self?.model.picker.close()
-            self?.menus.close()
-        }
         popups = WidgetPopups(store: widgets)
         flyout = FlyoutController(model: model) { [weak self] display in self?.taskbar.frame(on: display) ?? .zero }
         flyout.thumbnails.samples = Store.isOverridden
-        start = StartController(start: startModel, model: model, widgets: widgets) { [weak self] display in
+        start = StartController(start: startModel, model: model) { [weak self] display in
             self?.taskbar.frame(on: display) ?? .zero
         }
 
@@ -133,6 +125,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                 widgets: widgets, popups: popups, start: start, menus: menus)
         SelfTest.runIfRequested(model: model, pins: pins, flyout: flyout, taskbar: taskbar, widgets: widgets, popups: popups, start: start,
                                 menus: menus, own: own)
+    }
+
+    /// One overlay at a time: the thumbnail picker, a menu, a widget popup, and Start.
+    private func connectOverlays(start: StartModel) {
+        let picker = model.picker, menus = menus!, widgets = widgets!
+        overlays.register(.picker, isOpen: { picker.open != nil }, close: { picker.close() })
+        overlays.register(.menu, isOpen: { menus.isOpen }, close: { menus.close() })
+        overlays.register(.popup, isOpen: { widgets.popup != nil }, close: { widgets.close() })
+        overlays.register(.start, isOpen: { start.isOpen }, close: { start.close() })
+        let overlays = overlays
+        picker.willOpen = { overlays.opening(.picker) }
+        picker.mayOpen = { overlays.allowsHoverPicker }
+        menus.willOpen = { overlays.opening(.menu) }
+        widgets.willOpenPopup = { overlays.opening(.popup) }
+        start.willOpen = { overlays.opening(.start) }
     }
 
     /// Draws the jump list's app icons ahead of time, off the main thread,
