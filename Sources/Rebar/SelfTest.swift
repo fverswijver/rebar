@@ -294,6 +294,19 @@ enum SelfTest {
             try? await Task.sleep(for: .seconds(0.3))
             check("a new Size resizes the taskbar at once", panel?.frame.height == 72, "\(panel?.frame.height ?? 0)")
             check("the reserved strip follows the Size", ReservedStrip.main.map { $0.display.height - $0.limit } == 72)
+            // S-090: a window left where an unplugged display was comes back on the clicked one.
+            if let strip = ReservedStrip.main, let rescue = LiveWindows.rescue {
+                let far = CGRect(x: ReservedStrip.all.map(\.display.maxX).max()! + 300, y: 200, width: 800, height: 600)
+                let back = Stranded.placed(far, in: rescue.target)
+                check("a window beyond every display counts as stranded, and one on the main display does not",
+                      Stranded.isStranded(far, areas: rescue.areas)
+                      && !Stranded.isStranded(CGRect(x: strip.display.minX + 100, y: strip.top, width: 800, height: 600), areas: rescue.areas))
+                check("a stranded window comes back between the menu bar and the taskbar of a display",
+                      ReservedStrip.all.contains { $0.area == rescue.target && $0.area.maxY == $0.limit } && rescue.target.contains(back),
+                      "\(back) in \(rescue.target)")
+            } else {
+                check("every display has a usable area for stranded windows", false)
+            }
             check("the Appearance defaults to System", settings.appearance == .system && panel?.appearance == nil)
             settings.appearance = .dark
             try? await Task.sleep(for: .seconds(0.3))

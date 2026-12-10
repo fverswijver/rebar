@@ -184,9 +184,12 @@ nonisolated final class WindowScanner: @unchecked Sendable {
     /// leaving the app's other windows where they are, on every display.
     /// True when only that window came forward; false when the caller still
     /// has to activate the app.
-    func focus(_ id: CGWindowID, pid: pid_t, completion: @escaping @Sendable (Bool) -> Void) {
+    /// A window no display shows (left on an unplugged display) is moved
+    /// onto `rescue` first.
+    func focus(_ id: CGWindowID, pid: pid_t, rescue: Rescue? = nil, completion: @escaping @Sendable (Bool) -> Void) {
         queue.async { [self] in
             let window = elements[id]
+            if let rescue { bringBack(id, rescue, tries: Stranded.tries) }
             if let window, value(window, kAXMinimizedAttribute) == true {
                 AXUIElementSetAttributeValue(window, kAXMinimizedAttribute as CFString, kCFBooleanFalse)
             }
@@ -324,6 +327,38 @@ nonisolated final class WindowScanner: @unchecked Sendable {
                 }
             }
             completion(frame(window))
+        }
+    }
+
+    /// Where a stranded window may show and where it goes, in Accessibility
+    /// coordinates.
+    struct Rescue: Sendable {
+        /// Each display's usable area.
+        var areas: [CGRect]
+        /// The usable area of the display it is brought to.
+        var target: CGRect
+    }
+
+    /// Moves the window onto `rescue.target` when no display shows its
+    /// title bar, and looks again a moment later: an app may ignore a move
+    /// while the window comes out of the Dock. Runs on `queue`.
+    private func bringBack(_ id: CGWindowID, _ rescue: Rescue, tries: Int) {
+        guard let window = elements[id] else { return }
+        if let now = frame(window), Stranded.isStranded(now, areas: rescue.areas) {
+            let goal = Stranded.placed(now, in: rescue.target)
+            var origin = goal.origin
+            var size = goal.size
+            // Moved first, so an app that keeps windows within their display does not cut the size.
+            if let value = AXValueCreate(.cgPoint, &origin) {
+                AXUIElementSetAttributeValue(window, kAXPositionAttribute as CFString, value)
+            }
+            if let value = AXValueCreate(.cgSize, &size) {
+                AXUIElementSetAttributeValue(window, kAXSizeAttribute as CFString, value)
+            }
+        }
+        guard tries > 1 else { return }
+        queue.asyncAfter(deadline: .now() + Stranded.retryDelay) { [self] in
+            bringBack(id, rescue, tries: tries - 1)
         }
     }
 

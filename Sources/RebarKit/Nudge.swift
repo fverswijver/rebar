@@ -39,6 +39,40 @@ public enum Nudge {
     }
 }
 
+/// Brings back a window left where no display shows it: one minimized on a
+/// display that was unplugged keeps its place there, and macOS restores it
+/// to that place. Rects use a top-left origin, as in `Nudge`.
+public enum Stranded {
+    /// How much of a window's top edge must show on a display for it to be
+    /// dragged by its title bar.
+    public static let grip = CGSize(width: 40, height: 12)
+    /// The top of a window taken as its title bar.
+    public static let titleBar: CGFloat = 20
+    /// How often a restored window is checked again, and how long apart:
+    /// an app may ignore a move while the window comes out of the Dock.
+    public static let tries = 3
+    public static let retryDelay: TimeInterval = 0.25
+
+    /// Whether no display shows enough of the window's title bar to drag it.
+    /// - Parameter areas: each display's usable area, below the menu bar and above the taskbar.
+    public static func isStranded(_ window: CGRect, areas: [CGRect]) -> Bool {
+        guard window.width > 0, window.height > 0 else { return false }
+        let top = CGRect(x: window.minX, y: window.minY, width: window.width, height: min(titleBar, window.height))
+        return !areas.contains { area in
+            let shown = area.intersection(top)
+            return !shown.isNull && shown.width >= min(grip.width, top.width) && shown.height >= min(grip.height, top.height)
+        }
+    }
+
+    /// Where a stranded window goes: centered on `area`, its size kept but
+    /// no larger than the area.
+    public static func placed(_ window: CGRect, in area: CGRect) -> CGRect {
+        let size = CGSize(width: min(window.width, area.width), height: min(window.height, area.height))
+        return CGRect(x: (area.midX - size.width / 2).rounded(.down), y: (area.midY - size.height / 2).rounded(.down),
+                      width: size.width, height: size.height)
+    }
+}
+
 /// What the nudge remembers about each window: where it was left, and how
 /// often it refused. A window that refuses is not asked again until it moves,
 /// the taskbar changes size, or the Space changes.
