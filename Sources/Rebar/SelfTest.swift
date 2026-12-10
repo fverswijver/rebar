@@ -93,10 +93,10 @@ enum SelfTest {
                   there.map(\.bundleID) == [SeedData.safari, notes, "com.apple.Terminal"], "\(there.map(\.bundleID))")
             check("its app icons count only that display's windows", there.first?.windows.map(\.id) == [22, 23])
             if let terminal = there.last { model.click(terminal, on: second) }
-            check("one window there means a plain click, not the picker", actions.log.last == "focus 52" && model.flyout == nil, actions.log.last ?? "")
+            check("one window there means a plain click, not the picker", actions.log.last == "focus 52" && model.picker.open == nil, actions.log.last ?? "")
             if let safari = there.first { model.click(safari, on: second) }
-            check("a secondary taskbar's picker lists only that display's windows", model.flyoutWindows.map(\.id) == [22, 23])
-            model.closeFlyout()
+            check("a secondary taskbar's picker lists only that display's windows", model.picker.windows.map(\.id) == [22, 23])
+            model.picker.close()
             taskbar.showSecondSample()
             check("a second display gets its own taskbar", taskbar.panels.count == 2 && taskbar.panels[second]?.isVisible == true)
 
@@ -134,35 +134,35 @@ enum SelfTest {
             if let app = entry(SeedData.safari) { model.click(app) }
             try? await Task.sleep(for: .seconds(0.3))
             check("a click on a multi-window app opens the picker and touches no window",
-                  model.flyout?.isPinned == true && actions.log.count == before && flyout.panel.isVisible)
-            check("the picker has one thumbnail per window", model.flyoutWindows.map(\.id) == [21, 22, 23])
-            model.hoverFlyout(true); model.hoverFlyout(false)
+                  model.picker.open?.isPinned == true && actions.log.count == before && flyout.panel.isVisible)
+            check("the picker has one thumbnail per window", model.picker.windows.map(\.id) == [21, 22, 23])
+            model.picker.hoverPicker(true); model.picker.hoverPicker(false)
             try? await Task.sleep(for: .seconds(0.5))
-            check("a picker opened by a click stays when the pointer leaves", model.flyout != nil)
-            if let window = model.flyoutWindows.last { model.pick(window) }
+            check("a picker opened by a click stays when the pointer leaves", model.picker.open != nil)
+            if let window = model.picker.windows.last { model.pick(window) }
             try? await Task.sleep(for: .seconds(0.2))
             check("a click on a thumbnail focuses that window and closes the picker",
-                  actions.log.last == "focus 23" && model.flyout == nil && !flyout.panel.isVisible, actions.log.last ?? "")
+                  actions.log.last == "focus 23" && model.picker.open == nil && !flyout.panel.isVisible, actions.log.last ?? "")
 
-            if let app = entry(finder) { model.hover(app, true) }
-            check("hover does not open the picker at once", model.flyout == nil)
+            if let app = entry(finder) { model.picker.hover(app, on: model.mainDisplay, true) }
+            check("hover does not open the picker at once", model.picker.open == nil)
             try? await Task.sleep(for: .seconds(0.6))
-            check("hover opens the picker after a moment", model.flyout?.iconID == finder && model.flyout?.isPinned == false)
-            model.hoveredWindow = 11
+            check("hover opens the picker after a moment", model.picker.open?.iconID == finder && model.picker.open?.isPinned == false)
+            model.picker.hoveredWindow = 11
             model.middleClick()
             check("a middle-click on a thumbnail closes that window", actions.log.last == "close 11", actions.log.last ?? "")
             model.apply(windows: SeedData.windows.filter { $0.bundleID != finder }, active: SeedData.safari)
-            check("the picker closes when its last window is gone", model.flyout == nil)
+            check("the picker closes when its last window is gone", model.picker.open == nil)
 
             model.apply(windows: SeedData.windows, active: SeedData.safari)
-            if let app = entry(SeedData.safari) { model.hover(app, true) }
+            if let app = entry(SeedData.safari) { model.picker.hover(app, on: model.mainDisplay, true) }
             try? await Task.sleep(for: .seconds(0.6))
-            if let app = entry(SeedData.safari) { model.hover(app, false) }
+            if let app = entry(SeedData.safari) { model.picker.hover(app, on: model.mainDisplay, false) }
             try? await Task.sleep(for: .seconds(0.4))
-            check("a hover picker closes after the pointer leaves", model.flyout == nil)
+            check("a hover picker closes after the pointer leaves", model.picker.open == nil)
 
             if let app = entry(SeedData.safari) { model.click(app, modifiers: .command) }
-            check("Command-click goes to the app's next window with no picker", actions.log.last == "focus 23" && model.flyout == nil, actions.log.last ?? "")
+            check("Command-click goes to the app's next window with no picker", actions.log.last == "focus 23" && model.picker.open == nil, actions.log.last ?? "")
             if let app = entry(SeedData.safari) { model.click(app, modifiers: .shift) }
             check("Shift-click asks for a new window", actions.log.last == "new window \(SeedData.safari)", actions.log.last ?? "")
 
@@ -200,8 +200,8 @@ enum SelfTest {
             check("the active indicator sits on the profile in front, the other profile shows as running",
                   icon(work)?.isActive == true && icon(personal)?.isActive == false && icon(personal)?.isRunning == true)
             if let app = icon(work) { model.click(app) }
-            check("a profile's picker lists only that profile's windows", model.flyoutWindows.map(\.id) == [61, 62], "\(model.flyoutWindows.map(\.id))")
-            model.closeFlyout()
+            check("a profile's picker lists only that profile's windows", model.picker.windows.map(\.id) == [61, 62], "\(model.picker.windows.map(\.id))")
+            model.picker.close()
             if let app = icon(work) { model.click(app, modifiers: .command) }
             check("Command-click cycles only that profile's windows", actions.log.last == "focus 62", actions.log.last ?? "")
             model.closeAll(personal)
@@ -356,8 +356,8 @@ enum SelfTest {
         await pause()
         check("with Taskbar settings and Permissions open, Rebar's icon has both windows", own()?.windows.count == 2, "\(own()?.windows.count ?? 0)")
         if let entry = own() { model.click(entry) }
-        check("a click on Rebar's icon with two windows opens the thumbnail picker", model.flyout?.iconID == OwnWindows.bundleID)
-        model.closeFlyout()
+        check("a click on Rebar's icon with two windows opens the thumbnail picker", model.picker.open?.iconID == OwnWindows.bundleID)
+        model.picker.close()
         model.closeAll(OwnWindows.bundleID)
         await pause()
         check("closing both windows takes Rebar's app icon off the taskbar", own() == nil && OwnWindows.shown().isEmpty,
@@ -409,10 +409,10 @@ enum SelfTest {
         menus.open(.taskbar(main), centeredOn: bar.midX, above: bar)
         check("a second right-click on the same place closes the menu", !menus.isOpen)
         menus.open(.taskbar(main), centeredOn: bar.midX, above: bar)
-        if let first = model.entries.first(where: \.isRunning) { model.hover(first, true) }
+        if let first = model.entries.first(where: \.isRunning) { model.picker.hover(first, on: model.mainDisplay, true) }
         try? await Task.sleep(for: Win11.hoverDelay + .milliseconds(200))
-        check("while a menu is open, hovering an app icon opens no thumbnail picker", model.flyout == nil)
-        if let first = model.entries.first(where: \.isRunning) { model.hover(first, false) }
+        check("while a menu is open, hovering an app icon opens no thumbnail picker", model.picker.open == nil)
+        if let first = model.entries.first(where: \.isRunning) { model.picker.hover(first, on: model.mainDisplay, false) }
         model.cover(with: [Cover.Window(app: 101, frame: SeedData.displays[0].frame)])
         try? await Task.sleep(for: .seconds(0.3))
         check("the menu closes when the taskbar hides for a full-screen window", !menus.isOpen)
@@ -750,9 +750,9 @@ enum SelfTest {
         start.open(on: main)
         if let app = model.entries.first(where: { $0.bundleID == safari }) { model.click(app) }
         await pause()
-        check("opening the thumbnail picker closes Start", !start.isOpen && model.flyout != nil)
+        check("opening the thumbnail picker closes Start", !start.isOpen && model.picker.open != nil)
         start.open(on: main)
-        check("opening Start closes the thumbnail picker", model.flyout == nil)
+        check("opening Start closes the thumbnail picker", model.picker.open == nil)
         widgets.open(.drawer)
         await pause()
         check("opening a widget popup closes Start", !start.isOpen && widgets.popup == .drawer)
