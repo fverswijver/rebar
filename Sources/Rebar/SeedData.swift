@@ -76,6 +76,25 @@ enum SeedData {
         return pictures
     }
 
+    /// A sample wallpaper for Mica in snapshots and the self-test: a blue to
+    /// orange sweep with two large shapes, so each part of it looks different.
+    nonisolated static var wallpaper: CGImage? {
+        let size = CGSize(width: 1440, height: 900)
+        let space = CGColorSpace(name: CGColorSpace.sRGB)!
+        guard let context = CGContext(data: nil, width: Int(size.width), height: Int(size.height), bitsPerComponent: 8, bytesPerRow: 0,
+                                      space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
+              let sweep = CGGradient(colorsSpace: space, colors: [CGColor(red: 0.10, green: 0.25, blue: 0.70, alpha: 1),
+                                                                  CGColor(red: 0.10, green: 0.60, blue: 0.65, alpha: 1),
+                                                                  CGColor(red: 0.95, green: 0.55, blue: 0.20, alpha: 1)] as CFArray,
+                                     locations: [0, 0.5, 1]) else { return nil }
+        context.drawLinearGradient(sweep, start: CGPoint(x: 0, y: size.height), end: CGPoint(x: size.width, y: 0), options: [])
+        context.setFillColor(CGColor(red: 0.55, green: 0.20, blue: 0.70, alpha: 1))
+        context.fillEllipse(in: CGRect(x: -200, y: -300, width: 800, height: 700)) // grid: ok pixels of a sample picture
+        context.setFillColor(CGColor(red: 0.98, green: 0.85, blue: 0.30, alpha: 1))
+        context.fillEllipse(in: CGRect(x: 1100, y: 120, width: 420, height: 420)) // grid: ok pixels of a sample picture
+        return context.makeImage()
+    }
+
     static var isRequested: Bool {
         ProcessInfo.processInfo.environment["APP_SEED"] == "1"
     }

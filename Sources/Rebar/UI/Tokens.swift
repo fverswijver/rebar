@@ -235,8 +235,17 @@ enum Win11 {
     static func surfaceTint(_ kind: TransparencyKind, _ scheme: ColorScheme) -> Color {
         switch kind {
         case .acrylic: barTint(scheme)
+        case .mica: scheme == .dark ? Color(white: 0.125).opacity(0.80) : Color(white: 0.953).opacity(0.70)
         }
     }
+
+    /// Mica: the wallpaper is read at most this many pixels wide, drawn at
+    /// this part of the display's size, blurred this much (points), and
+    /// with this much of its color, as Windows 11's Mica softens it.
+    nonisolated static let micaReadSize = 640
+    nonisolated static let micaShrink: CGFloat = 0.125
+    nonisolated static let micaBlur: CGFloat = 48
+    nonisolated static let micaSaturation: CGFloat = 0.8
 
     static func barEdge(_ scheme: ColorScheme) -> Color {
         scheme == .dark ? Color.white.opacity(0.08) : Color.black.opacity(0.08)

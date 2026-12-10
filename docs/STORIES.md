@@ -1344,7 +1344,7 @@ Depends: S-086
 Acceptance:
 - [snap] The Type menu lists "Acrylic" and "Mica", in that order.
 - [snap] With Mica, against the sample wallpaper: the taskbar shows the strip of the wallpaper it sits on, heavily blurred under the Mica tint; Start and an open menu show the part of the wallpaper behind them. A window behind the taskbar does not show through.
-- [unit] Which part of the wallpaper a surface shows follows the surface's frame on its display and the wallpaper's placement there (fill, fit, stretch, center, tile), so a menu opened anywhere matches the taskbar under it.
+- [unit] Which part of the wallpaper a surface shows follows the surface's frame on its display and the wallpaper's placement there (fill, fit, stretch, center; macOS does not tell apps a wallpaper is tiled), so a menu opened anywhere matches the taskbar under it.
 - [self] The blurred wallpaper is made once per wallpaper and display, off the main thread; moving windows, opening a menu, or hovering an app icon draws nothing new. Opening Start or a menu is no slower than with Acrylic (`Rebar --perf start`, `Rebar --perf menu`).
 - [self] The choice applies at once to every open surface and is kept after a restart.
 - [unit] Mica is a second case of `TransparencyKind` with its own view; no other file changed to add it.
@@ -1355,7 +1355,8 @@ UX:
 - Words: value "Mica"; the footer gains "Mica tints them with your wallpaper instead."
 - Access: VoiceOver "Type, Mica, pop-up button"
 Notes: the snapshot and the self-test use a sample wallpaper from `SeedData`, never the user's.
-Status: todo
+Check: [unit], the self-test, and the bar-mica, start-mica, and bar-menu-mica snapshots, light and dark, pass (2026-12-10); Acrylic's snapshots are still pixel for pixel the shots from before S-086. `Wallpapers` (`UI/Wallpapers.swift`) draws each display's wallpaper at an eighth of the display's size, blurs it, and softens its color, once per display and off the main thread; each surface shows its part through a layer's `contentsRect`, moved when its window moves. Start and the thumbnail picker rise a few points as they open; the wallpaper follows at the end of the rise. Not measured: `Rebar --perf start` and `--perf menu` with Mica, which need the running copy switched to Mica. Needs a person: a real wallpaper on each display, and a moving one.
+Status: doing
 
 ### S-088 Set how strongly transparency shows through
 As the user, with transparency effects on, I drag the "Strength" slider,
