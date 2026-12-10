@@ -28,7 +28,7 @@ For anything larger than a small fix, open a wishlist item or an issue
 first, so we agree on the change before you build it.
 
 1. Fork the repository and make a branch from `main`.
-2. Read `CLAUDE.md`: it has the layout of the code, the design rules, and
+2. Read `AGENTS.md`: it has the layout of the code, the design rules, and
    the checks. The rules apply to people as much as to AI assistants.
 3. Make the change. One topic per pull request.
 4. Run the checks:
@@ -46,8 +46,7 @@ first, so we agree on the change before you build it.
 
 CI builds the app on macOS 26 and runs the unit tests, the grid lint, and
 the self-test. A pull request needs a green CI and my review before it is
-merged. The first pull request from a new contributor waits for me to
-start CI.
+merged. Pull requests from outside contributors wait for me to start CI.
 
 Real window behavior needs Accessibility and a person, so CI cannot check
 it. Say in the pull request what you tried by hand.

@@ -28,10 +28,13 @@ body:
     validations:
       required: true
   - type: input
-    id: commit
+    id: version
     attributes:
-      label: Rebar commit
-      description: The output of `git rev-parse --short HEAD` in your clone.
+      label: Rebar version
+      description: >
+        The version you installed (e.g. `0.6.2`), or the output of
+        `git rev-parse --short HEAD` if built from source.
+      placeholder: "0.6.2"
     validations:
       required: true
   - type: dropdown
@@ -49,7 +52,8 @@ body:
       label: Output of `Rebar --windows`
       description: >
         Only when a window or an app icon is missing or wrong. Run
-        `~/Applications/Rebar.app/Contents/MacOS/Rebar --windows`.
+        `/Applications/Rebar.app/Contents/MacOS/Rebar --windows`
+        (or `~/Applications/Rebar.app/...` if installed there).
         The output has your window titles: remove what you do not want to share.
       render: text
   - type: textarea
