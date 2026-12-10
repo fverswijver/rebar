@@ -26,10 +26,12 @@ final class ThumbnailPicker {
 
     /// The app icons of one display's taskbar.
     @ObservationIgnored var entries: (UInt32) -> [AppEntry] = { _ in [] }
-    /// False while something else (a Rebar menu) is open: hovering an app icon then opens no picker.
+    /// False while a hover must not open the picker (a Rebar menu is open).
     @ObservationIgnored var mayOpen: () -> Bool = { true }
     /// Called when the pointer comes onto a running app's icon, before its picker opens.
-    @ObservationIgnored var willOpen: ([WindowInfo]) -> Void = { _ in }
+    @ObservationIgnored var willHover: ([WindowInfo]) -> Void = { _ in }
+    /// Called as the picker shows, so other overlays close (`Overlays`).
+    @ObservationIgnored var willOpen: () -> Void = {}
 
     /// Where each app icon sits in its taskbar: the middle of the cell, from the taskbar's left edge.
     @ObservationIgnored private var anchors: [String: CGFloat] = [:]
@@ -61,6 +63,7 @@ final class ThumbnailPicker {
         if open?.iconID == entry.id, open?.display == display, open?.isPinned == true {
             close()
         } else {
+            willOpen()
             open = flyout(entry, on: display, pinned: true)
         }
     }
@@ -83,13 +86,14 @@ final class ThumbnailPicker {
             hoveredCell = cell
             hoveredEntry = entry
             guard entry.isRunning, open?.isPinned != true, mayOpen() else { return }
-            willOpen(entry.windows)
+            willHover(entry.windows)
             hoverTask?.cancel()
             // With a picker already showing, the next app's picker opens at once.
             let wait = open == nil ? Win11.hoverDelay : .zero
             hoverTask = Task {
                 try? await Task.sleep(for: wait)
                 guard !Task.isCancelled, hoveredCell == cell else { return }
+                willOpen()
                 open = flyout(entry, on: display, pinned: false)
             }
         } else if hoveredCell == cell {

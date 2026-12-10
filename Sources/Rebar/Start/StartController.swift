@@ -7,28 +7,22 @@ final class StartController {
     let panel = OverlayPanel(level: NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 1), shadow: true)
     let start: StartModel
     private let model: TaskbarModel
-    private let widgets: WidgetStore
     private let barFrame: (UInt32) -> CGRect
     private var monitors: [Any] = []
     private var hiding = false
 
-    init(start: StartModel, model: TaskbarModel, widgets: WidgetStore, barFrame: @escaping (UInt32) -> CGRect) {
+    init(start: StartModel, model: TaskbarModel, barFrame: @escaping (UInt32) -> CGRect) {
         self.start = start
         self.model = model
-        self.widgets = widgets
         self.barFrame = barFrame
         panel.setAccessibilityTitle("Start")
         // Built once, ahead of time: the first click on the Start button only has to show it.
         let host = NSHostingView(rootView: StartView().environment(start).environment(model))
         host.sizingOptions = []
         panel.contentView = host
-        start.willOpen = { [weak self] in
-            self?.model.picker.close()
-            self?.widgets.close()
-        }
         start.openApp = { [weak self] id in self?.model.bringForward(id) }
         track()
-        trackOthers()
+        trackButton()
         // Test runs must not react to the real mouse and keyboard of whoever is using the Mac.
         guard !Store.isOverridden else {
             panel.ignoresMouseEvents = true
@@ -74,20 +68,18 @@ final class StartController {
         }
     }
 
-    /// The thumbnail picker, a widget popup, and Start never show together,
-    /// and Start goes with its button.
-    private func trackOthers() {
+    /// Start goes with its button. (`Overlays` keeps it apart from the
+    /// picker, menus, and popups.)
+    private func trackButton() {
         withObservationTracking {
-            _ = model.picker.open
-            _ = widgets.popup
             _ = TaskbarSettings.shared.showStartButton
         } onChange: { [weak self] in
             Task { @MainActor in
                 guard let self else { return }
-                if self.model.picker.open != nil || self.widgets.popup != nil || !TaskbarSettings.shared.showStartButton {
+                if !TaskbarSettings.shared.showStartButton {
                     self.start.close()
                 }
-                self.trackOthers()
+                self.trackButton()
             }
         }
     }

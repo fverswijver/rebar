@@ -36,7 +36,7 @@ final class FlyoutController {
         self.model = model
         self.barFrame = barFrame
         peekPanel.ignoresMouseEvents = true
-        model.picker.willOpen = { [weak self] windows in self?.thumbnails.prepare(windows) }
+        model.picker.willHover = { [weak self] windows in self?.thumbnails.prepare(windows) }
         track()
         trackPeek()
         // Test runs must not react to the real mouse and keyboard of whoever is using the Mac.
