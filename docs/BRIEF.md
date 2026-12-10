@@ -64,8 +64,8 @@ Windows 11 taskbar with "Combine taskbar buttons: Always", and multiple
 displays set to "Main taskbar and taskbar where window is open".
 
 ## Look
-Pixel-close to Windows 11: solid Windows colors, or Mica or Acrylic
-with transparency effects on (added 2026-12-10), Windows sizes and spacing,
+Pixel-close to Windows 11: Acrylic by default, Mica, or solid
+Windows colors with transparency effects off (added 2026-12-10), Windows sizes and spacing,
 indicator pill, Windows hover, pressed, and flash states, thumbnail flyout.
 Own parts, not Apple's. Mac app icons as they are.
 
