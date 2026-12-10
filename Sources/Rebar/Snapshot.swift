@@ -18,7 +18,9 @@ enum Snapshot {
         case barSolid = "bar-solid"
         case barMica = "bar-mica"
         case barMicaStrong = "bar-mica-strong"
+        case barAcrylic = "bar-acrylic"
         case barAcrylicStrong = "bar-acrylic-strong"
+        case startAcrylicStrong = "start-acrylic-strong"
         case barActive = "bar-active"
         case barLaunching = "bar-launching"
         case barCrowded = "bar-crowded"
@@ -120,6 +122,7 @@ enum Snapshot {
             let saved = (TaskbarSettings.shared.scale, TaskbarSettings.shared.appearance, TaskbarSettings.shared.iconPoints,
                          TaskbarSettings.shared.iconSpacing, TaskbarSettings.shared.iconLift)
             let savedTransparency = TaskbarSettings.shared.transparency
+            let backdrop = Backdrop()
             for mode in ["light", "dark"] {
                 NSApp.appearance = NSAppearance(named: mode == "light" ? .aqua : .darkAqua)
                 for page in Page.allCases where only?.contains(page.rawValue) ?? true {
@@ -164,12 +167,14 @@ enum Snapshot {
                     TaskbarSettings.shared.transparency.isOn = ![.barSolid, .startSolid, .barMenuSolid].contains(page)
                     if [.barMica, .barMicaStrong, .startMica, .barMenuMica].contains(page) { TaskbarSettings.shared.transparency.kind = .mica }
                     // Strength at 100% (S-088).
-                    if [.barMicaStrong, .barAcrylicStrong].contains(page) { TaskbarSettings.shared.transparency.strength = 1 }
+                    if [.barMicaStrong, .barAcrylicStrong, .startAcrylicStrong].contains(page) { TaskbarSettings.shared.transparency.strength = 1 }
+                    // Acrylic shows what is behind: a busy window, the same in every run.
+                    if [.barAcrylic, .barAcrylicStrong, .startAcrylicStrong].contains(page) { backdrop.show(on: taskbar.screen) }
                     switch page {
                     case .barEmpty:
                         pinned.forEach(model.unpin)
                         model.apply(windows: [], active: nil)
-                    case .barDefault, .barSolid, .barMica, .barMicaStrong, .barAcrylicStrong:
+                    case .barDefault, .barSolid, .barMica, .barMicaStrong, .barAcrylic, .barAcrylicStrong:
                         model.apply(windows: SeedData.windows, active: nil)
                     case .barActive:
                         model.apply(windows: SeedData.windows, active: SeedData.safari)
@@ -281,7 +286,7 @@ enum Snapshot {
                         TaskbarSettings.shared.showStartButton = page != .barNoStart
                         model.apply(windows: SeedData.windows, active: SeedData.safari)
                         if page == .barStartOpen { start.open(on: model.mainDisplay) }
-                    case .startDefault, .startSolid, .startMica, .startPinnedEmpty, .startPinnedAll, .startPinnedDrag, .startRecommendedEmpty, .startRecommendedAsk,
+                    case .startDefault, .startSolid, .startMica, .startAcrylicStrong, .startPinnedEmpty, .startPinnedAll, .startPinnedDrag, .startRecommendedEmpty, .startRecommendedAsk,
                          .startNoRecommended, .startAllCategory, .startCategoryOpen, .startAllGrid, .startAllList, .startViewMenu, .startAccountMenu, .startPowerMenu:
                         model.apply(windows: SeedData.windows, active: SeedData.safari)
                         if page == .startPinnedEmpty { start.shownPinned.forEach(start.unpin) }
@@ -344,12 +349,15 @@ enum Snapshot {
                     }
                     await media?.refresh()
                     try? await Task.sleep(for: .seconds(1))
-                    capture(window, to: "\(dir)/\(page.rawValue)-\(mode).png")
+                    // A capture of the window alone blurs nothing behind it; Acrylic's pages take the screen there.
+                    capture(window, to: "\(dir)/\(page.rawValue)-\(mode).png",
+                            asOnScreen: [.barAcrylic, .barAcrylicStrong, .startAcrylicStrong].contains(page))
                     permissionsWindow.window?.orderOut(nil)
                     // Closed, not ordered out, so the next page opens calm as it does for a person.
                     settingsWindow.window?.close()
                     media?.held = nil
                     menus.close()
+                    backdrop.hide()
                 }
             }
             widgets.close()
@@ -377,7 +385,7 @@ enum Snapshot {
     /// look as on screen. That needs Screen Recording permission for the app
     /// that started this one (your terminal, or Claude). Without it, falls
     /// back to drawing the view hierarchy, which leaves the blur blank.
-    private static func capture(_ window: NSWindow, to path: String) {
+    private static func capture(_ window: NSWindow, to path: String, asOnScreen: Bool = false) {
         if NSApp.isHidden { NSApp.unhideWithoutActivation() }
         window.orderFrontRegardless()
         let size = window.contentView?.bounds.size ?? .zero
@@ -387,7 +395,10 @@ enum Snapshot {
         for _ in 1...3 {
             let shot = Process()
             shot.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
-            shot.arguments = ["-x", "-o", "-l", String(window.windowNumber), path]
+            // -R counts from the top left of the main display.
+            let top = (NSScreen.screens.first?.frame.maxY ?? 0) - window.frame.maxY
+            let region = "\(Int(window.frame.minX)),\(Int(top)),\(Int(window.frame.width)),\(Int(window.frame.height))"
+            shot.arguments = asOnScreen ? ["-x", "-R", region, path] : ["-x", "-o", "-l", String(window.windowNumber), path]
             try? shot.run()
             shot.waitUntilExit()
             if FileManager.default.fileExists(atPath: path) {
@@ -405,3 +416,45 @@ enum Snapshot {
         }
     }
 }
+
+/// A busy window behind the taskbar and Start for the Acrylic pages: the
+/// sample wallpaper with rows of text, so a snapshot shows how much comes through.
+private final class Backdrop {
+    private var panel: NSPanel?
+
+    func show(on screen: NSScreen?) {
+        guard let screen else { return }
+        if panel == nil {
+            let panel = NSPanel(contentRect: screen.frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+            // Just under the taskbar, so it is behind every Rebar surface.
+            panel.level = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue - 1)
+            panel.contentView = NSHostingView(rootView: BackdropView())
+            self.panel = panel
+        }
+        panel?.setFrame(screen.frame, display: true)
+        panel?.orderFrontRegardless()
+    }
+
+    func hide() { panel?.orderOut(nil) }
+}
+
+private struct BackdropView: View {
+    var body: some View {
+        ZStack {
+            if let picture = SeedData.wallpaper() {
+                Image(decorative: picture, scale: 1).resizable()
+            }
+            VStack(alignment: .leading, spacing: Space.md) {
+                ForEach(0..<40, id: \.self) { row in
+                    Text(String(repeating: "Window behind the taskbar \(row)   ", count: 8))
+                        .font(.title3.weight(.semibold))
+                        .foregroundStyle(row.isMultiple(of: 2) ? Color.white : Color.black)
+                        .lineLimit(1)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+        }
+        .ignoresSafeArea()
+    }
+}
+

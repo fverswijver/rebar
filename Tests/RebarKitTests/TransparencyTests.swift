@@ -122,13 +122,13 @@ func strengthLowersTint() {
     }
 }
 
-@Test("At 100%, text keeps a 4.5:1 contrast over a white or black background")
+@Test("At 50%, text keeps a 4.5:1 contrast over a white or black background")
 func strengthKeepsContrast() {
     // Text is .primary: black (light) or white (dark) at 85%, as macOS's label color.
     func luminance(_ gray: Double) -> Double { gray <= 0.04045 ? gray / 12.92 : pow((gray + 0.055) / 1.055, 2.4) }
     for kind in TransparencyKind.allCases {
         for dark in [false, true] {
-            let tint = kind.tint(dark: dark), opacity = tint.opacity(strength: 1)
+            let tint = kind.tint(dark: dark), opacity = tint.opacity(strength: 0.5)
             // The worst background: white behind a dark tint, black behind a light one.
             let surface = tint.gray * opacity + (dark ? 1 : 0) * (1 - opacity)
             let text = (dark ? 1 : 0) * 0.85 + surface * 0.15
@@ -137,6 +137,20 @@ func strengthKeepsContrast() {
             #expect(contrast >= 4.5, "\(kind) dark \(dark): \(contrast)")
         }
     }
+}
+
+@Test("At 100% what is behind shows through nearly as it is")
+func strengthSeeThrough() {
+    for kind in TransparencyKind.allCases {
+        for dark in [false, true] {
+            #expect(kind.tint(dark: dark).opacity(strength: 1) <= 0.15, "\(kind) dark \(dark)")
+        }
+    }
+    // Acrylic: the system blur keeps its own fill up to 50%, and has none left at 100%.
+    #expect(TransparencyKind.systemFill(strength: 0) == 1)
+    #expect(TransparencyKind.systemFill(strength: 0.5) == 1)
+    #expect(TransparencyKind.systemFill(strength: 0.75) == 0.5)
+    #expect(TransparencyKind.systemFill(strength: 1) == 0)
 }
 
 @Test("Only displays whose wallpaper changed, and new ones, are made again")
