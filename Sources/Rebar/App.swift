@@ -120,9 +120,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if !isTest { menus.warmUp() }
         warmMenuIcons()
 
-        Snapshot.runIfRequested(model: model, permissions: permissions, taskbar: taskbar,
-                                permissionsWindow: permissionsWindow, settingsWindow: settingsWindow, flyout: flyout,
-                                widgets: widgets, popups: popups, start: start, menus: menus)
+        Snapshot.runIfRequested(Snapshot.Rig(model: model, permissions: permissions, taskbar: taskbar,
+                                             permissionsWindow: permissionsWindow, settingsWindow: settingsWindow,
+                                             flyout: flyout, widgets: widgets, popups: popups, start: start, menus: menus))
         SelfTest.runIfRequested {
             guard let actions = model.actions as? RecordingActions else { return nil }
             return SelfTest.Rig(model: model, pins: pins, actions: actions, flyout: flyout, taskbar: taskbar,
