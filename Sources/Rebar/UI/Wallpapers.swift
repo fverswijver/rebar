@@ -96,9 +96,10 @@ final class Wallpapers {
             makeAll()
             return
         }
+        let lastSet = samples ? "" : Self.lastSet()
         var now: [CGDirectDisplayID: String] = [:]
         for screen in NSScreen.screens {
-            if let id = screen.displayID, asked[id] != nil { now[id] = signature(of: screen) }
+            if let id = screen.displayID, asked[id] != nil { now[id] = signature(of: screen, lastSet: lastSet) }
         }
         let changed = WallpaperWatch.changed(from: asked, to: now)
         guard !changed.isEmpty else { return }
@@ -109,8 +110,9 @@ final class Wallpapers {
     /// Every display a surface asked for, made again.
     func makeAll() {
         guard inUse else { return }
+        let lastSet = samples ? "" : Self.lastSet()
         for screen in NSScreen.screens {
-            if let id = screen.displayID, asked[id] != nil { asked[id] = signature(of: screen) }
+            if let id = screen.displayID, asked[id] != nil { asked[id] = signature(of: screen, lastSet: lastSet) }
         }
         make(Set(asked.keys))
     }
@@ -119,13 +121,13 @@ final class Wallpapers {
     /// wallpaper file and placement, its size, the appearance (dynamic
     /// wallpapers follow it), and when System Settings last set a wallpaper
     /// (a moving one keeps the same file).
-    private func signature(of screen: NSScreen) -> String {
+    private func signature(of screen: NSScreen, lastSet: String? = nil) -> String {
         guard !samples else { return "sample \(sampleChoice[screen.displayID ?? 0] ?? 0)" }
         let workspace = NSWorkspace.shared
         let url = workspace.desktopImageURL(for: screen)?.path ?? "-"
         let options = (workspace.desktopImageOptions(for: screen) ?? [:]).map { "\($0.key.rawValue)=\($0.value)" }.sorted()
         let style = UserDefaults.standard.string(forKey: "AppleInterfaceStyle") ?? "Light"
-        return [url, options.joined(separator: ","), "\(screen.frame)", style, Self.lastSet()].joined(separator: "|")
+        return [url, options.joined(separator: ","), "\(screen.frame)", style, lastSet ?? Self.lastSet()].joined(separator: "|")
     }
 
     /// When System Settings last set a wallpaper, from its store's date; "" when it cannot be read.
