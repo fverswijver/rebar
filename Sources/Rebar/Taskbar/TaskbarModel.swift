@@ -36,12 +36,12 @@ final class TaskbarModel {
     }
 
     private let pins: PinStore
-    private var windows: [WindowInfo] = []
+    @ObservationIgnored private var windows: [WindowInfo] = []
     /// Rebar's own open windows (Taskbar settings, Permissions), front to back.
     /// They come from the app itself, not the scanner, so they show without Accessibility.
-    private var ownWindows: [WindowInfo] = []
+    @ObservationIgnored private(set) var ownWindows: [WindowInfo] = []
     /// Left to right on the main taskbar. Dragging an app icon changes it.
-    private var order: [String] = []
+    @ObservationIgnored private var order: [String] = []
     /// Each app's unread badge, and the apps that want attention.
     private(set) var badges: [String: String] = [:]
     private(set) var attention: Set<String> = []
@@ -50,8 +50,10 @@ final class TaskbarModel {
     private(set) var dragOffset: CGFloat = 0
     @ObservationIgnored private var dragStart = 0
     @ObservationIgnored private var didDrag = false
-    private var active: String?
-    private var launching: Set<String> = []
+    @ObservationIgnored private var active: String?
+    @ObservationIgnored private var launching: Set<String> = []
+    @ObservationIgnored private var lastSeparate = true
+    @ObservationIgnored private var lastPinned: [String] = []
     /// Pinned browser profiles being opened: their first window comes
     /// forward alone, leaving the browser's other profiles where they are.
     @ObservationIgnored private var arriving: Set<String> = []
@@ -76,25 +78,32 @@ final class TaskbarModel {
     /// Takes a fresh list of windows and the frontmost app.
     func apply(windows: [WindowInfo], active: String?) {
         // With profiles merged, a window's profile plays no part.
-        self.windows = separate ? windows : windows.map { window in
+        let nextWindows = separate ? windows : windows.map { window in
             var merged = window
             merged.profile = nil
             return merged
         }
+        if let active, attention.contains(active) { attention.remove(active) }
+        if nextWindows == self.windows, active == self.active, arriving.isEmpty, launching.isEmpty,
+           lastSeparate == separate, lastPinned == pinned {
+            return
+        }
+        self.windows = nextWindows
         let windows = self.windows
         self.active = active
-        if let active { attention.remove(active) }
+        lastSeparate = separate
         for id in arriving {
             guard let window = windows.first(where: { $0.iconID == id }) else { continue }
             arriving.remove(id)
             acting(window.bundleID)?.focus(window)
         }
-        launching.subtract(windows.map(\.iconID))
+        if !launching.isEmpty { launching.subtract(windows.map(\.iconID)) }
         let migrated = Taskbar.migratedPins(pinned, windows: windows)
         if separate, migrated != pinned {
             pinned = migrated
             pins.save(pinned)
         }
+        lastPinned = pinned
         rebuild()
     }
 
@@ -301,11 +310,13 @@ final class TaskbarModel {
     /// Takes each app's current badge. A badge that appears or changes on an
     /// app in the background makes its app icon flash.
     func setBadges(_ next: [String: String]) {
+        var nextAttention = attention
         for (id, badge) in next where Attention.wants(old: badges[id], new: badge, isActive: id == active) {
-            attention.insert(id)
+            nextAttention.insert(id)
         }
         // Attention ends with the badge that asked for it.
-        attention = attention.filter { !(next[$0] ?? "").isEmpty }
+        nextAttention = nextAttention.filter { !(next[$0] ?? "").isEmpty }
+        if nextAttention != attention { attention = nextAttention }
         if next != badges { badges = next }
     }
 

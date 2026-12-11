@@ -26,6 +26,14 @@ protocol PlayerSource: AnyObject {
     func artwork(of bundleID: String) async -> NSImage?
     /// Called when a player says its track or state changed.
     var onChange: () -> Void { get set }
+    /// How often the widget polls as a safety net (longer when push notifications cover updates).
+    func pollInterval(hasPlayer: Bool, popupOpen: Bool) -> Duration
+}
+
+extension PlayerSource {
+    func pollInterval(hasPlayer: Bool, popupOpen: Bool) -> Duration {
+        .seconds(hasPlayer ? 2 : 5)
+    }
 }
 
 /// Runs AppleScript off the main thread, one script at a time.
@@ -69,18 +77,44 @@ final class ScriptPlayers: PlayerSource {
     var onChange: () -> Void = {}
     private let runner = ScriptRunner()
     private var tokens: [NSObjectProtocol] = []
+    /// Cached running Music/Spotify bundle IDs, kept in step by workspace notifications
+    /// so `running()` never blocks the main thread with LaunchServices XPC.
+    private var runningIDs: [String] = []
+    private static let supported = [music, spotify]
 
     init() {
+        refreshRunning()
         // Both apps post a notification when the track or state changes, so the widget follows at once.
         for name in ["com.apple.Music.playerInfo", "com.spotify.client.PlaybackStateChanged"] {
             tokens.append(DistributedNotificationCenter.default().addObserver(forName: Notification.Name(name), object: nil, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated { self?.onChange() }
             })
         }
+        let workspace = NSWorkspace.shared.notificationCenter
+        for name in [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification] {
+            tokens.append(workspace.addObserver(forName: name, object: nil, queue: .main) { [weak self] note in
+                let id = (note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)?.bundleIdentifier
+                MainActor.assumeIsolated {
+                    guard let self, id == nil || Self.supported.contains(id!) else { return }
+                    self.refreshRunning()
+                    self.onChange()
+                }
+            })
+        }
     }
 
-    func running() -> [String] {
-        [Self.music, Self.spotify].filter { !NSRunningApplication.runningApplications(withBundleIdentifier: $0).isEmpty }
+    private func refreshRunning() {
+        runningIDs = Self.supported.filter { !NSRunningApplication.runningApplications(withBundleIdentifier: $0).isEmpty }
+    }
+
+    func running() -> [String] { runningIDs }
+
+    /// Music and Spotify push track and playback changes via distributed
+    /// notifications, so while the popup is closed only a slow safety poll runs;
+    /// while the popup is open, poll every 2 s to keep the seek bar synced.
+    func pollInterval(hasPlayer: Bool, popupOpen: Bool) -> Duration {
+        if !hasPlayer { return .seconds(15) }
+        return .seconds(popupOpen ? 2 : 10)
     }
 
     private func tell(_ bundleID: String, _ body: String) -> String {
@@ -98,9 +132,10 @@ final class ScriptPlayers: PlayerSource {
         var answers: [String: PlayerAnswer] = [:]
         for id in bundleIDs {
             let result = await runner.run(tell(id, """
-                if player state is stopped then return "stopped"
+                set ps to player state
+                        if ps is stopped then return "stopped"
                         set s to "paused"
-                        if player state is playing then set s to "playing"
+                        if ps is playing then set s to "playing"
                         set t to current track
                         return s & d & (name of t) & d & (artist of t) & d & (album of t) & d & (duration of t) & d & (player position)
                 """))

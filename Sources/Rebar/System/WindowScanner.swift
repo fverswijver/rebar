@@ -12,9 +12,16 @@ nonisolated struct AppRef: Sendable {
     let bundleID: String
 }
 
+/// Carries an AXUIElement from an observer callback to the scanner's queue so
+/// no Accessibility IPC runs on the main thread.
+nonisolated struct ElementBox: @unchecked Sendable {
+    let element: AXUIElement
+}
+
 /// Where Accessibility notifications land, back on the main actor.
 enum WindowEvents {
     static var handler: ((String) -> Void)?
+    static var miniaturized: ((ElementBox) -> Void)?
 }
 
 /// Reads and controls other apps' windows through Accessibility.
@@ -34,12 +41,25 @@ nonisolated final class WindowScanner: @unchecked Sendable {
     /// Each browser window's profile, read once, and how often it was tried.
     private var profiles: [CGWindowID: String] = [:]
     private var profileTries: [CGWindowID: Int] = [:]
+    /// Cached regular apps and Dock pid, refreshed on launch/quit (and every 15 s as a safety net).
+    private var cachedApps: [AppRef] = []
+    private var cachedPids: Set<pid_t> = []
+    private var appsRefreshedAt: TimeInterval = 0
+    private var cachedDockPID: pid_t?
 
     private static let appNotifications = [
         kAXWindowCreatedNotification, kAXFocusedWindowChangedNotification, kAXMainWindowChangedNotification,
         kAXWindowMiniaturizedNotification, kAXWindowDeminiaturizedNotification,
         kAXWindowMovedNotification, kAXWindowResizedNotification,
     ]
+
+    /// Forces the next scan to re-read running apps and the Dock pid from LaunchServices.
+    func invalidateApps() {
+        queue.async { [self] in
+            appsRefreshedAt = 0
+            cachedDockPID = nil
+        }
+    }
 
     /// Lists the standard windows of `apps` that are on the current Space
     /// (minimized ones included), front to back per app, and apart from
@@ -54,22 +74,31 @@ nonisolated final class WindowScanner: @unchecked Sendable {
         }
     }
 
-    /// The running apps that show in the Dock, apart from `own`, and their
-    /// windows. The apps are listed here, off the main thread: asking each
-    /// app for its activation policy is a call to LaunchServices, about 20 ms
-    /// for all of them. `pids` includes apps without a bundle id.
+    /// The running apps that show in the Dock, apart from `own`, their
+    /// windows, and the frontmost app's bundle id. Runs off the main thread;
+    /// the regular-app list is cached between app launches and quits (with a
+    /// 15 s safety refresh) to avoid LaunchServices XPC on every scan.
     func scanRunning(except own: pid_t, separateProfiles: Bool,
-                     completion: @escaping @Sendable (_ apps: [AppRef], _ pids: Set<pid_t>,
+                     completion: @escaping @Sendable (_ apps: [AppRef], _ pids: Set<pid_t>, _ active: String?,
                                                       _ windows: [WindowInfo], _ floating: [WindowInfo]) -> Void) {
         queue.async { [self] in
-            var apps: [AppRef] = []
-            var pids: Set<pid_t> = []
-            for app in NSWorkspace.shared.runningApplications where app.processIdentifier != own && app.activationPolicy == .regular {
-                pids.insert(app.processIdentifier)
-                if let id = app.bundleIdentifier { apps.append(AppRef(pid: app.processIdentifier, bundleID: id)) }
+            let now = CACurrentMediaTime()
+            if appsRefreshedAt == 0 || now - appsRefreshedAt >= 15 {
+                var apps: [AppRef] = []
+                var pids: Set<pid_t> = []
+                for app in NSWorkspace.shared.runningApplications where app.activationPolicy == .regular {
+                    let pid = app.processIdentifier
+                    guard pid != own else { continue }
+                    pids.insert(pid)
+                    if let id = app.bundleIdentifier { apps.append(AppRef(pid: pid, bundleID: id)) }
+                }
+                cachedApps = apps
+                cachedPids = pids
+                appsRefreshedAt = now
             }
-            let (found, floating) = scanNow(apps: apps, separateProfiles: separateProfiles)
-            completion(apps, pids, found, floating)
+            let active = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+            let (found, floating) = scanNow(apps: cachedApps, separateProfiles: separateProfiles)
+            completion(cachedApps, cachedPids, active, found, floating)
         }
     }
 
@@ -192,6 +221,10 @@ nonisolated final class WindowScanner: @unchecked Sendable {
             if let rescue { bringBack(id, rescue, tries: Stranded.tries) }
             if let window, value(window, kAXMinimizedAttribute) == true {
                 AXUIElementSetAttributeValue(window, kAXMinimizedAttribute as CFString, kCFBooleanFalse)
+                // Wait until the window is back on screen before activating its
+                // process, so macOS does not flash another window of the same
+                // app (e.g. another browser profile) while this one unminimizes.
+                waitUntilRestored(id, window: window)
             }
             // Activating the app the usual way (AXFrontmost, or activate())
             // also brings forward its key window, which may sit on another
@@ -209,22 +242,140 @@ nonisolated final class WindowScanner: @unchecked Sendable {
         }
     }
 
-    func setMinimized(_ id: CGWindowID, _ minimized: Bool, completion: @escaping @Sendable (Bool) -> Void) {
+    /// Minimizes `id`. When it is the frontmost window and its app has
+    /// another open window further back, activates and raises the window
+    /// directly behind `id` first and waits for `pid` to resign active before
+    /// minimizing so AppKit never pulls another window of `pid` over it.
+    /// Reports whether minimizing succeeded and the target window, if any.
+    func minimize(_ id: CGWindowID, pid: pid_t, known: [WindowInfo], ownPID: pid_t,
+                  activateOwn: @escaping @Sendable (WindowInfo) -> Void,
+                  fallbackActivate: @escaping @Sendable (pid_t) -> Void,
+                  completion: @escaping @Sendable (Bool, WindowInfo?) -> Void) {
         queue.async { [self] in
-            guard let window = elements[id] else { return completion(false) }
-            let value: CFBoolean = minimized ? kCFBooleanTrue : kCFBooleanFalse
-            completion(AXUIElementSetAttributeValue(window, kAXMinimizedAttribute as CFString, value) == .success)
+            guard let window = elements[id], canMinimize(window) else { return completion(false, nil) }
+            let stack = Minimize.ordered(known, by: Self.windowOrder())
+            let next = Minimize.nextWindow(after: id, in: stack)
+            if let next {
+                activate(next, ownPID: ownPID, activateOwn: activateOwn, fallbackActivate: fallbackActivate)
+                waitUntilInactive(pid: pid)
+            }
+            let ok = AXUIElementSetAttributeValue(window, kAXMinimizedAttribute as CFString, kCFBooleanTrue) == .success
+            completion(ok, next)
+        }
+    }
+
+    /// The screen frame (Accessibility coordinates) of a window's yellow
+    /// minimize button, or nil if it has none or is disabled.
+    func minimizeButtonFrame(of id: CGWindowID, completion: @escaping @Sendable (CGRect?) -> Void) {
+        queue.async { [self] in
+            guard let window = elements[id],
+                  let button = element(window, kAXMinimizeButtonAttribute),
+                  value(button, kAXEnabledAttribute) != false else { return completion(nil) }
+            completion(frame(button))
+        }
+    }
+
+    /// Reads the window id and process id of an AXUIElement off the main thread.
+    func identify(_ box: ElementBox, completion: @escaping @Sendable (CGWindowID, pid_t) -> Void) {
+        queue.async {
+            var id: CGWindowID = 0
+            var pid: pid_t = 0
+            guard _AXUIElementGetWindow(box.element, &id) == .success, id != 0,
+                  AXUIElementGetPid(box.element, &pid) == .success else { return }
+            completion(id, pid)
+        }
+    }
+
+    /// Ordinary (layer 0) visible windows front to back, as the window server
+    /// lists them on the Spaces now showing.
+    static func windowOrder(from list: [[String: Any]]? = nil) -> [CGWindowID] {
+        let raw = list ?? (CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? [])
+        return raw.compactMap { info in
+            guard info[kCGWindowLayer as String] as? Int == 0,
+                  info[kCGWindowAlpha as String] as? Double ?? 1 > 0,
+                  let id = info[kCGWindowNumber as String] as? CGWindowID else { return nil }
+            return id
+        }
+    }
+
+    private func canMinimize(_ window: AXUIElement) -> Bool {
+        var settable: DarwinBoolean = false
+        if AXUIElementIsAttributeSettable(window, kAXMinimizedAttribute as CFString, &settable) == .success,
+           !settable.boolValue {
+            return false
+        }
+        if let button = element(window, kAXMinimizeButtonAttribute),
+           value(button, kAXEnabledAttribute) == false {
+            return false
+        }
+        return true
+    }
+
+    /// Brings `target` forward alone, without moving its app's other windows.
+    /// Runs on `queue`.
+    private func activate(_ target: WindowInfo, ownPID: pid_t,
+                          activateOwn: @escaping @Sendable (WindowInfo) -> Void,
+                          fallbackActivate: @escaping @Sendable (pid_t) -> Void) {
+        if target.pid == ownPID {
+            activateOwn(target)
+            return
+        }
+        if FrontWindow.activate(target.id, pid: target.pid) {
+            if let element = elements[target.id] {
+                AXUIElementPerformAction(element, kAXRaiseAction as CFString)
+            }
+            return
+        }
+        if let element = elements[target.id] {
+            AXUIElementPerformAction(element, kAXRaiseAction as CFString)
+            AXUIElementSetAttributeValue(element, kAXMainAttribute as CFString, kCFBooleanTrue)
+        }
+        let app = AXUIElementCreateApplication(target.pid)
+        AXUIElementSetAttributeValue(app, kAXFrontmostAttribute as CFString, kCFBooleanTrue)
+        fallbackActivate(target.pid)
+    }
+
+    /// Waits briefly until `pid` has resigned active, so minimizing one of
+    /// its windows does not make AppKit promote another of its windows.
+    /// Runs on `queue`.
+    private func waitUntilInactive(pid: pid_t) {
+        let app = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(app, 0.15)
+        let deadline = CACurrentMediaTime() + 0.15
+        while CACurrentMediaTime() < deadline {
+            if value(app, kAXFrontmostAttribute) == false { return }
+            Thread.sleep(forTimeInterval: 0.005)
+        }
+    }
+
+    /// Waits briefly for a deminiaturizing window to map back on screen.
+    /// Runs on `queue`.
+    private func waitUntilRestored(_ id: CGWindowID, window: AXUIElement) {
+        let deadline = CACurrentMediaTime() + 0.6
+        while CACurrentMediaTime() < deadline {
+            if value(window, kAXMinimizedAttribute) == false, Self.windowOrder().contains(id) { return }
+            Thread.sleep(forTimeInterval: 0.008)
         }
     }
 
     /// Each app's unread badge, read from the Dock's own items. The Dock
-    /// knows every badge even while it is hidden.
-    func badges(dock: pid_t, completion: @escaping @Sendable ([String: String]) -> Void) {
+    /// knows every badge even while it is hidden. Looks up the Dock pid off
+    /// the main thread and caches it until the Dock restarts.
+    func badges(completion: @escaping @Sendable ([String: String]) -> Void) {
         queue.async { [self] in
+            if cachedDockPID == nil {
+                cachedDockPID = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first?.processIdentifier
+            }
+            guard let dock = cachedDockPID else { return }
             let app = AXUIElementCreateApplication(dock)
             AXUIElementSetMessagingTimeout(app, 0.5)
             var result: [String: String] = [:]
-            let lists: [AXUIElement] = value(app, kAXChildrenAttribute) ?? []
+            var raw: CFTypeRef?
+            guard AXUIElementCopyAttributeValue(app, kAXChildrenAttribute as CFString, &raw) == .success,
+                  let lists = raw as? [AXUIElement] else {
+                cachedDockPID = nil
+                return
+            }
             for list in lists {
                 let items: [AXUIElement] = value(list, kAXChildrenAttribute) ?? []
                 for item in items {
@@ -468,9 +619,13 @@ nonisolated final class WindowScanner: @unchecked Sendable {
     private func observe(_ pid: pid_t, _ app: AXUIElement) -> AXObserver? {
         if let observer = observers[pid] { return observer }
         var created: AXObserver?
-        let status = AXObserverCreate(pid, { _, _, notification, _ in
+        let status = AXObserverCreate(pid, { _, element, notification, _ in
             let name = notification as String
-            Task { @MainActor in WindowEvents.handler?(name) }
+            let box = name == kAXWindowMiniaturizedNotification ? ElementBox(element: element) : nil
+            Task { @MainActor in
+                if let box { WindowEvents.miniaturized?(box) }
+                WindowEvents.handler?(name)
+            }
         }, &created)
         guard status == .success, let observer = created else { return nil }
         for name in Self.appNotifications {

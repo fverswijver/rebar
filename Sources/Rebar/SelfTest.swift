@@ -347,6 +347,21 @@ enum SelfTest {
             model.pictures.set(nil, for: work)
             check("the jump menu's first line names the profile",
                   icon(work).map(model.title) == "\(AppCatalog.shared.name(for: edge)) – Work", icon(work).map(model.title) ?? "")
+            // Minimizing a browser profile window hands focus to the app behind it, not another profile further back.
+            let stack = Minimize.ordered(SeedData.profileWindows, by: [999, 63, 31, 61])
+            check("minimizing a profile window behind which another app sits gives that app focus instead of another profile",
+                  Minimize.nextWindow(after: 63, in: stack)?.id == 31
+                  && Minimize.nextWindow(after: 63, in: Minimize.ordered(SeedData.profileWindows, by: [63, 61, 31])) == nil)
+            let coveredStack = Minimize.ordered(SeedData.profileWindows, by: [61, 31])
+            let cleanStack = Minimize.ordered(SeedData.profileWindows, by: [31, 61])
+            check("z-order check flags when another window of the minimized browser landed ahead of the target app",
+                  Minimize.obscured(31, by: 6, in: coveredStack) && !Minimize.obscured(31, by: 6, in: cleanStack))
+            let yellow = CGRect(x: 40, y: 14, width: 12, height: 12)
+            check("yellow minimize button interception matches only the yellow button and yields to floating windows",
+                  Minimize.hitsButton(yellow, at: CGPoint(x: 46, y: 20))
+                  && !Minimize.hitsButton(yellow, at: CGPoint(x: 32, y: 20))
+                  && Minimize.isButtonCovered(yellow, by: [CGRect(x: 0, y: 0, width: 100, height: 100)])
+                  && !Minimize.isButtonCovered(yellow, by: [CGRect(x: 200, y: 200, width: 100, height: 100)]))
 
             await testWidgets(model: model, actions: actions, widgets: widgets, popups: popups)
             await testStart(model: model, actions: actions, widgets: widgets, taskbar: taskbar, controller: start)

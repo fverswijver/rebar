@@ -260,6 +260,56 @@ public enum Click {
     }
 }
 
+/// Decides which window takes focus after the front window minimizes.
+///
+/// When a multi-window app (such as a browser with several profiles) minimizes
+/// its front window, macOS keeps the app active and pulls another of its
+/// windows forward — even over another app's window that sat directly behind
+/// the minimized one.
+public enum Minimize {
+    /// The non-minimized windows in front-to-back order, matching the window
+    /// server's list on the Spaces now showing.
+    public static func ordered(_ windows: [WindowInfo], by order: [UInt32]) -> [WindowInfo] {
+        let open = Dictionary(windows.filter { !$0.isMinimized }.map { ($0.id, $0) },
+                              uniquingKeysWith: { first, _ in first })
+        return order.compactMap { open[$0] }
+    }
+
+    /// The window directly behind `minimized` when another window of
+    /// `minimized`'s process would otherwise jump in front of it. Nil when
+    /// macOS will already leave the right window in front.
+    public static func nextWindow(after minimized: UInt32, in stack: [WindowInfo]) -> WindowInfo? {
+        guard let front = stack.first, front.id == minimized else { return nil }
+        let rest = stack.dropFirst()
+        guard let next = rest.first, next.pid != front.pid else { return nil }
+        guard rest.contains(where: { $0.pid == front.pid }) else { return nil }
+        return next
+    }
+
+    /// True when a window of `pid` sits visually ahead of `target` in the
+    /// front-to-back window stack.
+    public static func obscured(_ target: UInt32, by pid: Int32, in stack: [WindowInfo]) -> Bool {
+        guard let index = stack.firstIndex(where: { $0.id == target }) else { return false }
+        return stack[..<index].contains { $0.pid == pid }
+    }
+
+    /// Hit-test margin around the yellow minimize button (2 pt stays clear of
+    /// the red and green traffic lights, which sit 8 pt to either side).
+    public static let buttonSlop: CGFloat = 2
+
+    /// True when `point` (Accessibility coordinates) hits `buttonFrame`.
+    public static func hitsButton(_ buttonFrame: CGRect, at point: CGPoint) -> Bool {
+        buttonFrame.insetBy(dx: -buttonSlop, dy: -buttonSlop).contains(point)
+    }
+
+    /// True when any floating window covers the center of `buttonFrame`, so
+    /// clicks there belong to the floating window instead of the title bar.
+    public static func isButtonCovered(_ buttonFrame: CGRect, by floatingFrames: [CGRect]) -> Bool {
+        let center = CGPoint(x: buttonFrame.midX, y: buttonFrame.midY)
+        return floatingFrames.contains { $0.contains(center) }
+    }
+}
+
 /// What the taskbar knows about a running app when it decides whether to quit it.
 public struct QuitCandidate: Equatable, Sendable {
     /// The app showed a window at some point, so it is not still launching
