@@ -36,7 +36,14 @@ The signals that fired:
 - M12 commits touched 9 to 16 files each, driven primarily by shared test and
   snapshot files (`SelfTest.swift`, `Snapshot.swift`) and token/settings wiring.
 
-## Self-test past 1,000 lines  [Strong]
+## Self-test past 1,000 lines  [Strong, done]
+
+Done on 2026-12-11 (`1622054`). Rebased onto `main` (`v0.6.3`, where S-091 had
+taken `SelfTest.swift` to 1,197 lines) and split into `Sources/Rebar/SelfTest/`
+(`SelfTest.swift` with `SelfTest.Rig` plus eight `SelfTest+<Area>.swift` files,
+prefixed to avoid SwiftPM duplicate-filename collisions with `OwnWindows.swift`,
+`Overlays.swift`, and `Transparency.swift`). `tools/selftest.sh` passes the exact
+same 292 + 15 checks before and after.
 
 Files: Sources/Rebar/SelfTest.swift (1,128 lines)
 Signal: a file over 1,000 lines ("act at 1,000"); most-changed Swift file (22
@@ -80,7 +87,16 @@ Plan: 1. move sections into `Sources/Rebar/SelfTest/*.swift` with no logic
 changes. 2. replace the 9 repeated parameters with `Rig` and update the single
 call site in `App.swift`.
 
-## Quit timing and main-thread window-server reads in LiveWindows  [Strong]
+## Quit timing and main-thread window-server reads in LiveWindows  [Strong, done]
+
+Done on 2026-12-11 in two commits (`4ca475c`, `d34e13f`). Moved `WindowRule`,
+`QuitCandidate`, and `QuitRule` into `Sources/RebarKit/Windows.swift`, added
+`QuitTimer` with 6 unit tests in `Tests/RebarKitTests/WindowsTests.swift`,
+switched `LiveWindows.quitWindowless` to `QuitTimer`, and moved the off-Space
+`CGWindowListCopyWindowInfo` count onto `WindowScanner`'s queue alongside
+`shownWindows` (one pass per scan when windowless apps exist). `Rebar --perf
+windows` longest main-thread block dropped from 58 ms (1 over 50 ms) to 4 ms
+(0 over 50 ms), and idle 10 s CPU dropped from 15.5% to 3.4%.
 
 Files: Sources/Rebar/System/LiveWindows.swift (432 lines),
 Sources/RebarKit/Taskbar.swift (`QuitRule`, `WindowRule`)
@@ -168,7 +184,17 @@ Plan: 1. introduce `SnapshotRig` and extract `reset(for:)` without changing
 page behavior. 2. split the 80-case `switch` into area helpers in a second
 file.
 
-## WindowScanner size and serial-queue sleep  [Worth exploring]
+## WindowScanner size and serial-queue sleep  [Worth exploring, done]
+
+Done on 2026-12-11 in two commits (`81c69e7`, `6e565da`). Replaced the
+`Thread.sleep` loop in `WindowScanner.newWindow(pid:once:)` with non-blocking
+`queue.asyncAfter` retries (`waitForFocus`), moved the Chromium profile AX
+helpers into `Sources/Rebar/System/WindowScanner+Profiles.swift` (bringing
+`class WindowScanner` under 400 lines), and paired the mechanical move of
+`BrowserProfiles` and `ToolbarButton` from `RebarKit/Taskbar.swift` to
+`RebarKit/Profiles.swift`. `Rebar --windows`, `Rebar --perf windows` (longest
+main-thread block 7 ms, 0 over 50 ms), `swift test` (105 tests), and
+`tools/selftest.sh` (292 + 15 checks) all pass.
 
 Files: Sources/Rebar/System/WindowScanner.swift (512 lines; `class WindowScanner`:
 487 lines)
