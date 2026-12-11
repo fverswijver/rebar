@@ -123,8 +123,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Snapshot.runIfRequested(model: model, permissions: permissions, taskbar: taskbar,
                                 permissionsWindow: permissionsWindow, settingsWindow: settingsWindow, flyout: flyout,
                                 widgets: widgets, popups: popups, start: start, menus: menus)
-        SelfTest.runIfRequested(model: model, pins: pins, flyout: flyout, taskbar: taskbar, widgets: widgets, popups: popups, start: start,
-                                menus: menus, own: own)
+        SelfTest.runIfRequested {
+            guard let actions = model.actions as? RecordingActions else { return nil }
+            return SelfTest.Rig(model: model, pins: pins, actions: actions, flyout: flyout, taskbar: taskbar,
+                                menus: menus, widgets: widgets, popups: popups, start: start, own: own)
+        }
     }
 
     /// One overlay at a time: the thumbnail picker, a menu, a widget popup, and Start.

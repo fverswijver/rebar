@@ -28,7 +28,7 @@ hosts SwiftUI views. Local SwiftData database, no server.
 
 - Build and install: `./build.sh`. Add `--open` to restart the app with the new build. The build shows warnings; fix them.
 - Unit tests: `swift test --scratch-path ~/Library/Developer/Rebar/test-build`.
-- Self-test (the app's real functions on a /tmp store): `tools/selftest.sh`. Exit 0 when every check passes. Add a check for every story with logic in `SelfTest.swift`.
+- Self-test (the app's real functions on a /tmp store): `tools/selftest.sh`. Exit 0 when every check passes. Add a check for every story with logic in its area file under `Sources/Rebar/SelfTest/`.
 - After every UI change, take snapshots with sample data and look at them: `tools/snap.sh`.
   It writes `/tmp/Rebar-shots/<page>-light.png` and `-dark.png` for every case of `Snapshot.Page` (taskbar states and the Permissions window), then quits. `APP_SNAPSHOT_PAGES=bar-default,permissions tools/snap.sh` limits the pages.
   For a new state or window, add a case to `Snapshot.Page`.
