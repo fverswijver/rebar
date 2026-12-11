@@ -1,3 +1,2 @@
-# Every change needs the owner's approval: main's review rule
-# (.github/rulesets/main-review.json) requires a code owner to approve.
+# Automatically requests a review from the owner on pull requests from others.
 * @fverswijver
