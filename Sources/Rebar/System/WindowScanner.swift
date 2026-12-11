@@ -41,12 +41,25 @@ nonisolated final class WindowScanner: @unchecked Sendable {
     /// Each browser window's profile, read once, and how often it was tried.
     private var profiles: [CGWindowID: String] = [:]
     private var profileTries: [CGWindowID: Int] = [:]
+    /// Cached regular apps and Dock pid, refreshed on launch/quit (and every 15 s as a safety net).
+    private var cachedApps: [AppRef] = []
+    private var cachedPids: Set<pid_t> = []
+    private var appsRefreshedAt: TimeInterval = 0
+    private var cachedDockPID: pid_t?
 
     private static let appNotifications = [
         kAXWindowCreatedNotification, kAXFocusedWindowChangedNotification, kAXMainWindowChangedNotification,
         kAXWindowMiniaturizedNotification, kAXWindowDeminiaturizedNotification,
         kAXWindowMovedNotification, kAXWindowResizedNotification,
     ]
+
+    /// Forces the next scan to re-read running apps and the Dock pid from LaunchServices.
+    func invalidateApps() {
+        queue.async { [self] in
+            appsRefreshedAt = 0
+            cachedDockPID = nil
+        }
+    }
 
     /// Lists the standard windows of `apps` that are on the current Space
     /// (minimized ones included), front to back per app, and apart from
@@ -61,22 +74,31 @@ nonisolated final class WindowScanner: @unchecked Sendable {
         }
     }
 
-    /// The running apps that show in the Dock, apart from `own`, and their
-    /// windows. The apps are listed here, off the main thread: asking each
-    /// app for its activation policy is a call to LaunchServices, about 20 ms
-    /// for all of them. `pids` includes apps without a bundle id.
+    /// The running apps that show in the Dock, apart from `own`, their
+    /// windows, and the frontmost app's bundle id. Runs off the main thread;
+    /// the regular-app list is cached between app launches and quits (with a
+    /// 15 s safety refresh) to avoid LaunchServices XPC on every scan.
     func scanRunning(except own: pid_t, separateProfiles: Bool,
-                     completion: @escaping @Sendable (_ apps: [AppRef], _ pids: Set<pid_t>,
+                     completion: @escaping @Sendable (_ apps: [AppRef], _ pids: Set<pid_t>, _ active: String?,
                                                       _ windows: [WindowInfo], _ floating: [WindowInfo]) -> Void) {
         queue.async { [self] in
-            var apps: [AppRef] = []
-            var pids: Set<pid_t> = []
-            for app in NSWorkspace.shared.runningApplications where app.processIdentifier != own && app.activationPolicy == .regular {
-                pids.insert(app.processIdentifier)
-                if let id = app.bundleIdentifier { apps.append(AppRef(pid: app.processIdentifier, bundleID: id)) }
+            let now = CACurrentMediaTime()
+            if appsRefreshedAt == 0 || now - appsRefreshedAt >= 15 {
+                var apps: [AppRef] = []
+                var pids: Set<pid_t> = []
+                for app in NSWorkspace.shared.runningApplications where app.activationPolicy == .regular {
+                    let pid = app.processIdentifier
+                    guard pid != own else { continue }
+                    pids.insert(pid)
+                    if let id = app.bundleIdentifier { apps.append(AppRef(pid: pid, bundleID: id)) }
+                }
+                cachedApps = apps
+                cachedPids = pids
+                appsRefreshedAt = now
             }
-            let (found, floating) = scanNow(apps: apps, separateProfiles: separateProfiles)
-            completion(apps, pids, found, floating)
+            let active = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+            let (found, floating) = scanNow(apps: cachedApps, separateProfiles: separateProfiles)
+            completion(cachedApps, cachedPids, active, found, floating)
         }
     }
 
@@ -337,13 +359,23 @@ nonisolated final class WindowScanner: @unchecked Sendable {
     }
 
     /// Each app's unread badge, read from the Dock's own items. The Dock
-    /// knows every badge even while it is hidden.
-    func badges(dock: pid_t, completion: @escaping @Sendable ([String: String]) -> Void) {
+    /// knows every badge even while it is hidden. Looks up the Dock pid off
+    /// the main thread and caches it until the Dock restarts.
+    func badges(completion: @escaping @Sendable ([String: String]) -> Void) {
         queue.async { [self] in
+            if cachedDockPID == nil {
+                cachedDockPID = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first?.processIdentifier
+            }
+            guard let dock = cachedDockPID else { return }
             let app = AXUIElementCreateApplication(dock)
             AXUIElementSetMessagingTimeout(app, 0.5)
             var result: [String: String] = [:]
-            let lists: [AXUIElement] = value(app, kAXChildrenAttribute) ?? []
+            var raw: CFTypeRef?
+            guard AXUIElementCopyAttributeValue(app, kAXChildrenAttribute as CFString, &raw) == .success,
+                  let lists = raw as? [AXUIElement] else {
+                cachedDockPID = nil
+                return
+            }
             for list in lists {
                 let items: [AXUIElement] = value(list, kAXChildrenAttribute) ?? []
                 for item in items {

@@ -16,7 +16,7 @@ final class MediaWidget: TaskbarWidget {
     private(set) var denied: String?
     private(set) var artwork: NSImage?
     /// When `state.position` was read.
-    private(set) var polledAt = Date()
+    @ObservationIgnored private(set) var polledAt = Date()
     /// Where the thumb is held while the progress bar is dragged. The bar and
     /// the elapsed time show it instead of the playing position until it is let go.
     var held: TimeInterval?
@@ -48,17 +48,24 @@ final class MediaWidget: TaskbarWidget {
     var isHidden: Bool { hidesWhenIdle && state == nil && denied == nil }
     var settings: AnyView? { AnyView(MediaSettings(media: self)) }
 
-    /// Asks the players every two seconds while the widget can be seen, and less often while none is open.
+    /// Polls players while the widget can be seen: fast when the popup's
+    /// progress bar is open, slowly as a safety net when closed (Music and
+    /// Spotify push track and state changes immediately).
     func setLive(_ live: Bool) {
         guard live != (loop != nil) else { return }
+        restartLoop(live)
+    }
+
+    private func restartLoop(_ live: Bool) {
         loop?.cancel()
         loop = nil
         guard live else { return }
         loop = Task { [weak self] in
             while !Task.isCancelled {
                 await self?.refresh()
-                let idle = self?.hasPlayer == false
-                try? await Task.sleep(for: .seconds(idle ? 5 : 2), tolerance: .milliseconds(300))
+                guard let self else { break }
+                let interval = source.pollInterval(hasPlayer: hasPlayer, popupOpen: popupOpen)
+                try? await Task.sleep(for: interval, tolerance: .milliseconds(300))
             }
         }
     }
@@ -66,11 +73,13 @@ final class MediaWidget: TaskbarWidget {
     func popupChanged(open: Bool) {
         popupOpen = open
         if open { loadArtwork() }
+        if loop != nil { restartLoop(true) }
     }
 
     func refresh() async {
         let ids = source.running()
-        hasPlayer = !ids.isEmpty
+        let nextHasPlayer = !ids.isEmpty
+        if nextHasPlayer != hasPlayer { hasPlayer = nextHasPlayer }
         guard !ids.isEmpty else {
             last = [:]
             show(nil, denied: nil)

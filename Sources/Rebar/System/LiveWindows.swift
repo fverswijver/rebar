@@ -120,6 +120,9 @@ final class LiveWindows: WindowActing {
                         self?.minimizeTarget = nil
                         self?.tappedMinimize = nil
                         self?.expectedFront = nil
+                    } else if name == NSWorkspace.didLaunchApplicationNotification
+                        || name == NSWorkspace.didTerminateApplicationNotification {
+                        self?.scanner.invalidateApps()
                     } else if name == NSWorkspace.didActivateApplicationNotification {
                         self?.tappedMinimize = nil
                     }
@@ -214,9 +217,8 @@ final class LiveWindows: WindowActing {
         }
         ensureMinimizeTap()
         let own = ProcessInfo.processInfo.processIdentifier
-        let active = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
         // Every app's windows can cover a display, even an app with no bundle id, so `pids` has them all.
-        scanner.scanRunning(except: own, separateProfiles: TaskbarSettings.shared.separateProfiles) { [weak self] apps, pids, windows, floating in
+        scanner.scanRunning(except: own, separateProfiles: TaskbarSettings.shared.separateProfiles) { [weak self] apps, pids, active, windows, floating in
             let (shown, order) = Self.windowServerState(of: pids, fullScreen: Set(windows.filter(\.isFullScreen).map(\.id)))
             Task { @MainActor in
                 self?.model.apply(windows: windows, active: active)
@@ -228,10 +230,8 @@ final class LiveWindows: WindowActing {
                 done?()
             }
         }
-        if let dock = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first {
-            scanner.badges(dock: dock.processIdentifier) { [weak self] badges in
-                Task { @MainActor in self?.model.setBadges(badges) }
-            }
+        scanner.badges { [weak self] badges in
+            Task { @MainActor in self?.model.setBadges(badges) }
         }
     }
 
@@ -292,7 +292,7 @@ final class LiveWindows: WindowActing {
     /// can deactivate the minimizing app *before* `miniaturize:` starts.
     /// Needs only Accessibility (already required by Rebar).
     private func ensureMinimizeTap() {
-        guard !Store.isOverridden, minimizeTap == nil, AXIsProcessTrusted() else { return }
+        guard minimizeTap == nil, !Store.isOverridden, AXIsProcessTrusted() else { return }
         let mask = (1 << CGEventType.leftMouseDown.rawValue) | (1 << CGEventType.leftMouseUp.rawValue)
         let info = Unmanaged.passUnretained(self).toOpaque()
         guard let tap = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap,
