@@ -151,7 +151,13 @@ Plan: 1. move `WindowRule`, `QuitCandidate`, and `QuitRule` to
 `LiveWindows.quitWindowless` to `QuitTimer`. 3. move the off-Space window count
 onto `WindowScanner`'s queue alongside `shownWindows`.
 
-## Snapshot runner and per-page reset in Snapshot.swift  [Worth exploring]
+## Snapshot runner and per-page reset in Snapshot.swift  [Worth exploring, done]
+
+Done on 2026-12-11 (`112ec7c`). Moved `Snapshot` into `Sources/Rebar/Snapshot/`
+(`Snapshot.swift` with `Snapshot.Rig`, `Page` transparency/backdrop helpers,
+`reset`, and `capture`; `Snapshot+Pages.swift` with per-area `prepare*` helpers).
+Verified with 15 light and dark snapshot pages spanning every area helper,
+`tools/grid-lint.sh`, and `swift tools/check-layout.swift`.
 
 Files: Sources/Rebar/Snapshot.swift (460 lines; `enum Snapshot`: 409 lines)
 Signal: a type over 400 lines (409 lines); 13 commits in 30 days; one ~260-line
@@ -231,7 +237,13 @@ Plan: 1. replace `Thread.sleep` in `newWindow(pid:once:)` with
 `queue.asyncAfter`. 2. move the profile AX extension methods to
 `System/WindowScanner+Profiles.swift`.
 
-## Smaller moves  [Speculative]
+## Smaller moves  [Speculative, done]
+
+Done on 2026-12-11 (`4ca475c`, `6e565da`, `81a11d9`, and `ARCHITECTURE.md`):
+- Moved `WindowRule`/`QuitCandidate`/`QuitRule` to `RebarKit/Windows.swift` and `BrowserProfiles`/`ToolbarButton` to `RebarKit/Profiles.swift` (`RebarKit/Taskbar.swift` dropped from 510 to 297 lines).
+- Moved `DockHider` to `Sources/Rebar/System/DockHider.swift` and `AuxWindow` to `Sources/Rebar/UI/AuxWindow.swift`.
+- Hoisted `Wallpapers.lastSet()` once per tick outside the per-display `signature` loops in `Sources/Rebar/UI/Wallpapers.swift`.
+- Added `ARCHITECTURE.md` documenting targets, modules, seams, overlays, threading, and testing.
 
 - **`RebarKit/Taskbar.swift` (510 lines)**: holds 12 public types/enums. Moving
   `BrowserProfiles` and `ToolbarButton` (~140 lines) to
