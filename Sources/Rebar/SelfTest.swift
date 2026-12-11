@@ -166,6 +166,75 @@ enum SelfTest {
             try? await Task.sleep(for: .seconds(0.4))
             check("a hover picker closes after the pointer leaves", model.picker.open == nil)
 
+            // Safe triangle: moving diagonally to the first or last thumbnail (S-091)
+            let manySafari = (0..<6).map { i in
+                WindowInfo(id: UInt32(200 + i), pid: 2, bundleID: SeedData.safari, title: "Tab \(i + 1)",
+                           frame: CGRect(x: 80, y: 80, width: 900, height: 600))
+            }
+            model.apply(windows: SeedData.windows.filter { $0.bundleID != SeedData.safari } + manySafari, active: SeedData.safari)
+            if let safariApp = entry(SeedData.safari), let finderApp = entry(finder), let mailApp = entry(mail) {
+                model.picker.hover(safariApp, on: model.mainDisplay, true)
+                try? await Task.sleep(for: .seconds(0.6))
+                let wide = CGRect(x: 12, y: 72, width: 1200, height: 172)
+                model.picker.pickerFrame = wide
+                // Diagonal sweep across Finder's icon and the gap over 400 ms (> leaveDelay and aimDwell).
+                model.picker.pointerMoved(to: CGPoint(x: 612, y: 30), at: 10.00)
+                model.picker.pointerMoved(to: CGPoint(x: 560, y: 38), at: 10.06)
+                model.picker.hover(safariApp, on: model.mainDisplay, false)
+                model.picker.hover(finderApp, on: model.mainDisplay, true)
+                check("crossing a neighbor icon diagonally toward a thumbnail keeps the current picker open",
+                      model.picker.open?.iconID == SeedData.safari, model.picker.open?.iconID ?? "nil")
+                try? await Task.sleep(for: .seconds(0.12))
+                model.picker.pointerMoved(to: CGPoint(x: 420, y: 50), at: 10.18)
+                model.picker.hover(finderApp, on: model.mainDisplay, false)
+                try? await Task.sleep(for: .seconds(0.14))
+                model.picker.pointerMoved(to: CGPoint(x: 240, y: 64), at: 10.32)
+                try? await Task.sleep(for: .seconds(0.14))
+                check("continuing diagonally across empty space toward the first thumbnail does not close the picker",
+                      model.picker.open?.iconID == SeedData.safari, model.picker.open?.iconID ?? "nil")
+                try? await Task.sleep(for: .seconds(0.4))
+                check("stopping inside the safe triangle over empty space closes the picker after a short dwell",
+                      model.picker.open == nil)
+
+                // Reopen Safari, angle into Finder, then stop on Finder: dwell hands off to Finder.
+                model.picker.hover(safariApp, on: model.mainDisplay, true)
+                try? await Task.sleep(for: .seconds(0.6))
+                model.picker.pickerFrame = wide
+                model.picker.pointerMoved(to: CGPoint(x: 612, y: 30), at: 20.00)
+                model.picker.pointerMoved(to: CGPoint(x: 560, y: 38), at: 20.05)
+                model.picker.hover(safariApp, on: model.mainDisplay, false)
+                model.picker.hover(finderApp, on: model.mainDisplay, true)
+                check("pausing on a neighbor inside the safe triangle holds the picker at first",
+                      model.picker.open?.iconID == SeedData.safari)
+                try? await Task.sleep(for: .seconds(0.45))
+                check("after stopping on that neighbor, the dwell switches to its picker",
+                      model.picker.open?.iconID == finder, model.picker.open?.iconID ?? "nil")
+
+                // Horizontal move from Finder to Mail switches at once.
+                model.picker.pickerFrame = wide
+                model.picker.pointerMoved(to: CGPoint(x: 560, y: 30), at: 30.00)
+                model.picker.pointerMoved(to: CGPoint(x: 620, y: 30), at: 30.04)
+                model.picker.hover(finderApp, on: model.mainDisplay, false)
+                model.picker.hover(mailApp, on: model.mainDisplay, true)
+                check("moving horizontally to a neighbor switches the picker at once",
+                      model.picker.open?.iconID == mail, model.picker.open?.iconID ?? "nil")
+                model.picker.hover(mailApp, on: model.mainDisplay, false)
+                model.picker.close()
+
+                // Pinned (clicked) picker is unaffected by pointer movement.
+                model.click(safariApp)
+                try? await Task.sleep(for: .seconds(0.1))
+                model.picker.pointerMoved(to: CGPoint(x: 612, y: 30), at: 40.00)
+                model.picker.pointerMoved(to: CGPoint(x: 560, y: 20), at: 40.05)
+                model.picker.hover(finderApp, on: model.mainDisplay, true)
+                model.picker.hover(finderApp, on: model.mainDisplay, false)
+                try? await Task.sleep(for: .seconds(0.45))
+                check("a picker opened by a click ignores diagonal or sideways hovers",
+                      model.picker.open?.iconID == SeedData.safari && model.picker.open?.isPinned == true)
+                model.picker.close()
+            }
+            model.apply(windows: SeedData.windows, active: SeedData.safari)
+
             if let app = entry(SeedData.safari) { model.click(app, modifiers: .command) }
             check("Command-click goes to the app's next window with no picker", actions.log.last == "focus 23" && model.picker.open == nil, actions.log.last ?? "")
             if let app = entry(SeedData.safari) { model.click(app, modifiers: .shift) }

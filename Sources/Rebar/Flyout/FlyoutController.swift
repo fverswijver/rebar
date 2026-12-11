@@ -28,6 +28,8 @@ final class FlyoutController {
     let thumbnails = Thumbnails()
     private let barFrame: (UInt32) -> CGRect
     private var monitors: [Any] = []
+    /// Mouse-move monitors kept only while an unpinned picker is open (S-091).
+    private var moveMonitors: [Any] = []
     private var peekTask: Task<Void, Never>?
     private var shownIDs: [UInt32] = []
     private var hiding = false
@@ -44,6 +46,8 @@ final class FlyoutController {
             panel.ignoresMouseEvents = true
             return
         }
+        panel.acceptsMouseMovedEvents = true
+        model.picker.pointerLocation = { NSEvent.mouseLocation }
         // Clicks in other apps, and Escape, close the picker. Middle-clicks on the taskbar act.
         if let outside = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown], handler: { [weak self] _ in
             MainActor.assumeIsolated { self?.model.picker.close() }
@@ -74,6 +78,8 @@ final class FlyoutController {
         let windows = model.picker.windows
         thumbnails.keep(only: model.windowIDs)
         guard let flyout = model.picker.open, !windows.isEmpty else {
+            model.picker.pickerFrame = nil
+            setMoveTracking(false)
             hide()
             return
         }
@@ -83,6 +89,8 @@ final class FlyoutController {
         let x = min(max(bar.minX + flyout.anchor - layout.size.width / 2, screen.minX + Win11.flyoutGap),
                     screen.maxX - Win11.flyoutGap - layout.size.width)
         let frame = CGRect(x: x, y: bar.maxY + Win11.flyoutGap, width: layout.size.width, height: layout.size.height)
+        model.picker.pickerFrame = frame
+        setMoveTracking(!flyout.isPinned)
         let ids = windows.map(\.id)
         if ids != shownIDs || panel.contentView == nil {
             shownIDs = ids
@@ -124,6 +132,24 @@ final class FlyoutController {
             panel.animator().setFrame(frame, display: true)
             panel.animator().alphaValue = 1
         }, completionHandler: nil)
+    }
+
+    /// Tracks pointer movement only while an unpinned thumbnail picker is open (S-091).
+    private func setMoveTracking(_ active: Bool) {
+        guard !Store.isOverridden else { return }
+        if active {
+            guard moveMonitors.isEmpty else { return }
+            if let global = NSEvent.addGlobalMonitorForEvents(matching: .mouseMoved, handler: { [weak self] _ in
+                MainActor.assumeIsolated { self?.model.picker.pointerMoved(to: NSEvent.mouseLocation) }
+            }) { moveMonitors.append(global) }
+            if let local = NSEvent.addLocalMonitorForEvents(matching: .mouseMoved, handler: { [weak self] event in
+                self?.model.picker.pointerMoved(to: NSEvent.mouseLocation)
+                return event
+            }) { moveMonitors.append(local) }
+        } else if !moveMonitors.isEmpty {
+            for monitor in moveMonitors { NSEvent.removeMonitor(monitor) }
+            moveMonitors.removeAll()
+        }
     }
 
     /// Fades the picker out, then takes it off screen.

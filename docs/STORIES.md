@@ -1208,6 +1208,30 @@ Decided: only the window that is clicked moves, when it is clicked; nothing move
 Check: [unit] and the self-test pass (2026-12-10). Needs a person: a tester with an external display tries the manual step.
 Status: doing
 
+### S-091 Move diagonally from an app icon to any thumbnail
+As the user, when an app's thumbnail picker is open with many windows, I
+move the pointer diagonally from the app icon to the first or last
+thumbnail without the picker closing or switching to a neighboring app.
+Screens: flyout-many.png
+Depends: S-012
+Acceptance:
+- [unit] Safe-triangle rule in RebarKit: given the thumbnail picker's bottom corners and a recent pointer position, a pointer moving upward inside the triangle between that position and the picker's bottom edge counts as heading for the picker; moving horizontally along the taskbar or downward away from the picker does not.
+- [self] With a wide thumbnail picker open, moving the pointer diagonally across a neighboring running app icon and the gap above the taskbar toward the first or last thumbnail keeps the current picker open (neither switching nor closing).
+- [self] Moving horizontally from one running app icon to a neighbor switches the thumbnail picker to the neighbor at once, as before.
+- [self] If the pointer enters the safe triangle (over a neighboring app icon or empty space) and stops making progress toward the picker, after a short dwell (from `Win11`) the picker switches to the hovered app icon or closes.
+- [self] A thumbnail picker opened by a click (S-014) is unaffected and still stays open until a window is picked, Escape, or a click elsewhere.
+- [manual] Hover an app icon with six or more windows, move diagonally to the first and last thumbnails on both main and secondary taskbars, and confirm the picker stays open; then move sideways across neighboring app icons and confirm switching still feels immediate.
+UX:
+- Flow: hover an app icon -> thumbnail picker opens -> move diagonally across neighboring app icons or empty space toward the first or last thumbnail -> picker stays open -> click a thumbnail; moving sideways along the taskbar switches to the next app icon as before
+- Surface: the existing thumbnail picker (S-012); no new UI or setting
+- States: moving inside the safe triangle holds the current picker; stopping inside the triangle hands over to the hovered app icon or closes after a short dwell; moving sideways or downward switches or closes immediately
+- Words: none
+- Access: keyboard and VoiceOver are unchanged; works the same with Reduce Motion on
+Notes: Uses Bruce Tognazzini's safe triangle (also known as the aim triangle or Amazon mega-menu triangle) so users are not forced into a rigid T-shaped path (straight up, then sideways).
+Check: [unit] (99 tests), the self-test (292 + 15 checks), grid checks, and flyout-many/flyout-one light and dark snapshots pass (2026-12-11). `PickerAim` (`RebarKit/PickerAim.swift`) tracks a 150 ms pointer trail and checks whether the pointer is climbing inside the triangle to the picker's bottom corners; `FlyoutController` listens for mouse moves only while an unpinned picker is open, and `Win11.aimDwell` (300 ms) hands off or closes once upward progress stops.
+Confirmed: the user tried diagonal sweeps and sideways switching on their Mac (2026-12-11).
+Status: done
+
 ## M11 Menus drawn like Windows 11
 
 Chosen by the user on 2026-12-09 from mockups: the jump menu becomes a

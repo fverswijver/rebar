@@ -32,12 +32,24 @@ final class ThumbnailPicker {
     @ObservationIgnored var willHover: ([WindowInfo]) -> Void = { _ in }
     /// Called as the picker shows, so other overlays close (`Overlays`).
     @ObservationIgnored var willOpen: () -> Void = {}
+    /// Current screen-coordinate frame of the open picker, set by `FlyoutController`.
+    @ObservationIgnored var pickerFrame: CGRect?
+    /// Reads the current pointer position in screen coordinates (nil in tests unless driven via `pointerMoved`).
+    @ObservationIgnored var pointerLocation: () -> CGPoint? = { nil }
+    /// Monotonic clock in seconds, for the safe-triangle trail.
+    @ObservationIgnored var now: () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
 
     /// Where each app icon sits in its taskbar: the middle of the cell, from the taskbar's left edge.
     @ObservationIgnored private var anchors: [String: CGFloat] = [:]
     @ObservationIgnored private var hoveredCell: String?
     @ObservationIgnored private var pointerInPicker = false
     @ObservationIgnored private var hoverTask: Task<Void, Never>?
+    /// Safe-triangle tracker while an unpinned picker is open (S-091).
+    @ObservationIgnored private var aim = PickerAim()
+    /// A neighboring running app icon crossed while moving inside the safe triangle.
+    @ObservationIgnored private var pendingHover: (entry: AppEntry, display: UInt32, cell: String)?
+    /// True while `hoverTask` is waiting on the safe-triangle dwell rather than a normal leave.
+    @ObservationIgnored private var waitingOnAim = false
 
     /// The windows the open picker shows.
     var windows: [WindowInfo] {
@@ -56,21 +68,43 @@ final class ThumbnailPicker {
         Flyout(display: display, iconID: entry.id, anchor: anchors[key(display, entry.id)] ?? 0, isPinned: pinned)
     }
 
+    private func cancelHover() {
+        hoverTask?.cancel()
+        hoverTask = nil
+        pendingHover = nil
+        waitingOnAim = false
+    }
+
+    private func isHoveringOpenCell() -> Bool {
+        guard let open else { return false }
+        return hoveredCell == key(open.display, open.iconID)
+    }
+
+    private func openHover(_ entry: AppEntry, on display: UInt32) {
+        cancelHover()
+        willOpen()
+        open = flyout(entry, on: display, pinned: false)
+        aim.reset(at: pointerLocation(), time: now())
+    }
+
     /// A click on an app icon whose windows the picker shows: opens it to
     /// stay, or closes it when that app icon's picker already stays.
     func toggle(_ entry: AppEntry, on display: UInt32) {
-        hoverTask?.cancel()
+        cancelHover()
         if open?.iconID == entry.id, open?.display == display, open?.isPinned == true {
             close()
         } else {
             willOpen()
             open = flyout(entry, on: display, pinned: true)
+            aim.reset()
         }
     }
 
     func close() {
-        hoverTask?.cancel()
+        cancelHover()
         hoveredWindow = nil
+        pickerFrame = nil
+        aim.reset()
         if open != nil { open = nil }
     }
 
@@ -85,20 +119,44 @@ final class ThumbnailPicker {
         if inside {
             hoveredCell = cell
             hoveredEntry = entry
-            guard entry.isRunning, open?.isPinned != true, mayOpen() else { return }
-            willHover(entry.windows)
-            hoverTask?.cancel()
-            // With a picker already showing, the next app's picker opens at once.
-            let wait = open == nil ? Win11.hoverDelay : .zero
-            hoverTask = Task {
-                try? await Task.sleep(for: wait)
-                guard !Task.isCancelled, hoveredCell == cell else { return }
-                willOpen()
-                open = flyout(entry, on: display, pinned: false)
+            guard open?.isPinned != true else { return }
+            if let open, open.iconID == entry.id, open.display == display {
+                cancelHover()
+                if let point = pointerLocation() { aim.record(point, at: now()) }
+                return
             }
+            guard entry.isRunning, mayOpen() else {
+                if open != nil { leave() }
+                return
+            }
+            if open == nil {
+                willHover(entry.windows)
+                cancelHover()
+                hoverTask = Task {
+                    try? await Task.sleep(for: Win11.hoverDelay)
+                    guard !Task.isCancelled, hoveredCell == cell else { return }
+                    openHover(entry, on: display)
+                }
+                return
+            }
+            // A hover picker is already open for another app icon: hold it
+            // while the pointer is moving diagonally toward it (S-091).
+            if let point = pointerLocation() { aim.record(point, at: now()) }
+            if let frame = pickerFrame, !pointerInPicker {
+                let status = aim.trackProgress(toward: frame)
+                if status.heading {
+                    pendingHover = (entry, display, cell)
+                    if !waitingOnAim || status.progressed { scheduleDwell() }
+                    return
+                }
+            }
+            // Not heading for the picker (e.g. moving sideways): switch at once.
+            willHover(entry.windows)
+            openHover(entry, on: display)
         } else if hoveredCell == cell {
             hoveredCell = nil
             hoveredEntry = nil
+            if pendingHover?.cell == cell { pendingHover = nil }
             leave()
         }
     }
@@ -106,16 +164,71 @@ final class ThumbnailPicker {
     /// The pointer came onto or left the picker.
     func hoverPicker(_ inside: Bool) {
         pointerInPicker = inside
-        if inside { hoverTask?.cancel() } else { leave() }
+        if inside {
+            cancelHover()
+        } else {
+            leave()
+        }
+    }
+
+    /// The pointer moved in global screen coordinates (AppKit +y up).
+    /// Keeps the safe-triangle hold alive while climbing toward the picker,
+    /// and hands off at once if the pointer turns away (S-091).
+    func pointerMoved(to point: CGPoint, at time: TimeInterval? = nil) {
+        guard let open, !open.isPinned else { return }
+        aim.record(point, at: time ?? now())
+        guard !pointerInPicker, let frame = pickerFrame else { return }
+        if isHoveringOpenCell() { return }
+
+        let status = aim.trackProgress(toward: frame)
+        if status.heading {
+            if !waitingOnAim || status.progressed { scheduleDwell() }
+        } else if let pending = pendingHover, hoveredCell == pending.cell {
+            willHover(pending.entry.windows)
+            openHover(pending.entry, on: pending.display)
+        } else if waitingOnAim {
+            scheduleLeave()
+        }
+    }
+
+    /// Holds the current picker while the pointer moves inside the safe triangle;
+    /// once upward progress stops, switches to any hovered app icon or closes.
+    private func scheduleDwell() {
+        hoverTask?.cancel()
+        waitingOnAim = true
+        hoverTask = Task {
+            try? await Task.sleep(for: Win11.aimDwell)
+            guard !Task.isCancelled, !pointerInPicker, !isHoveringOpenCell() else { return }
+            waitingOnAim = false
+            if let pending = pendingHover, hoveredCell == pending.cell {
+                willHover(pending.entry.windows)
+                openHover(pending.entry, on: pending.display)
+            } else {
+                close()
+            }
+        }
     }
 
     /// A hover picker closes shortly after the pointer has left both the app icon and the picker.
     private func leave() {
-        guard open?.isPinned != true else { return }
+        guard open != nil, open?.isPinned != true, !pointerInPicker, !isHoveringOpenCell() else { return }
+        if let point = pointerLocation() { aim.record(point, at: now()) }
+        if let frame = pickerFrame {
+            let status = aim.trackProgress(toward: frame)
+            if status.heading {
+                if !waitingOnAim || status.progressed { scheduleDwell() }
+                return
+            }
+        }
+        scheduleLeave()
+    }
+
+    private func scheduleLeave() {
         hoverTask?.cancel()
+        waitingOnAim = false
         hoverTask = Task {
             try? await Task.sleep(for: Win11.leaveDelay)
-            guard !Task.isCancelled, hoveredCell == nil, !pointerInPicker else { return }
+            guard !Task.isCancelled, !pointerInPicker, !isHoveringOpenCell() else { return }
             close()
         }
     }

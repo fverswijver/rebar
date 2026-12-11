@@ -146,6 +146,9 @@ enum Win11 {
     /// How long the pointer rests on an app icon before its thumbnails are captured ahead of time.
     static let warmDelay = Duration.milliseconds(100)
     static let leaveDelay = Duration.milliseconds(200)
+    /// How long the safe triangle holds the thumbnail picker open once the
+    /// pointer stops moving toward it, before switching or closing (S-091).
+    static let aimDwell = Duration.milliseconds(300)
     static let peekDelay = Duration.milliseconds(500)
     static let peekDim = 0.45
     static let thumbShadow = 0.25
