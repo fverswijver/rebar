@@ -39,7 +39,7 @@ final class TaskbarModel {
     private var windows: [WindowInfo] = []
     /// Rebar's own open windows (Taskbar settings, Permissions), front to back.
     /// They come from the app itself, not the scanner, so they show without Accessibility.
-    private var ownWindows: [WindowInfo] = []
+    private(set) var ownWindows: [WindowInfo] = []
     /// Left to right on the main taskbar. Dragging an app icon changes it.
     private var order: [String] = []
     /// Each app's unread badge, and the apps that want attention.

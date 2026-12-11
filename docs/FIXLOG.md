@@ -64,3 +64,9 @@ un-minimized and raised the window without checking where it was.
 Fix: a click that brings a window forward first moves it onto the clicked
 display when no display shows its title bar (S-090).
 Rule: before bringing a window forward, make sure a display shows it.
+
+## 2026-12-11 Minimizing one browser profile pulled another profile in front of the previous app
+Symptom: with two Edge profiles open in the stack `Edge Personal -> App B -> Edge Work`, minimizing `Edge Personal` flashed `App B` briefly and then `Edge Work` jumped in front of `App B`.
+Cause: all of a Chromium browser's profiles share one macOS process. When its front window minimizes, macOS keeps the process active and promotes another of its non-minimized windows to key and front, pulling `Edge Work` over `App B`.
+Fix: `Minimize.nextWindow(after:in:)` checks the layer-0 front-to-back window stack; when another window of the same process sits below a different app's window, taskbar minimize activates the window directly behind first and waits briefly for the minimizing app to resign active before minimizing, and title-bar/Command-M minimizes restore that window on `AXWindowMiniaturized` (and on scan as a fallback).
+Rule: when an app has another open window lower in the stack, hand focus to the window directly behind before or right after minimizing so macOS does not jump to another window of the same process.

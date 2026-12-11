@@ -512,3 +512,33 @@ func profilePictureTries() {
     #expect(!BrowserProfiles.takesPicture(taken: true, tries: 0))
     #expect(!BrowserProfiles.takesPicture(taken: false, tries: BrowserProfiles.pictureTries))
 }
+
+@Test("Minimizing a browser profile window hands focus to the app behind it, not another profile further back")
+func nextWindowAfterMinimize() {
+    let personal = browserWindow(10, "Personal Profile") // pid 9
+    let appB = WindowInfo(id: 20, pid: 2, bundleID: "com.apple.mail")
+    let appC = WindowInfo(id: 25, pid: 3, bundleID: "com.apple.Terminal")
+    let work = browserWindow(30, "Work Profile") // pid 9
+
+    // Edge Personal -> App B -> Edge Work: minimizing Personal keeps App B in front.
+    let interleaved = [personal, appB, work]
+    #expect(Minimize.nextWindow(after: personal.id, in: interleaved)?.id == appB.id)
+    // With another app between App B and Edge Work, App B still takes focus.
+    #expect(Minimize.nextWindow(after: personal.id, in: [personal, appB, appC, work])?.id == appB.id)
+    // Edge Personal -> Edge Work -> App B: Work really was directly behind Personal.
+    #expect(Minimize.nextWindow(after: personal.id, in: [personal, work, appB]) == nil)
+    // No second open window of Edge: macOS already hands focus to App B.
+    #expect(Minimize.nextWindow(after: personal.id, in: [personal, appB]) == nil)
+    // Only open window: nothing behind it.
+    #expect(Minimize.nextWindow(after: personal.id, in: [personal]) == nil)
+    // Minimizing an inactive window behind App C does not steal focus from App C.
+    #expect(Minimize.nextWindow(after: personal.id, in: [appC, personal, appB, work]) == nil)
+
+    // Ordering drops minimized windows and ignores unknown window server ids.
+    let hiddenWork = browserWindow(30, "Work Profile", minimized: true)
+    let ordered = Minimize.ordered([work, appB, personal], by: [999, personal.id, 888, appB.id, work.id])
+    #expect(ordered.map(\.id) == [personal.id, appB.id, work.id])
+    let withHidden = Minimize.ordered([hiddenWork, appB, personal], by: [personal.id, appB.id, hiddenWork.id])
+    #expect(withHidden.map(\.id) == [personal.id, appB.id])
+    #expect(Minimize.nextWindow(after: personal.id, in: withHidden) == nil)
+}

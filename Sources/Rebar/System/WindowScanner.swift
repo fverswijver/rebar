@@ -12,9 +12,16 @@ nonisolated struct AppRef: Sendable {
     let bundleID: String
 }
 
+/// Carries an AXUIElement from an observer callback to the scanner's queue so
+/// no Accessibility IPC runs on the main thread.
+nonisolated struct ElementBox: @unchecked Sendable {
+    let element: AXUIElement
+}
+
 /// Where Accessibility notifications land, back on the main actor.
 enum WindowEvents {
     static var handler: ((String) -> Void)?
+    static var miniaturized: ((ElementBox) -> Void)?
 }
 
 /// Reads and controls other apps' windows through Accessibility.
@@ -209,11 +216,95 @@ nonisolated final class WindowScanner: @unchecked Sendable {
         }
     }
 
-    func setMinimized(_ id: CGWindowID, _ minimized: Bool, completion: @escaping @Sendable (Bool) -> Void) {
+    /// Minimizes `id`. When it is the frontmost window and its app has
+    /// another open window further back, brings the window directly behind
+    /// `id` forward first and waits for `pid` to resign active so macOS does
+    /// not pull another window of `pid` in front of it.
+    func minimize(_ id: CGWindowID, pid: pid_t, known: [WindowInfo], ownPID: pid_t,
+                  activateOwn: @escaping @Sendable (WindowInfo) -> Void,
+                  fallbackActivate: @escaping @Sendable (pid_t) -> Void,
+                  completion: @escaping @Sendable (Bool) -> Void) {
         queue.async { [self] in
-            guard let window = elements[id] else { return completion(false) }
-            let value: CFBoolean = minimized ? kCFBooleanTrue : kCFBooleanFalse
-            completion(AXUIElementSetAttributeValue(window, kAXMinimizedAttribute as CFString, value) == .success)
+            guard let window = elements[id], canMinimize(window) else { return completion(false) }
+            let stack = Minimize.ordered(known, by: Self.windowOrder())
+            if let next = Minimize.nextWindow(after: id, in: stack) {
+                activate(next, ownPID: ownPID, activateOwn: activateOwn, fallbackActivate: fallbackActivate)
+                waitUntilInactive(pid: pid)
+            }
+            completion(AXUIElementSetAttributeValue(window, kAXMinimizedAttribute as CFString, kCFBooleanTrue) == .success)
+        }
+    }
+
+    /// Reads the window id and process id of an AXUIElement off the main thread.
+    func identify(_ box: ElementBox, completion: @escaping @Sendable (CGWindowID, pid_t) -> Void) {
+        queue.async {
+            var id: CGWindowID = 0
+            var pid: pid_t = 0
+            guard _AXUIElementGetWindow(box.element, &id) == .success, id != 0,
+                  AXUIElementGetPid(box.element, &pid) == .success else { return }
+            completion(id, pid)
+        }
+    }
+
+    /// Ordinary (layer 0) visible windows front to back, as the window server
+    /// lists them on the Spaces now showing.
+    static func windowOrder(from list: [[String: Any]]? = nil) -> [CGWindowID] {
+        let raw = list ?? (CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? [])
+        return raw.compactMap { info in
+            guard info[kCGWindowLayer as String] as? Int == 0,
+                  info[kCGWindowAlpha as String] as? Double ?? 1 > 0,
+                  let id = info[kCGWindowNumber as String] as? CGWindowID else { return nil }
+            return id
+        }
+    }
+
+    private func canMinimize(_ window: AXUIElement) -> Bool {
+        var settable: DarwinBoolean = false
+        if AXUIElementIsAttributeSettable(window, kAXMinimizedAttribute as CFString, &settable) == .success,
+           !settable.boolValue {
+            return false
+        }
+        if let button = element(window, kAXMinimizeButtonAttribute),
+           value(button, kAXEnabledAttribute) == false {
+            return false
+        }
+        return true
+    }
+
+    /// Brings `target` forward alone, without moving its app's other windows.
+    /// Runs on `queue`.
+    private func activate(_ target: WindowInfo, ownPID: pid_t,
+                          activateOwn: @escaping @Sendable (WindowInfo) -> Void,
+                          fallbackActivate: @escaping @Sendable (pid_t) -> Void) {
+        if target.pid == ownPID {
+            activateOwn(target)
+            return
+        }
+        if FrontWindow.activate(target.id, pid: target.pid) {
+            if let element = elements[target.id] {
+                AXUIElementPerformAction(element, kAXRaiseAction as CFString)
+            }
+            return
+        }
+        if let element = elements[target.id] {
+            AXUIElementPerformAction(element, kAXRaiseAction as CFString)
+            AXUIElementSetAttributeValue(element, kAXMainAttribute as CFString, kCFBooleanTrue)
+        }
+        let app = AXUIElementCreateApplication(target.pid)
+        AXUIElementSetAttributeValue(app, kAXFrontmostAttribute as CFString, kCFBooleanTrue)
+        fallbackActivate(target.pid)
+    }
+
+    /// Waits briefly until `pid` has resigned active, so minimizing one of
+    /// its windows does not make AppKit promote another of its windows.
+    /// Runs on `queue`.
+    private func waitUntilInactive(pid: pid_t) {
+        let app = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(app, 0.15)
+        let deadline = CACurrentMediaTime() + 0.15
+        while CACurrentMediaTime() < deadline {
+            if value(app, kAXFrontmostAttribute) == false { return }
+            Thread.sleep(forTimeInterval: 0.01)
         }
     }
 
@@ -468,9 +559,13 @@ nonisolated final class WindowScanner: @unchecked Sendable {
     private func observe(_ pid: pid_t, _ app: AXUIElement) -> AXObserver? {
         if let observer = observers[pid] { return observer }
         var created: AXObserver?
-        let status = AXObserverCreate(pid, { _, _, notification, _ in
+        let status = AXObserverCreate(pid, { _, element, notification, _ in
             let name = notification as String
-            Task { @MainActor in WindowEvents.handler?(name) }
+            let box = name == kAXWindowMiniaturizedNotification ? ElementBox(element: element) : nil
+            Task { @MainActor in
+                if let box { WindowEvents.miniaturized?(box) }
+                WindowEvents.handler?(name)
+            }
         }, &created)
         guard status == .success, let observer = created else { return nil }
         for name in Self.appNotifications {

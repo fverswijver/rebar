@@ -260,6 +260,33 @@ public enum Click {
     }
 }
 
+/// Decides which window takes focus after the front window minimizes.
+///
+/// When a multi-window app (such as a browser with several profiles) minimizes
+/// its front window, macOS keeps the app active and pulls another of its
+/// windows forward — even over another app's window that sat directly behind
+/// the minimized one.
+public enum Minimize {
+    /// The non-minimized windows in front-to-back order, matching the window
+    /// server's list on the Spaces now showing.
+    public static func ordered(_ windows: [WindowInfo], by order: [UInt32]) -> [WindowInfo] {
+        let open = Dictionary(windows.filter { !$0.isMinimized }.map { ($0.id, $0) },
+                              uniquingKeysWith: { first, _ in first })
+        return order.compactMap { open[$0] }
+    }
+
+    /// The window directly behind `minimized` when another window of
+    /// `minimized`'s process would otherwise jump in front of it. Nil when
+    /// macOS will already leave the right window in front.
+    public static func nextWindow(after minimized: UInt32, in stack: [WindowInfo]) -> WindowInfo? {
+        guard let front = stack.first, front.id == minimized else { return nil }
+        let rest = stack.dropFirst()
+        guard let next = rest.first, next.pid != front.pid else { return nil }
+        guard rest.contains(where: { $0.pid == front.pid }) else { return nil }
+        return next
+    }
+}
+
 /// What the taskbar knows about a running app when it decides whether to quit it.
 public struct QuitCandidate: Equatable, Sendable {
     /// The app showed a window at some point, so it is not still launching
