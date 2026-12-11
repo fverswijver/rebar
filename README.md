@@ -264,7 +264,7 @@ git pull
 
 ## Development
 
-`CLAUDE.md` describes the layout of the code, the design rules, and the
+`AGENTS.md` describes the layout of the code, the design rules, and the
 checks. The short version:
 
 | Command | What it does |

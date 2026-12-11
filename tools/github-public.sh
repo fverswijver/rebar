@@ -47,19 +47,24 @@ others=$(gh api "repos/$repo/collaborators" --jq "[.[] | select(.login != \"${re
 gh api -X PATCH "repos/$repo" --input - > /dev/null <<'JSON'
 { "security_and_analysis": {
     "secret_scanning": { "status": "enabled" },
-    "secret_scanning_push_protection": { "status": "enabled" } } }
+    "secret_scanning_push_protection": { "status": "enabled" },
+    "secret_scanning_non_provider_patterns": { "status": "enabled" },
+    "secret_scanning_validity_checks": { "status": "enabled" } } }
 JSON
-echo "secret scanning and push protection: on"
+echo "secret scanning, push protection, non-provider patterns, and validity checks: on"
 
 gh api -X PUT "repos/$repo/private-vulnerability-reporting" > /dev/null
 echo "private security reports: on"
 
 gh api -X PUT "repos/$repo/vulnerability-alerts" > /dev/null
-echo "Dependabot alerts: on"
+gh api -X PUT "repos/$repo/automated-security-fixes" > /dev/null
+echo "Dependabot alerts and security updates: on"
 
 # The launch page: GitHub Pages, built by .github/workflows/pages.yml from site/.
 gh api "repos/$repo/pages" > /dev/null 2>&1 || gh api -X POST "repos/$repo/pages" -f build_type=workflow > /dev/null
+page_url=$(gh api "repos/$repo/pages" --jq .html_url)
+gh api -X PATCH "repos/$repo" -f homepage="$page_url" > /dev/null
 gh workflow run pages.yml --repo "$repo" > /dev/null
-echo "launch page: publishing, see $(gh api "repos/$repo/pages" --jq .html_url)"
+echo "launch page: publishing, see $page_url"
 
 echo "done. Check https://github.com/$repo/settings/rules"

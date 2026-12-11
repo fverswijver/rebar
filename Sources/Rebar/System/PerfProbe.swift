@@ -7,7 +7,7 @@ import RebarKit
 /// the Screen Recording permission and the real windows.
 enum PerfProbe {
     static let request = Notification.Name("com.verswfi.rebar.perf")
-    static let path = "/tmp/Rebar-perf.txt"
+    static let path = URL.cachesDirectory.appending(path: "Rebar/perf.txt").path(percentEncoded: false)
     /// Sent along by `Rebar --perf start`: time Start only.
     nonisolated static let startOnly = "start"
     /// Sent along by `Rebar --perf windows`: time the window scans only.
@@ -30,6 +30,7 @@ enum PerfProbe {
             print("No running Rebar answered")
             exit(2)
         }
+        try? FileManager.default.removeItem(atPath: path)
         print(text)
         exit(0)
     }
@@ -37,7 +38,7 @@ enum PerfProbe {
     /// The app side.
     static func measure(model: TaskbarModel, thumbnails: Thumbnails, start: StartController, startOnly: Bool) async {
         var lines: [String] = []
-        func finish() { try? lines.joined(separator: "\n").write(toFile: path, atomically: true, encoding: .utf8) }
+        func finish() { WindowDump.writePrivate(lines.joined(separator: "\n"), to: path) }
         await measureStart(start, into: &lines)
         if startOnly { return finish() }
         guard Thumbnails.isAllowed else {
@@ -179,7 +180,7 @@ enum PerfProbe {
     /// most windows, opened as a right-click does. The first open is the cold one.
     static func measureMenus(_ menus: MenuController, model: TaskbarModel, bar: TaskbarController) async {
         var lines: [String] = []
-        defer { try? lines.joined(separator: "\n").write(toFile: path, atomically: true, encoding: .utf8) }
+        defer { WindowDump.writePrivate(lines.joined(separator: "\n"), to: path) }
         guard let panel = bar.mainPanel else {
             lines.append("No taskbar to open a menu on")
             return
@@ -320,7 +321,7 @@ enum PerfProbe {
         lines.append(String(format: "idle %.0f s with scans: CPU %.1f%%", liveSeconds, (cpuSeconds() - cpu) / liveSeconds * 100))
         let blocks = stalls.stop()
         lines.append(String(format: "longest main-thread block %.0f ms, %d over 50 ms", blocks.longest, blocks.over))
-        try? lines.joined(separator: "\n").write(toFile: path, atomically: true, encoding: .utf8)
+        WindowDump.writePrivate(lines.joined(separator: "\n"), to: path)
     }
 
     /// User and system CPU time this process has used.
