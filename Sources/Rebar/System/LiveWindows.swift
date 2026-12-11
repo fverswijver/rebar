@@ -60,9 +60,8 @@ final class LiveWindows: WindowActing {
     /// Where each nudged window was left, so a window that refuses is not nudged again.
     private var memory = NudgeMemory()
     private var nudging: Set<UInt32> = []
-    /// Apps that have shown a window, and since when each has had none.
-    private var hadWindow: Set<pid_t> = []
-    private var emptySince: [pid_t: Date] = [:]
+    /// Tracks windowless apps across scans to quit them after `QuitRule.delay`.
+    private var quitTimer = QuitTimer()
 
     init(model: TaskbarModel) {
         self.model = model
@@ -174,15 +173,19 @@ final class LiveWindows: WindowActing {
         }
         let own = ProcessInfo.processInfo.processIdentifier
         let active = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+        let separateProfiles = TaskbarSettings.shared.separateProfiles
+        let quitEnabled = TaskbarSettings.shared.quitOnLastWindow
         // Every app's windows can cover a display, even an app with no bundle id, so `pids` has them all.
-        scanner.scanRunning(except: own, separateProfiles: TaskbarSettings.shared.separateProfiles) { [weak self] apps, pids, windows, floating in
+        scanner.scanRunning(except: own, separateProfiles: separateProfiles) { [weak self] apps, pids, windows, floating in
             let shown = Self.shownWindows(of: pids, fullScreen: Set(windows.filter(\.isFullScreen).map(\.id)))
+            let windowless = Set(apps.map(\.pid)).subtracting(windows.map(\.pid))
+            let elsewhere = quitEnabled ? Self.windowCounts(of: windowless) : [:]
             Task { @MainActor in
                 self?.model.apply(windows: windows, active: active)
                 self?.model.cover(with: shown, menuBarHides: Self.menuBarHides)
                 self?.takePictures(windows, active: active)
                 self?.keepClear(windows + floating)
-                self?.quitWindowless(apps, windows)
+                self?.quitWindowless(apps, windows, elsewhere: elsewhere, counted: quitEnabled)
                 done?()
             }
         }
@@ -300,39 +303,22 @@ final class LiveWindows: WindowActing {
     // MARK: - Quit on last window
 
     /// Quits apps whose last window has been closed for a few seconds.
-    private func quitWindowless(_ apps: [AppRef], _ windows: [WindowInfo]) {
+    private func quitWindowless(_ apps: [AppRef], _ windows: [WindowInfo], elsewhere: [Int32: Int], counted: Bool) {
         let settings = TaskbarSettings.shared
-        let here = QuitRule.windowsByApp(windows)
-        let running = Set(apps.map(\.pid))
-        hadWindow = hadWindow.filter(running.contains).union(here.keys)
-        emptySince = emptySince.filter { running.contains($0.key) && here[$0.key] == nil }
-        guard settings.quitOnLastWindow else {
-            emptySince = [:]
-            return
-        }
-        let now = Date()
-        var waiting = false
-        for app in apps where hadWindow.contains(app.pid) && here[app.pid] == nil {
-            let elsewhere = Self.windowCount(pid: app.pid)
-            if elsewhere > 0 {
-                emptySince[app.pid] = nil
-                continue
-            }
-            let since = emptySince[app.pid] ?? now
-            emptySince[app.pid] = since
-            let candidate = QuitCandidate(hadWindow: true, windowsHere: 0, windowsElsewhere: elsewhere,
-                                          isKept: settings.keepRunning.contains(app.bundleID),
-                                          emptyFor: now.timeIntervalSince(since))
-            if QuitRule.shouldQuit(candidate) {
-                emptySince[app.pid] = nil
-                hadWindow.remove(app.pid)
-                NSRunningApplication(processIdentifier: app.pid)?.terminate()
-            } else if !candidate.isKept {
-                waiting = true
-            }
+        let kept = Set(apps.compactMap { settings.keepRunning.contains($0.bundleID) ? $0.pid : nil })
+        let decision = quitTimer.step(
+            now: Date(),
+            running: Set(apps.map(\.pid)),
+            windowsHere: QuitRule.windowsByApp(windows),
+            windowsElsewhere: elsewhere,
+            kept: kept,
+            enabled: counted && settings.quitOnLastWindow
+        )
+        for pid in decision.quit {
+            NSRunningApplication(processIdentifier: pid)?.terminate()
         }
         // Look again soon, so the app quits on time and not at the next poll.
-        if waiting {
+        if decision.lookAgain {
             Task {
                 try? await Task.sleep(for: .seconds(1))
                 scheduleScan()
@@ -340,17 +326,21 @@ final class LiveWindows: WindowActing {
         }
     }
 
-    /// The app's windows on any Space, counted from the window server:
-    /// Accessibility only lists the Spaces now showing.
-    private static func windowCount(pid: pid_t) -> Int {
+    /// Each app's windows on any Space, counted from the window server in one
+    /// pass off the main thread: Accessibility only lists the Spaces now showing.
+    nonisolated private static func windowCounts(of pids: Set<pid_t>) -> [Int32: Int] {
+        guard !pids.isEmpty else { return [:] }
         let list = CGWindowListCopyWindowInfo([.optionAll, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
-        return list.count { info in
-            guard info[kCGWindowOwnerPID as String] as? pid_t == pid,
-                  let bounds = info[kCGWindowBounds as String] as? [String: Double] else { return false }
-            return WindowRule.counts(layer: info[kCGWindowLayer as String] as? Int ?? 0,
-                                     alpha: info[kCGWindowAlpha as String] as? Double ?? 1,
-                                     size: CGSize(width: bounds["Width"] ?? 0, height: bounds["Height"] ?? 0))
+        var counts: [Int32: Int] = [:]
+        for info in list {
+            guard let pid = info[kCGWindowOwnerPID as String] as? pid_t, pids.contains(pid),
+                  let bounds = info[kCGWindowBounds as String] as? [String: Double],
+                  WindowRule.counts(layer: info[kCGWindowLayer as String] as? Int ?? 0,
+                                    alpha: info[kCGWindowAlpha as String] as? Double ?? 1,
+                                    size: CGSize(width: bounds["Width"] ?? 0, height: bounds["Height"] ?? 0)) else { continue }
+            counts[pid, default: 0] += 1
         }
+        return counts
     }
 
     // MARK: - Full screen
