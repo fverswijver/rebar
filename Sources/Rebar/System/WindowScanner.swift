@@ -255,33 +255,48 @@ nonisolated final class WindowScanner: @unchecked Sendable {
     /// focused one: a browser opens the new window in its profile.
     func newWindow(pid: pid_t, once focused: CGWindowID? = nil, completion: @escaping @Sendable (Bool) -> Void) {
         queue.async { [self] in
-            let app = AXUIElementCreateApplication(pid)
-            AXUIElementSetMessagingTimeout(app, 0.5)
-            if let focused {
-                for _ in 0..<10 {
-                    var id: CGWindowID = 0
-                    if let window: AXUIElement = element(app, kAXFocusedWindowAttribute),
-                       _AXUIElementGetWindow(window, &id) == .success, id == focused { break }
-                    Thread.sleep(forTimeInterval: 0.05)
-                }
+            guard let focused else { return completion(pressNewWindow(pid: pid)) }
+            waitForFocus(focused, pid: pid, tries: 10) { [self] in
+                completion(pressNewWindow(pid: pid))
             }
-            var raw: CFTypeRef?
-            guard AXUIElementCopyAttributeValue(app, kAXMenuBarAttribute as CFString, &raw) == .success,
-                  let raw, CFGetTypeID(raw) == AXUIElementGetTypeID(),
-                  let menus: [AXUIElement] = value(raw as! AXUIElement, kAXChildrenAttribute) else { return completion(false) }
-            // The first menu is the Apple menu.
-            for menu in menus.dropFirst() {
-                guard let lists: [AXUIElement] = value(menu, kAXChildrenAttribute), let list = lists.first,
-                      let items: [AXUIElement] = value(list, kAXChildrenAttribute) else { continue }
-                for item in items {
-                    guard let key: String = value(item, kAXMenuItemCmdCharAttribute), key == "N",
-                          let modifiers: Int = value(item, kAXMenuItemCmdModifiersAttribute), modifiers == 0,
-                          value(item, kAXEnabledAttribute) ?? true else { continue }
-                    return completion(AXUIElementPerformAction(item, kAXPressAction as CFString) == .success)
-                }
-            }
-            completion(false)
         }
+    }
+
+    /// Waits up to `tries` × 50 ms on `queue` without blocking it until
+    /// `focused` is `pid`'s focused window, then runs `action`.
+    private func waitForFocus(_ focused: CGWindowID, pid: pid_t, tries: Int,
+                              then action: @escaping @Sendable () -> Void) {
+        let app = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(app, 0.5)
+        var id: CGWindowID = 0
+        if let window: AXUIElement = element(app, kAXFocusedWindowAttribute),
+           _AXUIElementGetWindow(window, &id) == .success, id == focused {
+            return action()
+        }
+        guard tries > 1 else { return action() }
+        queue.asyncAfter(deadline: .now() + 0.05) { [self] in
+            waitForFocus(focused, pid: pid, tries: tries - 1, then: action)
+        }
+    }
+
+    /// Presses the app's Command-N menu item, if present and enabled. Runs on `queue`.
+    private func pressNewWindow(pid: pid_t) -> Bool {
+        let app = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(app, 0.5)
+        guard let bar = element(app, kAXMenuBarAttribute),
+              let menus: [AXUIElement] = value(bar, kAXChildrenAttribute) else { return false }
+        // The first menu is the Apple menu.
+        for menu in menus.dropFirst() {
+            guard let lists: [AXUIElement] = value(menu, kAXChildrenAttribute), let list = lists.first,
+                  let items: [AXUIElement] = value(list, kAXChildrenAttribute) else { continue }
+            for item in items {
+                guard let key: String = value(item, kAXMenuItemCmdCharAttribute), key == "N",
+                      let modifiers: Int = value(item, kAXMenuItemCmdModifiersAttribute), modifiers == 0,
+                      value(item, kAXEnabledAttribute) ?? true else { continue }
+                return AXUIElementPerformAction(item, kAXPressAction as CFString) == .success
+            }
+        }
+        return false
     }
 
     /// Chooses a browser profile in the browser's menu bar, which opens or
