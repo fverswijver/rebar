@@ -199,6 +199,10 @@ nonisolated final class WindowScanner: @unchecked Sendable {
             if let rescue { bringBack(id, rescue, tries: Stranded.tries) }
             if let window, value(window, kAXMinimizedAttribute) == true {
                 AXUIElementSetAttributeValue(window, kAXMinimizedAttribute as CFString, kCFBooleanFalse)
+                // Wait until the window is back on screen before activating its
+                // process, so macOS does not flash another window of the same
+                // app (e.g. another browser profile) while this one unminimizes.
+                waitUntilRestored(id, window: window)
             }
             // Activating the app the usual way (AXFrontmost, or activate())
             // also brings forward its key window, which may sit on another
@@ -217,21 +221,35 @@ nonisolated final class WindowScanner: @unchecked Sendable {
     }
 
     /// Minimizes `id`. When it is the frontmost window and its app has
-    /// another open window further back, brings the window directly behind
-    /// `id` forward first and waits for `pid` to resign active so macOS does
-    /// not pull another window of `pid` in front of it.
+    /// another open window further back, activates and raises the window
+    /// directly behind `id` first and waits for `pid` to resign active before
+    /// minimizing so AppKit never pulls another window of `pid` over it.
+    /// Reports whether minimizing succeeded and the target window, if any.
     func minimize(_ id: CGWindowID, pid: pid_t, known: [WindowInfo], ownPID: pid_t,
                   activateOwn: @escaping @Sendable (WindowInfo) -> Void,
                   fallbackActivate: @escaping @Sendable (pid_t) -> Void,
-                  completion: @escaping @Sendable (Bool) -> Void) {
+                  completion: @escaping @Sendable (Bool, WindowInfo?) -> Void) {
         queue.async { [self] in
-            guard let window = elements[id], canMinimize(window) else { return completion(false) }
+            guard let window = elements[id], canMinimize(window) else { return completion(false, nil) }
             let stack = Minimize.ordered(known, by: Self.windowOrder())
-            if let next = Minimize.nextWindow(after: id, in: stack) {
+            let next = Minimize.nextWindow(after: id, in: stack)
+            if let next {
                 activate(next, ownPID: ownPID, activateOwn: activateOwn, fallbackActivate: fallbackActivate)
                 waitUntilInactive(pid: pid)
             }
-            completion(AXUIElementSetAttributeValue(window, kAXMinimizedAttribute as CFString, kCFBooleanTrue) == .success)
+            let ok = AXUIElementSetAttributeValue(window, kAXMinimizedAttribute as CFString, kCFBooleanTrue) == .success
+            completion(ok, next)
+        }
+    }
+
+    /// The screen frame (Accessibility coordinates) of a window's yellow
+    /// minimize button, or nil if it has none or is disabled.
+    func minimizeButtonFrame(of id: CGWindowID, completion: @escaping @Sendable (CGRect?) -> Void) {
+        queue.async { [self] in
+            guard let window = elements[id],
+                  let button = element(window, kAXMinimizeButtonAttribute),
+                  value(button, kAXEnabledAttribute) != false else { return completion(nil) }
+            completion(frame(button))
         }
     }
 
@@ -304,7 +322,17 @@ nonisolated final class WindowScanner: @unchecked Sendable {
         let deadline = CACurrentMediaTime() + 0.15
         while CACurrentMediaTime() < deadline {
             if value(app, kAXFrontmostAttribute) == false { return }
-            Thread.sleep(forTimeInterval: 0.01)
+            Thread.sleep(forTimeInterval: 0.005)
+        }
+    }
+
+    /// Waits briefly for a deminiaturizing window to map back on screen.
+    /// Runs on `queue`.
+    private func waitUntilRestored(_ id: CGWindowID, window: AXUIElement) {
+        let deadline = CACurrentMediaTime() + 0.6
+        while CACurrentMediaTime() < deadline {
+            if value(window, kAXMinimizedAttribute) == false, Self.windowOrder().contains(id) { return }
+            Thread.sleep(forTimeInterval: 0.008)
         }
     }
 

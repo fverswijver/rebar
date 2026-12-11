@@ -285,6 +285,29 @@ public enum Minimize {
         guard rest.contains(where: { $0.pid == front.pid }) else { return nil }
         return next
     }
+
+    /// True when a window of `pid` sits visually ahead of `target` in the
+    /// front-to-back window stack.
+    public static func obscured(_ target: UInt32, by pid: Int32, in stack: [WindowInfo]) -> Bool {
+        guard let index = stack.firstIndex(where: { $0.id == target }) else { return false }
+        return stack[..<index].contains { $0.pid == pid }
+    }
+
+    /// Hit-test margin around the yellow minimize button (2 pt stays clear of
+    /// the red and green traffic lights, which sit 8 pt to either side).
+    public static let buttonSlop: CGFloat = 2
+
+    /// True when `point` (Accessibility coordinates) hits `buttonFrame`.
+    public static func hitsButton(_ buttonFrame: CGRect, at point: CGPoint) -> Bool {
+        buttonFrame.insetBy(dx: -buttonSlop, dy: -buttonSlop).contains(point)
+    }
+
+    /// True when any floating window covers the center of `buttonFrame`, so
+    /// clicks there belong to the floating window instead of the title bar.
+    public static func isButtonCovered(_ buttonFrame: CGRect, by floatingFrames: [CGRect]) -> Bool {
+        let center = CGPoint(x: buttonFrame.midX, y: buttonFrame.midY)
+        return floatingFrames.contains { $0.contains(center) }
+    }
 }
 
 /// What the taskbar knows about a running app when it decides whether to quit it.

@@ -519,12 +519,16 @@ func nextWindowAfterMinimize() {
     let appB = WindowInfo(id: 20, pid: 2, bundleID: "com.apple.mail")
     let appC = WindowInfo(id: 25, pid: 3, bundleID: "com.apple.Terminal")
     let work = browserWindow(30, "Work Profile") // pid 9
+    let terminal1 = WindowInfo(id: 40, pid: 3, bundleID: "com.apple.Terminal")
+    let terminal2 = WindowInfo(id: 41, pid: 3, bundleID: "com.apple.Terminal")
 
     // Edge Personal -> App B -> Edge Work: minimizing Personal keeps App B in front.
     let interleaved = [personal, appB, work]
     #expect(Minimize.nextWindow(after: personal.id, in: interleaved)?.id == appB.id)
     // With another app between App B and Edge Work, App B still takes focus.
     #expect(Minimize.nextWindow(after: personal.id, in: [personal, appB, appC, work])?.id == appB.id)
+    // Any multi-window app interleaved with another app behaves the same way.
+    #expect(Minimize.nextWindow(after: terminal1.id, in: [terminal1, appB, terminal2])?.id == appB.id)
     // Edge Personal -> Edge Work -> App B: Work really was directly behind Personal.
     #expect(Minimize.nextWindow(after: personal.id, in: [personal, work, appB]) == nil)
     // No second open window of Edge: macOS already hands focus to App B.
@@ -534,11 +538,33 @@ func nextWindowAfterMinimize() {
     // Minimizing an inactive window behind App C does not steal focus from App C.
     #expect(Minimize.nextWindow(after: personal.id, in: [appC, personal, appB, work]) == nil)
 
-    // Ordering drops minimized windows and ignores unknown window server ids.
+    // Ordering drops minimized windows, ignores unknown window server ids, and tolerates duplicates.
     let hiddenWork = browserWindow(30, "Work Profile", minimized: true)
-    let ordered = Minimize.ordered([work, appB, personal], by: [999, personal.id, 888, appB.id, work.id])
+    let ordered = Minimize.ordered([work, appB, personal, personal], by: [999, personal.id, 888, appB.id, work.id])
     #expect(ordered.map(\.id) == [personal.id, appB.id, work.id])
     let withHidden = Minimize.ordered([hiddenWork, appB, personal], by: [personal.id, appB.id, hiddenWork.id])
     #expect(withHidden.map(\.id) == [personal.id, appB.id])
     #expect(Minimize.nextWindow(after: personal.id, in: withHidden) == nil)
+
+    // Detecting when another window of the minimized process still landed ahead of App B.
+    #expect(Minimize.obscured(appB.id, by: personal.pid, in: [work, appB]))
+    #expect(!Minimize.obscured(appB.id, by: personal.pid, in: [appB, work]))
+    #expect(!Minimize.obscured(appB.id, by: personal.pid, in: [appC, appB, work]))
+    #expect(!Minimize.obscured(appB.id, by: personal.pid, in: [work]))
+}
+
+@Test("Yellow minimize button hit-test keeps clear of red and green buttons and yields to floating windows")
+func minimizeButtonHitTest() {
+    // Standard macOS traffic lights: 12x12 pt with 8 pt gaps (red at 20, yellow at 40, green at 60).
+    let yellow = CGRect(x: 40, y: 14, width: 12, height: 12)
+    #expect(Minimize.hitsButton(yellow, at: CGPoint(x: 46, y: 20)))
+    #expect(Minimize.hitsButton(yellow, at: CGPoint(x: 38, y: 12)))
+    #expect(Minimize.hitsButton(yellow, at: CGPoint(x: 53.5, y: 27.5)))
+    // Red (x 20..32) and green (x 60..72) buttons must never match yellow.
+    #expect(!Minimize.hitsButton(yellow, at: CGPoint(x: 32, y: 20)))
+    #expect(!Minimize.hitsButton(yellow, at: CGPoint(x: 60, y: 20)))
+    // A floating window over the button suppresses intercepting clicks there.
+    #expect(Minimize.isButtonCovered(yellow, by: [CGRect(x: 0, y: 0, width: 200, height: 150)]))
+    #expect(!Minimize.isButtonCovered(yellow, by: [CGRect(x: 400, y: 400, width: 200, height: 150)]))
+    #expect(!Minimize.isButtonCovered(yellow, by: []))
 }

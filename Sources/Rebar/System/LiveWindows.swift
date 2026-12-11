@@ -69,15 +69,40 @@ final class LiveWindows: WindowActing {
     /// Windows Rebar is minimizing now or already handed off after minimizing.
     private var minimizingIDs: Set<UInt32> = []
     private var handledMinimized: Set<UInt32> = []
+    /// The front window's yellow minimize button when another window of its
+    /// process sits below a different app's window.
+    private struct MinimizeTarget {
+        let window: WindowInfo
+        let buttonFrame: CGRect
+    }
+    /// Expected front window right after a minimize, to catch any app that
+    /// still orders another of its windows visually above the active target.
+    private struct ExpectedFront {
+        let minimizedID: CGWindowID
+        let minimizedPID: pid_t
+        let target: WindowInfo
+        let until: Date
+    }
+    private var minimizeTarget: MinimizeTarget?
+    private var tappedMinimize: MinimizeTarget?
+    private var expectedFront: ExpectedFront?
+    private var minimizeTap: CFMachPort?
+    private var tapSource: CFRunLoopSource?
 
     init(model: TaskbarModel) {
         self.model = model
+    }
+
+    isolated deinit {
+        if let tap = minimizeTap { CGEvent.tapEnable(tap: tap, enable: false) }
+        if let source = tapSource { CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes) }
     }
 
     func start() {
         AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 1.0)
         WindowEvents.handler = { [weak self] _ in self?.scheduleScan() }
         WindowEvents.miniaturized = { [weak self] box in self?.windowMiniaturized(box) }
+        ensureMinimizeTap()
         let center = NSWorkspace.shared.notificationCenter
         let names: [NSNotification.Name] = [
             NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification,
@@ -92,6 +117,11 @@ final class LiveWindows: WindowActing {
                     if name == NSWorkspace.activeSpaceDidChangeNotification {
                         self?.memory.forgetAll()
                         self?.lastStack = []
+                        self?.minimizeTarget = nil
+                        self?.tappedMinimize = nil
+                        self?.expectedFront = nil
+                    } else if name == NSWorkspace.didActivateApplicationNotification {
+                        self?.tappedMinimize = nil
                     }
                     self?.scheduleScan()
                 }
@@ -182,6 +212,7 @@ final class LiveWindows: WindowActing {
             done?()
             return
         }
+        ensureMinimizeTap()
         let own = ProcessInfo.processInfo.processIdentifier
         let active = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
         // Every app's windows can cover a display, even an app with no bundle id, so `pids` has them all.
@@ -190,7 +221,7 @@ final class LiveWindows: WindowActing {
             Task { @MainActor in
                 self?.model.apply(windows: windows, active: active)
                 self?.model.cover(with: shown, menuBarHides: Self.menuBarHides)
-                self?.checkMinimized(windows: windows, order: order)
+                self?.checkMinimized(windows: windows, floating: floating, order: order)
                 self?.takePictures(windows, active: active)
                 self?.keepClear(windows + floating)
                 self?.quitWindowless(apps, windows)
@@ -240,25 +271,99 @@ final class LiveWindows: WindowActing {
             Task { @MainActor in self?.model.ownActions?.focus(target) }
         }, fallbackActivate: { pid in
             Task { @MainActor in NSRunningApplication(processIdentifier: pid)?.activate() }
-        }) { [weak self] minimized in
+        }) { [weak self] minimized, target in
             Task { @MainActor in
-                self?.minimizingIDs.remove(window.id)
-                if minimized { self?.handledMinimized.insert(window.id) }
-                self?.scheduleScan()
+                guard let self else { return }
+                self.minimizingIDs.remove(window.id)
+                if minimized {
+                    self.handledMinimized.insert(window.id)
+                    if let target {
+                        self.expectedFront = ExpectedFront(minimizedID: window.id, minimizedPID: window.pid,
+                                                           target: target, until: Date().addingTimeInterval(1.5))
+                    }
+                }
+                self.scheduleScan()
             }
         }
     }
 
-    /// When a window is minimized from its own title bar or Command-M, macOS
-    /// keeps a multi-window app active and raises another of its windows over
-    /// the window directly behind the minimized one. Put that window back in front.
-    private func windowMiniaturized(_ box: ElementBox) {
-        scanner.identify(box) { [weak self] id, pid in
-            Task { @MainActor in self?.afterMinimize(id: id, pid: pid) }
+    /// Intercepts clicks on the front window's yellow minimize button only when
+    /// another window of the same process sits behind a different app, so Rebar
+    /// can deactivate the minimizing app *before* `miniaturize:` starts.
+    /// Needs only Accessibility (already required by Rebar).
+    private func ensureMinimizeTap() {
+        guard !Store.isOverridden, minimizeTap == nil, AXIsProcessTrusted() else { return }
+        let mask = (1 << CGEventType.leftMouseDown.rawValue) | (1 << CGEventType.leftMouseUp.rawValue)
+        let info = Unmanaged.passUnretained(self).toOpaque()
+        guard let tap = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap,
+                                          options: .defaultTap, eventsOfInterest: CGEventMask(mask),
+                                          callback: { _, type, event, userInfo in
+            guard let userInfo else { return Unmanaged.passUnretained(event) }
+            let live = Unmanaged<LiveWindows>.fromOpaque(userInfo).takeUnretainedValue()
+            let swallow = MainActor.assumeIsolated { live.handleTap(type: type, event: event) }
+            return swallow ? nil : Unmanaged.passUnretained(event)
+        }, userInfo: info) else { return }
+        let source = CFMachPortCreateRunLoopSource(nil, tap, 0)
+        CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
+        CGEvent.tapEnable(tap: tap, enable: true)
+        minimizeTap = tap
+        tapSource = source
+    }
+
+    private func handleTap(type: CGEventType, event: CGEvent) -> Bool {
+        if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+            if let tap = minimizeTap { CGEvent.tapEnable(tap: tap, enable: true) }
+            tappedMinimize = nil
+            return false
+        }
+        switch type {
+        case .leftMouseDown:
+            guard let target = minimizeTarget,
+                  lastStack.first?.id == target.window.id,
+                  NSWorkspace.shared.frontmostApplication?.processIdentifier == target.window.pid,
+                  !Self.isOverOwnWindow(NSEvent.mouseLocation),
+                  Minimize.hitsButton(target.buttonFrame, at: event.location) else {
+                tappedMinimize = nil
+                return false
+            }
+            tappedMinimize = target
+            return true
+        case .leftMouseUp:
+            guard let target = tappedMinimize else { return false }
+            tappedMinimize = nil
+            if lastStack.first?.id == target.window.id,
+               Minimize.hitsButton(target.buttonFrame, at: event.location) {
+                let window = target.window
+                Task { @MainActor [weak self] in self?.minimize(window) }
+            }
+            return true
+        default:
+            return false
         }
     }
 
-    private func afterMinimize(id: CGWindowID, pid: pid_t) {
+    private static func isOverOwnWindow(_ point: CGPoint) -> Bool {
+        NSApp.windows.contains { $0.isVisible && $0.frame.contains(point) }
+    }
+
+    /// Fallback for Command-M or menu-bar Minimize, and a z-order check in case
+    /// an app still ordered another window above the target after minimizing.
+    private func windowMiniaturized(_ box: ElementBox) {
+        scanner.identify(box) { [weak self] id, pid in
+            let order = WindowScanner.windowOrder()
+            Task { @MainActor in self?.afterMinimize(id: id, pid: pid, order: order) }
+        }
+    }
+
+    private func afterMinimize(id: CGWindowID, pid: pid_t, order: [CGWindowID]) {
+        if let expected = expectedFront, expected.minimizedID == id, Date() < expected.until {
+            expectedFront = nil
+            let live = Minimize.ordered(lastWindows + model.ownWindows, by: order)
+            if Minimize.obscured(expected.target.id, by: expected.minimizedPID, in: live) {
+                focusQuietly(expected.target)
+            }
+            return
+        }
         guard !minimizingIDs.contains(id), !handledMinimized.contains(id),
               NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
               let next = Minimize.nextWindow(after: id, in: lastStack) else { return }
@@ -266,9 +371,10 @@ final class LiveWindows: WindowActing {
         focusQuietly(next)
     }
 
-    /// Updates the front-to-back window stack and catches a minimize if a scan
-    /// beat the Accessibility notification (or the app did not post one).
-    private func checkMinimized(windows: [WindowInfo], order: [CGWindowID]) {
+    /// Updates the front-to-back window stack, caches the front window's
+    /// minimize button when an interleaved app sits behind it, and catches a
+    /// minimize if a scan beat the Accessibility notification.
+    private func checkMinimized(windows: [WindowInfo], floating: [WindowInfo], order: [CGWindowID]) {
         let all = windows + model.ownWindows
         let stack = Minimize.ordered(all, by: order)
         let previous = lastStack
@@ -276,6 +382,16 @@ final class LiveWindows: WindowActing {
         lastStack = stack
         let minimizedIDs = Set(all.filter(\.isMinimized).map(\.id))
         handledMinimized.formIntersection(minimizedIDs.union(minimizingIDs))
+        if let expected = expectedFront {
+            if Date() >= expected.until {
+                expectedFront = nil
+            } else if minimizedIDs.contains(expected.minimizedID) {
+                expectedFront = nil
+                if Minimize.obscured(expected.target.id, by: expected.minimizedPID, in: stack) {
+                    focusQuietly(expected.target)
+                }
+            }
+        }
         if let front = previous.first,
            minimizedIDs.contains(front.id),
            !minimizingIDs.contains(front.id),
@@ -285,6 +401,21 @@ final class LiveWindows: WindowActing {
            stack.contains(where: { $0.id == next.id }) {
             handledMinimized.insert(front.id)
             focusQuietly(next)
+        }
+        if let front = stack.first, Minimize.nextWindow(after: front.id, in: stack) != nil {
+            let floatingFrames = floating.map(\.frame)
+            scanner.minimizeButtonFrame(of: front.id) { [weak self] frame in
+                Task { @MainActor in
+                    guard let self, self.lastStack.first?.id == front.id else { return }
+                    if let frame, !Minimize.isButtonCovered(frame, by: floatingFrames) {
+                        self.minimizeTarget = MinimizeTarget(window: front, buttonFrame: frame)
+                    } else {
+                        self.minimizeTarget = nil
+                    }
+                }
+            }
+        } else {
+            minimizeTarget = nil
         }
     }
 
