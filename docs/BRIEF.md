@@ -35,6 +35,11 @@ Sidebar (the Dock replacement in use today). The macOS Dock stays hidden.
    the main taskbar's right end, placed and removed by dragging from a
    drawer. First two: a clock with a calendar and events, and a media
    player for Music and Spotify.
+6. **Switch windows with a keyboard shortcut (added after version one).**
+   A Windows 11-style window switcher replacing standalone AltTab: quick-tap
+   a custom shortcut (Option-Tab by default) to jump to the previous window
+   without flashing a panel, or hold to cycle live thumbnails of open and
+   minimized windows on the current Space across all displays.
 
 ## Data
 - PinnedApp: bundle id, position.
@@ -52,7 +57,7 @@ The bar reserves its strip: always visible, and windows zoomed or dragged
 under it get nudged up so nothing sits behind it.
 
 ## System hooks
-- Accessibility: read, focus, minimize, close, and move other apps' windows.
+- Accessibility: read, focus, minimize, close, and move other apps' windows, and intercept the window switcher's global hold-to-show shortcut via a keyboard event tap.
 - Screen Recording: live window thumbnails.
 - Login item: starts with the Mac.
 - Calendar access: events in the clock's calendar (widgets).

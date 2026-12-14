@@ -7,6 +7,7 @@ extension SelfTest {
     /// a hover picker waits while a menu is open.
     static func testOverlays(_ rig: Rig) async {
         let model = rig.model, widgets = rig.widgets, taskbar = rig.taskbar, controller = rig.start, menus = rig.menus
+        let switcher = rig.switcher.switcher
         guard let bar = taskbar.mainPanel?.frame else {
             check("the main taskbar exists for the overlay checks", false)
             return
@@ -21,18 +22,19 @@ extension SelfTest {
             check("an app icon with two windows exists for the overlay checks", false)
             return
         }
-        let names = ["the picker", "a menu", "a popup", "Start"]
+        let names = ["the picker", "a menu", "a popup", "Start", "the window switcher"]
         let isOpen: [() -> Bool] = [
-            { model.picker.open != nil }, { menus.isOpen }, { widgets.popup != nil }, { start.isOpen },
+            { model.picker.open != nil }, { menus.isOpen }, { widgets.popup != nil }, { start.isOpen }, { switcher.isOpen },
         ]
         let open: [() -> Void] = [
             { model.click(app) },
             { menus.open(.taskbar(main), centeredOn: bar.midX, above: bar) },
             { widgets.open(.widget("clock")) },
             { start.open(on: main) },
+            { switcher.showImmediately(selected: 1, on: main) },
         ]
         let closeAll = {
-            model.picker.close(); menus.close(); widgets.close(); start.close()
+            model.picker.close(); menus.close(); widgets.close(); start.close(); switcher.cancel()
         }
         for first in names.indices {
             for second in names.indices where second != first {
@@ -59,6 +61,16 @@ extension SelfTest {
             check("hovering an app icon with \(names[other]) open leaves only the picker", shown == ["the picker"], "\(shown)")
             model.picker.hover(app, on: main, false)
         }
+        // Hovering an app icon while the window switcher is open does not open the picker.
+        closeAll()
+        await pause()
+        switcher.showImmediately(selected: 1, on: main)
+        await pause()
+        model.picker.hover(app, on: main, true)
+        try? await Task.sleep(for: Win11.hoverDelay + .milliseconds(300))
+        check("hovering an app icon while the window switcher is open keeps the switcher open",
+              switcher.isOpen && model.picker.open == nil)
+        model.picker.hover(app, on: main, false)
         closeAll()
         await pause()
     }

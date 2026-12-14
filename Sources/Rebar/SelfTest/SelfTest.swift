@@ -12,6 +12,7 @@ enum SelfTest {
         let pins: PinStore
         let actions: RecordingActions
         let flyout: FlyoutController
+        let switcher: SwitcherController
         let taskbar: TaskbarController
         let menus: MenuController
         let widgets: WidgetStore
@@ -51,6 +52,7 @@ enum SelfTest {
             await testOwnWindows(rig)
             await testMenus(rig)
             await testOverlays(rig)
+            await testSwitcher(rig)
             testVersion()
             await testTransparency(rig)
             await testSettings(rig)

@@ -159,6 +159,26 @@ enum Win11 {
     static let flyoutOut: TimeInterval = 0.1
     static let closeHover = Color(red: 0.77, green: 0.17, blue: 0.11)
 
+    // Window switcher (Alt+Tab). Does not follow the Size setting.
+    static let switcherPad: CGFloat = 16
+    static let switcherGap: CGFloat = 8
+    static let switcherRadius: CGFloat = 12
+    static let switcherCardRadius: CGFloat = 8
+    static let switcherCardWidth: CGFloat = 240
+    static let switcherCardMinWidth: CGFloat = 168
+    static let switcherCardPad: CGFloat = 8
+    static let switcherCardHeader: CGFloat = 24
+    static let switcherThumbHeight: CGFloat = 144
+    static let switcherCardHeight: CGFloat = 2 * switcherCardPad + switcherCardHeader + switcherCardPad + switcherThumbHeight
+    static let switcherSelectionBorder: CGFloat = 2
+    static let switcherMaxWidthFraction: CGFloat = 0.84
+    static let switcherMaxHeightFraction: CGFloat = 0.76
+    static let switcherDelay = Duration.milliseconds(120)
+    static let switcherFade: TimeInterval = 0.12
+    static let switcherMark: CGFloat = 10
+    static let switcherMarkFont = Font.system(size: 6, weight: .semibold)
+    static let switcherMinimizedFont = Font.system(size: 10, weight: .medium)
+
     // Start. Its panel does not follow the Size setting; the Start button does.
     /// The Windows logo on the Start button: four squares with a gap between them.
     static var startLogo: CGFloat { 22 * scale }

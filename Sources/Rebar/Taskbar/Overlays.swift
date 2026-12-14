@@ -4,7 +4,7 @@
 /// knows how to ask whether it is open and how to close it.
 final class Overlays {
     enum Kind: CaseIterable {
-        case picker, menu, popup, start
+        case picker, menu, popup, start, switcher
     }
 
     private var entries: [Kind: (isOpen: () -> Bool, close: () -> Void)] = [:]
@@ -21,7 +21,7 @@ final class Overlays {
 
     func isOpen(_ kind: Kind) -> Bool { entries[kind]?.isOpen() ?? false }
 
-    /// A hover picker waits while a menu is open: the pointer crossing app
-    /// icons on its way to a menu row must not take the menu away.
-    var allowsHoverPicker: Bool { !isOpen(.menu) }
+    /// A hover picker waits while a menu or the window switcher is open: the
+    /// pointer crossing app icons must not take them away.
+    var allowsHoverPicker: Bool { !isOpen(.menu) && !isOpen(.switcher) }
 }

@@ -25,7 +25,7 @@ buttons in Settings and Permissions use Mac title case.
 | Keep running list | Apps that are not quit when their last window closes | exception list, whitelist |
 | Permissions | The window that shows what Rebar may do and how to allow it | onboarding, setup |
 | Profile picture | The picture of a browser profile, shown on its profile mark instead of the letter when Taskbar settings asks for it | avatar, photo |
-| Taskbar settings | Rebar's Settings window ("Taskbar settings" in the menu). Its sidebar has one page per kind of setting: Taskbar, App Icons, Apps, Start, Widgets, System; the window title is the open page | preferences, options |
+| Taskbar settings | Rebar's Settings window ("Taskbar settings" in the menu). Its sidebar has one page per kind of setting: Taskbar, App Icons, Apps, Switcher, Start, Widgets, System; the window title is the open page | preferences, options |
 | Version | Which release and build of Rebar is running, shown as "Version 0.4.0 (123)" under "About Rebar" on the System page | build, release number |
 | Attention | An app icon flashing orange because its badge appeared or changed in the background | alert, notification |
 | Size | How large the taskbar and its app icons are, as a percentage of Windows 11's own size | scale, zoom |
@@ -55,6 +55,9 @@ buttons in Settings and Permissions use Mac title case.
 | All | The section of Start with every app on the Mac | all apps, applications, library |
 | Account button | The user's picture and name at the left of Start's bottom bar | profile, user menu |
 | Power button | The button at the right of Start's bottom bar: Sleep, Shut down, Restart | shutdown menu |
+| Window switcher | The centered panel of open and minimized windows opened with a keyboard shortcut, ordered from most recently used | AltTab, app switcher, task switcher, overlay |
+| Switcher shortcut | The modifier and key held to open the window switcher and cycle windows (Option-Tab by default) | hotkey, keybinding |
+| Show on | Which display the window switcher opens on: Display with pointer, Display with active window, or Main display | monitor, screen |
 
 ## Actions
 
@@ -74,3 +77,4 @@ buttons in Settings and Permissions use Mac title case.
 | Pin to Start | Add an app to Pinned in Start | add to Start |
 | Unpin from Start | Take an app out of Pinned in Start | remove from Start |
 | Sign out | Log out of the Mac account (Windows' name, as the menu shows it) | log out |
+| Switch | Pick a window in the window switcher and bring it to the front (restoring it when minimized) | jump, select |

@@ -14,6 +14,8 @@ enum PerfProbe {
     nonisolated static let windowsOnly = "windows"
     /// Sent along by `Rebar --perf menu`: time the menus only.
     nonisolated static let menuOnly = "menu"
+    /// Sent along by `Rebar --perf switcher`: time the window switcher only.
+    nonisolated static let switcherOnly = "switcher"
     /// How long the live part runs, so `top` can watch from outside.
     static let liveSeconds = 10.0
 
@@ -23,7 +25,8 @@ enum PerfProbe {
         try? FileManager.default.removeItem(atPath: path)
         let only = CommandLine.arguments.contains("start") ? startOnly
             : CommandLine.arguments.contains("windows") ? windowsOnly
-            : CommandLine.arguments.contains("menu") ? menuOnly : nil
+            : CommandLine.arguments.contains("menu") ? menuOnly
+            : CommandLine.arguments.contains("switcher") ? switcherOnly : nil
         DistributedNotificationCenter.default().postNotificationName(request, object: only, userInfo: nil, deliverImmediately: true)
         for _ in 0..<600 where !FileManager.default.fileExists(atPath: path) { Thread.sleep(forTimeInterval: 0.1) }
         guard let text = try? String(contentsOfFile: path, encoding: .utf8) else {
@@ -208,6 +211,28 @@ enum PerfProbe {
         }
         lines.append(String(format: "Jump list, %d windows, right-click to first frame: first %.0f ms (blocks %.0f), then %@",
                             busiest.windows.count, jump[0].frame, jump[0].block, describe(Array(jump.dropFirst()))))
+    }
+
+    /// `--perf switcher`: cold and warm open-to-first-frame timing for the window switcher.
+    static func measureSwitcher(_ controller: SwitcherController, model: TaskbarModel) async {
+        var lines: [String] = []
+        defer { WindowDump.writePrivate(lines.joined(separator: "\n"), to: path) }
+        let windows = model.switcherWindows
+        guard !windows.isEmpty else {
+            lines.append("No open windows to measure the window switcher")
+            return
+        }
+        controller.switcher.cancel()
+        var opens: [(frame: Double, block: Double)] = []
+        for _ in 0..<6 {
+            try? await Task.sleep(for: .milliseconds(250))
+            opens.append(await timed(until: { controller.panel.isVisible }) {
+                controller.switcher.showImmediately()
+            })
+            controller.switcher.cancel()
+        }
+        lines.append(String(format: "Window switcher, %d windows, open to first frame: first %.0f ms (blocks %.0f), then %@",
+                            windows.count, opens[0].frame, opens[0].block, describe(Array(opens.dropFirst()))))
     }
 
     /// Runs `action`, and gives how long until the first frame with `ready`

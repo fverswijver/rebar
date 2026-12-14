@@ -11,11 +11,13 @@ extension Snapshot {
              .barBadge, .barAttention, .barDrag,
              .barProfiles, .barProfilesLarge, .barProfilesBadge, .barProfilesPinned, .barProfilesPictures:
             return await prepareTaskbar(page, rig: rig, pinned: pinned, taskbar: taskbar)
-        case .settings, .settingsAppIcons, .settingsApps, .settingsStart, .settingsWidgets, .settingsSystem,
+        case .settings, .settingsAppIcons, .settingsApps, .settingsSwitcher, .settingsStart, .settingsWidgets, .settingsSystem,
              .permissions, .permissionsAllowed:
             return prepareWindows(page, rig: rig, taskbar: taskbar)
         case .flyoutOne, .flyoutMany, .flyoutNoPermission, .barSecondary, .flyoutSecondary:
             return prepareFlyoutAndDisplays(page, rig: rig, taskbar: taskbar)
+        case .switcherDefault, .switcherSolid, .switcherMica, .switcherProfiles, .switcherMany, .switcherNoPermission:
+            return prepareSwitcher(page, rig: rig, taskbar: taskbar)
         case .barWidgets, .barWidgetsIdle, .barWidgetsHidden, .barWidgetsNoAccess,
              .barWidgetsCrowded, .barWidgetsLarge, .barArranging, .barArrangingPlaced,
              .widgetDrawer, .calendarPopup, .calendarNoAccess, .mediaPopup, .mediaPopupSeeking:
@@ -105,11 +107,12 @@ extension Snapshot {
 
     private static func prepareWindows(_ page: Page, rig: Rig, taskbar: NSWindow) -> NSWindow {
         switch page {
-        case .settings, .settingsAppIcons, .settingsApps, .settingsStart, .settingsWidgets, .settingsSystem:
+        case .settings, .settingsAppIcons, .settingsApps, .settingsSwitcher, .settingsStart, .settingsWidgets, .settingsSystem:
             TaskbarSettings.shared.scale = TaskbarSettings.defaultSize
             TaskbarSettings.shared.settingsPage = switch page {
             case .settingsAppIcons: .appIcons
             case .settingsApps: .apps
+            case .settingsSwitcher: .switcher
             case .settingsStart: .start
             case .settingsWidgets: .widgets
             case .settingsSystem: .system
@@ -152,6 +155,32 @@ extension Snapshot {
         default:
             return taskbar
         }
+    }
+
+    private static func prepareSwitcher(_ page: Page, rig: Rig, taskbar: NSWindow) -> NSWindow {
+        let model = rig.model
+        rig.flyout.thumbnails.samples = page != .switcherNoPermission
+        switch page {
+        case .switcherProfiles:
+            model.apply(windows: SeedData.profileWindows, active: SeedData.edge)
+            rig.switcher.switcher.showImmediately(selected: 1, on: model.mainDisplay)
+        case .switcherMany:
+            let many = (0..<24).map { index in
+                let apps = ["com.apple.Safari", "com.apple.finder", "com.apple.mail", "com.apple.Terminal",
+                            "com.apple.Notes", "com.apple.iCal", "com.apple.Music", "com.apple.TextEdit"]
+                return WindowInfo(id: UInt32(2000 + index), pid: Int32(index + 1),
+                                  bundleID: apps[index % apps.count],
+                                  title: "Window \(index + 1)",
+                                  frame: CGRect(x: 80, y: 80, width: 900, height: 600),
+                                  isMinimized: index >= 21)
+            }
+            model.apply(windows: many, active: "com.apple.Safari")
+            rig.switcher.switcher.showImmediately(selected: 1, on: model.mainDisplay)
+        default:
+            model.apply(windows: SeedData.windows, active: SeedData.safari)
+            rig.switcher.switcher.showImmediately(selected: 1, on: model.mainDisplay)
+        }
+        return rig.switcher.panel
     }
 
     private static func prepareWidgets(_ page: Page, rig: Rig, taskbar: NSWindow) async -> NSWindow {

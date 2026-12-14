@@ -28,5 +28,10 @@ extension SelfTest {
               && !hasBlur(panel) && wallpaperPart(panel) == nil)
         check("each type's Strength is kept after a restart",
               TaskbarSettings.shared.transparency.strengths == [.mica: 0.9, .acrylic: 0.25], "\(TaskbarSettings.shared.transparency.strengths)")
+        check("window switcher shortcut, display, and enabled state survive a restart",
+              !TaskbarSettings.shared.switcherEnabled
+              && TaskbarSettings.shared.switcherShortcut == SwitcherShortcut(keyCode: 48, modifiers: .command)
+              && TaskbarSettings.shared.switcherDisplay == .activeWindow,
+              "\(TaskbarSettings.shared.switcherEnabled) \(TaskbarSettings.shared.switcherShortcut) \(TaskbarSettings.shared.switcherDisplay)")
     }
 }

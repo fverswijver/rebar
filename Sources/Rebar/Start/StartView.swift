@@ -84,34 +84,6 @@ struct StartView: View {
     }
 }
 
-/// Makes the scroll view around it show its scroll bar only while scrolling,
-/// as Windows 11 does, also when the Mac is set to always show scroll bars.
-private struct OverlayScroller: NSViewRepresentable {
-    func makeNSView(context: Context) -> Finder { Finder() }
-    func updateNSView(_ view: Finder, context: Context) { view.apply() }
-
-    final class Finder: NSView {
-        private var token: NSObjectProtocol?
-
-        override func viewDidMoveToWindow() {
-            super.viewDidMoveToWindow()
-            apply()
-            // The Mac puts its own style back when the setting changes.
-            if token == nil {
-                token = NotificationCenter.default.addObserver(forName: NSScroller.preferredScrollerStyleDidChangeNotification,
-                                                               object: nil, queue: .main) { [weak self] _ in
-                    MainActor.assumeIsolated { self?.apply() }
-                }
-            }
-        }
-
-        func apply() {
-            guard let scroll = enclosingScrollView, scroll.scrollerStyle != .overlay else { return }
-            scroll.scrollerStyle = .overlay
-        }
-    }
-}
-
 /// The bottom bar: the account at the left, the power button at the right.
 struct StartFooter: View {
     @Environment(StartModel.self) private var start

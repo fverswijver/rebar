@@ -15,6 +15,7 @@ enum Snapshot {
         let permissionsWindow: PermissionsWindow
         let settingsWindow: AuxWindow<SettingsView>
         let flyout: FlyoutController
+        let switcher: SwitcherController
         let widgets: WidgetStore
         let popups: WidgetPopups
         let start: StartController
@@ -50,6 +51,7 @@ enum Snapshot {
         case settings
         case settingsAppIcons = "settings-app-icons"
         case settingsApps = "settings-apps"
+        case settingsSwitcher = "settings-switcher"
         case settingsStart = "settings-start"
         case settingsWidgets = "settings-widgets"
         case settingsSystem = "settings-system"
@@ -67,6 +69,12 @@ enum Snapshot {
         case flyoutOne = "flyout-one"
         case flyoutMany = "flyout-many"
         case flyoutNoPermission = "flyout-no-permission"
+        case switcherDefault = "switcher-default"
+        case switcherSolid = "switcher-solid"
+        case switcherMica = "switcher-mica"
+        case switcherProfiles = "switcher-profiles"
+        case switcherMany = "switcher-many"
+        case switcherNoPermission = "switcher-no-permission"
         case barWidgets = "bar-widgets"
         case barWidgetsIdle = "bar-widgets-idle"
         case barWidgetsHidden = "bar-widgets-hidden"
@@ -112,11 +120,11 @@ enum Snapshot {
         case startPowerMenu = "start-power-menu"
 
         var isSolid: Bool {
-            [.barSolid, .startSolid, .barMenuSolid].contains(self)
+            [.barSolid, .startSolid, .barMenuSolid, .switcherSolid].contains(self)
         }
 
         var isMica: Bool {
-            [.barMica, .barMicaStrong, .startMica, .barMenuMica].contains(self)
+            [.barMica, .barMicaStrong, .startMica, .barMenuMica, .switcherMica].contains(self)
         }
 
         var isStrongTransparency: Bool {
@@ -169,6 +177,7 @@ enum Snapshot {
                     rig.settingsWindow.window?.close()
                     rig.media?.held = nil
                     rig.menus.close()
+                    rig.switcher.switcher.cancel()
                     backdrop.hide()
                 }
             }
@@ -190,6 +199,7 @@ enum Snapshot {
         let model = rig.model, widgets = rig.widgets, start = rig.start.start
         rig.flyout.thumbnails.samples = true
         model.picker.close()
+        rig.switcher.switcher.cancel()
         model.endDrag()
         model.canSeeWindows = true
         model.setBadges([:])
@@ -205,6 +215,9 @@ enum Snapshot {
         TaskbarSettings.shared.showStartButton = true
         TaskbarSettings.shared.useWindowsLogo = false
         TaskbarSettings.shared.showRecommended = true
+        TaskbarSettings.shared.switcherEnabled = true
+        TaskbarSettings.shared.switcherShortcut = .defaultShortcut
+        TaskbarSettings.shared.switcherDisplay = .pointer
         samples?.files = SampleStartSource.sampleFiles
         samples?.library = SampleStartSource.sampleApps
         samples?.needsFolderAccess = false
