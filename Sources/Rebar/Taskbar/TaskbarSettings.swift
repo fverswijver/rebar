@@ -1,9 +1,6 @@
 import AppKit
 import Observation
 import RebarKit
-import ServiceManagement
-import SwiftUI
-import UniformTypeIdentifiers
 
 /// Whether the taskbar is light, dark, or follows the Mac.
 enum BarAppearance: String, CaseIterable, Identifiable {
@@ -176,84 +173,5 @@ final class TaskbarSettings {
         profilePictures = defaults.bool(forKey: "profiles.pictures")
         settingsPage = SettingsPage(rawValue: defaults.string(forKey: "settings.page") ?? "") ?? .taskbar
         profileMarks = defaults.dictionary(forKey: "profiles.marks") as? [String: [String: Int]] ?? [:]
-    }
-}
-
-/// Hides the Dock while Rebar runs and puts its settings back after.
-enum DockHider {
-    private static let domain = "com.apple.dock" as CFString
-
-    /// Brings the Dock in line with the setting. Safe to call again and again.
-    static func sync() {
-        guard !Store.isOverridden else { return }
-        let settings = TaskbarSettings.shared
-        if settings.hideDock {
-            guard settings.savedDock == nil else { return }
-            var saved: [String: Any] = [:]
-            for key in ["autohide", "autohide-delay"] {
-                if let value = CFPreferencesCopyAppValue(key as CFString, domain) { saved[key] = value }
-            }
-            settings.savedDock = saved
-            CFPreferencesSetAppValue("autohide" as CFString, kCFBooleanTrue, domain)
-            // With a delay this long the Dock never slides in.
-            CFPreferencesSetAppValue("autohide-delay" as CFString, 1000 as CFNumber, domain)
-            restartDock()
-        } else {
-            restore()
-        }
-    }
-
-    /// Puts back what `sync` changed: on quit, when the setting is turned off,
-    /// and on the next launch after a crash.
-    static func restore() {
-        guard !Store.isOverridden, let saved = TaskbarSettings.shared.savedDock else { return }
-        for key in ["autohide", "autohide-delay"] {
-            CFPreferencesSetAppValue(key as CFString, saved[key] as CFPropertyList?, domain)
-        }
-        TaskbarSettings.shared.savedDock = nil
-        restartDock()
-    }
-
-    private static func restartDock() {
-        CFPreferencesAppSynchronize(domain)
-        let task = Process()
-        task.executableURL = URL(fileURLWithPath: "/usr/bin/killall")
-        task.arguments = ["Dock"]
-        try? task.run()
-    }
-}
-
-/// A resizable window around a SwiftUI view with a sidebar, for an app with no scenes of its own.
-final class AuxWindow<Content: View> {
-    /// Read when the window opens; SwiftUI's navigation title takes over after.
-    private let title: () -> String
-    private let content: () -> Content
-    private(set) var window: NSWindow?
-
-    /// The size the window opens at; it can be resized from there.
-    private let size: NSSize
-
-    init(title: @escaping @autoclosure () -> String, size: NSSize, @ViewBuilder content: @escaping () -> Content) {
-        self.title = title
-        self.size = size
-        self.content = content
-    }
-
-    func show() {
-        if window == nil {
-            let host = NSHostingController(rootView: content())
-            // The page title and the sidebar's toolbar come from SwiftUI.
-            host.sceneBridgingOptions = [.toolbars, .title]
-            host.sizingOptions = [.minSize]
-            let window = NSWindow(contentViewController: host)
-            window.title = title()
-            window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
-            window.toolbarStyle = .unified
-            window.isReleasedWhenClosed = false
-            window.setContentSize(size)
-            window.center()
-            self.window = window
-        }
-        window?.bringToFront()
     }
 }

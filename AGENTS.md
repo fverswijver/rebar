@@ -14,7 +14,7 @@ hosts SwiftUI views. Local SwiftData database, no server.
   - `System/` Accessibility: `WindowScanner` reads and controls other apps' windows on its own queue, `LiveWindows` keeps the model in step, `Permissions` is the Permissions window.
   - `UI/Tokens.swift` every Windows 11 size, color, and timing (`Win11`).
   - `UI/Transparency.swift` `SurfaceBackground`, the one background of the taskbar, Start, menus, the thumbnail picker, and widget popups: solid, or the chosen transparency type. A new type is a case of `TransparencyKind` (RebarKit), its tint in `TransparencyKind.tint` (drawn by `Win11.surfaceTint`, Strength included), and its view here. `UI/Wallpapers.swift` makes each display's blurred wallpaper for Mica, off the main thread: captured with every window left out when Screen Recording is allowed, else read from its file (`SeedData.wallpaper` in test runs); while Mica is in use it is made again when a display's wallpaper changes (`WallpaperWatch`).
-- `Sources/RebarKit/` rules with no SwiftUI or AppKit: which app icons show (`Taskbar`), what a click does (`Click`), how windows clear the taskbar (`Nudge`), when a full-screen window hides it (`Cover`), widget list, layout, calendar grid, and player rules (`Widgets`), transparency effects (`Transparency`), Start's pins, Recommended, and app categories (`Start`). Tests in `Tests/RebarKitTests/`.
+- `Sources/RebarKit/` rules with no SwiftUI or AppKit: which app icons show (`Taskbar`), what a click does (`Click`), window counting and quit-on-last-window timing (`Windows`), browser profiles (`Profiles`), how windows clear the taskbar (`Nudge`), when a full-screen window hides it (`Cover`), diagonal picker aim (`PickerAim`), widget list, layout, calendar grid, and player rules (`Widgets`), transparency effects (`Transparency`), Start's pins, Recommended, and app categories (`Start`). Tests in `Tests/RebarKitTests/`.
 - `Package.swift` a Swift package. There is no Xcode project.
 - `build.sh` builds, signs, and installs `/Applications/Rebar.app`. The version comes from `VERSION`, the build number from the commit count.
 - `install.sh` installs or updates the latest release for people without the source (`curl … | bash`): curl leaves no quarantine flag, so the unnotarized app opens without Open Anyway. The README, the release notes (`workflows/release.yml`), and the site's Install window show its one-line command.
@@ -28,7 +28,7 @@ hosts SwiftUI views. Local SwiftData database, no server.
 
 - Build and install: `./build.sh`. Add `--open` to restart the app with the new build. The build shows warnings; fix them.
 - Unit tests: `swift test --scratch-path ~/Library/Developer/Rebar/test-build`.
-- Self-test (the app's real functions on a /tmp store): `tools/selftest.sh`. Exit 0 when every check passes. Add a check for every story with logic in `SelfTest.swift`.
+- Self-test (the app's real functions on a /tmp store): `tools/selftest.sh`. Exit 0 when every check passes. Add a check for every story with logic in its area file under `Sources/Rebar/SelfTest/`.
 - After every UI change, take snapshots with sample data and look at them: `tools/snap.sh`.
   It writes `/tmp/Rebar-shots/<page>-light.png` and `-dark.png` for every case of `Snapshot.Page` (taskbar states and the Permissions window), then quits. `APP_SNAPSHOT_PAGES=bar-default,permissions tools/snap.sh` limits the pages.
   For a new state or window, add a case to `Snapshot.Page`.

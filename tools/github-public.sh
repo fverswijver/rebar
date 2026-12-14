@@ -7,9 +7,11 @@
 #
 # The rules are in .github/rulesets/:
 #   main-history.json  nobody can force push to main or delete it, the owner included
-#   main-review.json   a change to main needs a pull request, an approval from a code
-#                      owner (.github/CODEOWNERS: only you), and a green CI "build".
-#                      The repository admin (you) can still push and merge directly.
+#   main-review.json   a change to main needs a pull request, resolved review threads,
+#                      and a green CI "build". No approving review is required because
+#                      only the owner has write access to merge (and GitHub does not
+#                      allow self-approval). The repository admin can still push directly
+#                      for releases (tools/release.sh).
 # Actions never runs for an outside contributor's pull request until you approve it,
 # and its token can read but not write or approve pull requests.
 set -euo pipefail
@@ -40,9 +42,9 @@ gh api -X PUT "repos/$repo/actions/permissions/workflow" \
   -f default_workflow_permissions=read -F can_approve_pull_request_reviews=false > /dev/null
 echo "Actions: waits for your approval on outside pull requests; read-only token"
 
-# Only you should be able to approve. Anyone else with write access could too.
+# Only you should have write access to merge pull requests.
 others=$(gh api "repos/$repo/collaborators" --jq "[.[] | select(.login != \"${repo%%/*}\") | .login] | join(\", \")")
-[[ -z "$others" ]] || echo "warning: $others can also approve pull requests. Remove them under Settings > Collaborators."
+[[ -z "$others" ]] || echo "warning: $others also has collaborator access. Remove them under Settings > Collaborators."
 
 gh api -X PATCH "repos/$repo" --input - > /dev/null <<'JSON'
 { "security_and_analysis": {

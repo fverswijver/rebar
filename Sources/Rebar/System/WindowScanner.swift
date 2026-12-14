@@ -31,7 +31,7 @@ enum WindowEvents {
 /// element lives on one serial queue, off the main thread, and nothing else
 /// touches the stored properties.
 nonisolated final class WindowScanner: @unchecked Sendable {
-    private let queue = DispatchQueue(label: "com.verswfi.rebar.windows", qos: .userInitiated)
+    let queue = DispatchQueue(label: "com.verswfi.rebar.windows", qos: .userInitiated)
     private var elements: [CGWindowID: AXUIElement] = [:]
     private var observers: [pid_t: AXObserver] = [:]
     private var watched: Set<CGWindowID> = []
@@ -39,8 +39,8 @@ nonisolated final class WindowScanner: @unchecked Sendable {
     private var floatingIDs: Set<CGWindowID> = []
     private var bundleIDs: [URL: String] = [:]
     /// Each browser window's profile, read once, and how often it was tried.
-    private var profiles: [CGWindowID: String] = [:]
-    private var profileTries: [CGWindowID: Int] = [:]
+    var profiles: [CGWindowID: String] = [:]
+    var profileTries: [CGWindowID: Int] = [:]
     /// Cached regular apps and Dock pid, refreshed on launch/quit (and every 15 s as a safety net).
     private var cachedApps: [AppRef] = []
     private var cachedPids: Set<pid_t> = []
@@ -173,14 +173,8 @@ nonisolated final class WindowScanner: @unchecked Sendable {
                 let status = AXUIElementCopyAttributeValue(element, kAXWindowsAttribute as CFString, &raw)
                 let windows = raw as? [AXUIElement] ?? []
                 lines.append("\(app.bundleID)\tpid \(app.pid)\twindows \(windows.count)\tstatus \(status.rawValue)")
-                if BrowserProfiles.hasProfiles(app.bundleID), let bar: AXUIElement = child(element, kAXMenuBarAttribute) {
-                    for menu: AXUIElement in value(bar, kAXChildrenAttribute) ?? [] {
-                        let title: String = value(menu, kAXTitleAttribute) ?? ""
-                        let list = (value(menu, kAXChildrenAttribute) as [AXUIElement]?)?.first
-                        let items: [String] = (list.flatMap { value($0, kAXChildrenAttribute) as [AXUIElement]? } ?? [])
-                            .map { value($0, kAXTitleAttribute) ?? "" }
-                        lines.append("\tmenu\t\(title)\t\(items.count) items" + (items.count <= 12 ? ": " + items.joined(separator: " | ") : ""))
-                    }
+                if BrowserProfiles.hasProfiles(app.bundleID) {
+                    lines += describeProfileMenus(of: element)
                 }
                 if status == .apiDisabled {
                     var onScreen: [[String: Any]]?
@@ -199,9 +193,7 @@ nonisolated final class WindowScanner: @unchecked Sendable {
                     let canSize = AXUIElementIsAttributeSettable(window, kAXSizeAttribute as CFString, &settable) == .success && settable.boolValue
                     lines.append("\t\(role)\t\(subrole)\tid \(id) (\(got.rawValue))\tminimized \(minimized.map(String.init) ?? "none")\t\(Int(size.width))x\(Int(size.height))\(canSize ? "" : "\tfixed size")")
                     if BrowserProfiles.hasProfiles(app.bundleID), subrole == WindowRule.standard {
-                        let buttons = toolbarButtons(window)
-                        lines.append("\t\tprofile\t" + (buttons.flatMap(BrowserProfiles.profile(in:)) ?? "none"))
-                        lines.append("\t\ttoolbar\t" + (buttons.map(Self.describe) ?? "none found"))
+                        lines += describeProfile(of: window)
                     }
                 }
             }
@@ -406,57 +398,48 @@ nonisolated final class WindowScanner: @unchecked Sendable {
     /// focused one: a browser opens the new window in its profile.
     func newWindow(pid: pid_t, once focused: CGWindowID? = nil, completion: @escaping @Sendable (Bool) -> Void) {
         queue.async { [self] in
-            let app = AXUIElementCreateApplication(pid)
-            AXUIElementSetMessagingTimeout(app, 0.5)
-            if let focused {
-                for _ in 0..<10 {
-                    var id: CGWindowID = 0
-                    if let window: AXUIElement = element(app, kAXFocusedWindowAttribute),
-                       _AXUIElementGetWindow(window, &id) == .success, id == focused { break }
-                    Thread.sleep(forTimeInterval: 0.05)
-                }
+            guard let focused else { return completion(pressNewWindow(pid: pid)) }
+            waitForFocus(focused, pid: pid, tries: 10) { [self] in
+                completion(pressNewWindow(pid: pid))
             }
-            var raw: CFTypeRef?
-            guard AXUIElementCopyAttributeValue(app, kAXMenuBarAttribute as CFString, &raw) == .success,
-                  let raw, CFGetTypeID(raw) == AXUIElementGetTypeID(),
-                  let menus: [AXUIElement] = value(raw as! AXUIElement, kAXChildrenAttribute) else { return completion(false) }
-            // The first menu is the Apple menu.
-            for menu in menus.dropFirst() {
-                guard let lists: [AXUIElement] = value(menu, kAXChildrenAttribute), let list = lists.first,
-                      let items: [AXUIElement] = value(list, kAXChildrenAttribute) else { continue }
-                for item in items {
-                    guard let key: String = value(item, kAXMenuItemCmdCharAttribute), key == "N",
-                          let modifiers: Int = value(item, kAXMenuItemCmdModifiersAttribute), modifiers == 0,
-                          value(item, kAXEnabledAttribute) ?? true else { continue }
-                    return completion(AXUIElementPerformAction(item, kAXPressAction as CFString) == .success)
-                }
-            }
-            completion(false)
         }
     }
 
-    /// Chooses a browser profile in the browser's menu bar, which opens or
-    /// brings forward a window in it. Tries `tries` times, a quarter of a
-    /// second apart, while a starting browser builds its menus.
-    func chooseProfile(pid: pid_t, label: String, labels: [String], tries: Int,
-                       completion: @escaping @Sendable (Bool) -> Void) {
-        queue.async { [self] in
-            let app = AXUIElementCreateApplication(pid)
-            AXUIElementSetMessagingTimeout(app, 0.5)
-            let menus: [[AXUIElement]] = (child(app, kAXMenuBarAttribute).flatMap { value($0, kAXChildrenAttribute) as [AXUIElement]? } ?? [])
-                .map { menu in
-                    let list = (value(menu, kAXChildrenAttribute) as [AXUIElement]?)?.first
-                    return list.flatMap { value($0, kAXChildrenAttribute) as [AXUIElement]? } ?? []
-                }
-            let titles = menus.map { $0.map { value($0, kAXTitleAttribute) ?? "" } }
-            if let found = BrowserProfiles.menuItem(for: label, labels: labels, menus: titles) {
-                return completion(AXUIElementPerformAction(menus[found.menu][found.item], kAXPressAction as CFString) == .success)
-            }
-            guard tries > 1 else { return completion(false) }
-            queue.asyncAfter(deadline: .now() + 0.25) { [self] in
-                chooseProfile(pid: pid, label: label, labels: labels, tries: tries - 1, completion: completion)
+    /// Waits up to `tries` × 50 ms on `queue` without blocking it until
+    /// `focused` is `pid`'s focused window, then runs `action`.
+    private func waitForFocus(_ focused: CGWindowID, pid: pid_t, tries: Int,
+                              then action: @escaping @Sendable () -> Void) {
+        let app = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(app, 0.5)
+        var id: CGWindowID = 0
+        if let window: AXUIElement = element(app, kAXFocusedWindowAttribute),
+           _AXUIElementGetWindow(window, &id) == .success, id == focused {
+            return action()
+        }
+        guard tries > 1 else { return action() }
+        queue.asyncAfter(deadline: .now() + 0.05) { [self] in
+            waitForFocus(focused, pid: pid, tries: tries - 1, then: action)
+        }
+    }
+
+    /// Presses the app's Command-N menu item, if present and enabled. Runs on `queue`.
+    private func pressNewWindow(pid: pid_t) -> Bool {
+        let app = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(app, 0.5)
+        guard let bar = element(app, kAXMenuBarAttribute),
+              let menus: [AXUIElement] = value(bar, kAXChildrenAttribute) else { return false }
+        // The first menu is the Apple menu.
+        for menu in menus.dropFirst() {
+            guard let lists: [AXUIElement] = value(menu, kAXChildrenAttribute), let list = lists.first,
+                  let items: [AXUIElement] = value(list, kAXChildrenAttribute) else { continue }
+            for item in items {
+                guard let key: String = value(item, kAXMenuItemCmdCharAttribute), key == "N",
+                      let modifiers: Int = value(item, kAXMenuItemCmdModifiersAttribute), modifiers == 0,
+                      value(item, kAXEnabledAttribute) ?? true else { continue }
+                return AXUIElementPerformAction(item, kAXPressAction as CFString) == .success
             }
         }
+        return false
     }
 
     /// Shrinks a window to `shrunk`. If the app refuses and the window still
@@ -535,87 +518,6 @@ nonisolated final class WindowScanner: @unchecked Sendable {
 
     // MARK: - Queue only
 
-    /// The window's browser profile: read from its toolbar until found, a
-    /// few scans at most, then kept until the window closes.
-    private func profile(of window: AXUIElement, id: CGWindowID) -> String? {
-        if let known = profiles[id] { return known }
-        let tries = profileTries[id, default: 0]
-        guard BrowserProfiles.shouldRead(known: false, tries: tries) else { return nil }
-        profileTries[id] = tries + 1
-        let found = toolbarButtons(window).flatMap(BrowserProfiles.profile(in:))
-        profiles[id] = found
-        return found
-    }
-
-    /// One line for `--windows`: each button's label, role, and view classes.
-    private static func describe(_ buttons: [ToolbarButton]) -> String {
-        buttons.map { button in
-            let label = button.label.replacingOccurrences(of: "\n", with: " ")
-            return "[\(label) {\(([button.role] + button.classes).joined(separator: " "))}]"
-        }.joined(separator: " · ")
-    }
-
-    /// The buttons of a browser window's toolbars, nil when it has none.
-    /// Never reads tabs, page content, or the address field's value: only
-    /// the labels and view classes of buttons.
-    /// The browser's front window and where it shows its profile picture, in
-    /// the window's own points (origin at its top left). Nil when the browser
-    /// has no focused window or the window has no profile button.
-    func frontProfilePicture(pid: pid_t, completion: @escaping @Sendable ((window: CGWindowID, rect: CGRect)?) -> Void) {
-        queue.async { [self] in
-            let app = AXUIElementCreateApplication(pid)
-            AXUIElementSetMessagingTimeout(app, 0.5)
-            var id: CGWindowID = 0
-            guard let window: AXUIElement = element(app, kAXFocusedWindowAttribute),
-                  _AXUIElementGetWindow(window, &id) == .success, id != 0,
-                  let windowFrame = frame(window) else { return completion(nil) }
-            var visited = 0
-            func find(_ element: AXUIElement, depth: Int) -> AXUIElement? {
-                visited += 1
-                guard depth < 14, visited < 600 else { return nil }
-                if BrowserProfiles.isProfileButton(classes: value(element, "AXDOMClassList") ?? []) { return element }
-                let role: String = value(element, kAXRoleAttribute) ?? ""
-                if role == "AXWebArea" || role == kAXTabGroupRole { return nil }
-                for child: AXUIElement in value(element, kAXChildrenAttribute) ?? [] {
-                    if let found = find(child, depth: depth + 1) { return found }
-                }
-                return nil
-            }
-            guard let button = find(window, depth: 0), let buttonFrame = frame(button) else { return completion(nil) }
-            let local = buttonFrame.offsetBy(dx: -windowFrame.minX, dy: -windowFrame.minY)
-            completion((id, BrowserProfiles.pictureRect(in: local)))
-        }
-    }
-
-    private func toolbarButtons(_ window: AXUIElement) -> [ToolbarButton]? {
-        var toolbars: [AXUIElement] = []
-        var visited = 0
-        func find(_ element: AXUIElement, depth: Int) {
-            visited += 1
-            guard depth < 12, visited < 400 else { return }
-            let role: String = value(element, kAXRoleAttribute) ?? ""
-            if role == kAXToolbarRole { return toolbars.append(element) }
-            if role == "AXWebArea" || role == kAXTabGroupRole { return }
-            for child: AXUIElement in value(element, kAXChildrenAttribute) ?? [] { find(child, depth: depth + 1) }
-        }
-        find(window, depth: 0)
-        guard !toolbars.isEmpty else { return nil }
-        var buttons: [ToolbarButton] = []
-        func collect(_ element: AXUIElement, depth: Int) {
-            guard depth < 8 else { return }
-            let role: String = value(element, kAXRoleAttribute) ?? ""
-            if role == "AXWebArea" || role == kAXTextFieldRole || role == kAXTabGroupRole { return }
-            if [kAXButtonRole, kAXPopUpButtonRole, kAXMenuButtonRole].contains(role) {
-                let label = [kAXDescriptionAttribute, kAXTitleAttribute]
-                    .compactMap { value(element, $0) as String? }.first { !$0.isEmpty } ?? ""
-                buttons.append(ToolbarButton(role: role, classes: value(element, "AXDOMClassList") ?? [], label: label))
-            }
-            for child: AXUIElement in value(element, kAXChildrenAttribute) ?? [] { collect(child, depth: depth + 1) }
-        }
-        for toolbar in toolbars { collect(toolbar, depth: 0) }
-        return buttons
-    }
-
     private func observe(_ pid: pid_t, _ app: AXUIElement) -> AXObserver? {
         if let observer = observers[pid] { return observer }
         var created: AXObserver?
@@ -636,22 +538,22 @@ nonisolated final class WindowScanner: @unchecked Sendable {
         return observer
     }
 
-    private func child(_ parent: AXUIElement, _ attribute: String) -> AXUIElement? { element(parent, attribute) }
+    func child(_ parent: AXUIElement, _ attribute: String) -> AXUIElement? { element(parent, attribute) }
 
-    private func element(_ parent: AXUIElement, _ attribute: String) -> AXUIElement? {
+    func element(_ parent: AXUIElement, _ attribute: String) -> AXUIElement? {
         var raw: CFTypeRef?
         guard AXUIElementCopyAttributeValue(parent, attribute as CFString, &raw) == .success,
               let raw, CFGetTypeID(raw) == AXUIElementGetTypeID() else { return nil }
         return (raw as! AXUIElement)
     }
 
-    private func value<T>(_ element: AXUIElement, _ attribute: String) -> T? {
+    func value<T>(_ element: AXUIElement, _ attribute: String) -> T? {
         var raw: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, attribute as CFString, &raw) == .success else { return nil }
         return raw as? T
     }
 
-    private func frame(_ window: AXUIElement) -> CGRect? {
+    func frame(_ window: AXUIElement) -> CGRect? {
         var position: CFTypeRef?
         var size: CFTypeRef?
         guard AXUIElementCopyAttributeValue(window, kAXPositionAttribute as CFString, &position) == .success,
