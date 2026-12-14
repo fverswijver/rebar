@@ -104,6 +104,7 @@
     view: 'Category', openCat: null,
     widgets: ['media', 'clock'],
     quitOnLast: true,
+    switcherEnabled: true,
     scale: 1, iconPx: 32, iconGap: 4, iconLift: 2,
     appearance: 'system',
     playing: false, track: 0, progress: 0,
@@ -537,14 +538,105 @@
 
   document.addEventListener('pointerdown', (e) => {
     const t = e.target;
+    if (sw.el && !sw.el.contains(t)) cancelSwitcher();
     if (menuEl && !menuEl.contains(t)) closeMenu();
     if (popup && !popup.el.contains(t) && !(popup.anchor && popup.anchor.contains(t)) && !t.closest('#menu')) closePopup();
     if (fly.el && fly.sticky && !fly.el.contains(t) && !t.closest('.cell')) hideFlyout();
   }, true);
   document.addEventListener('keydown', (e) => {
+    if (S.switcherEnabled && e.altKey && e.key === 'Tab') {
+      e.preventDefault();
+      triggerSwitcher(e.shiftKey, false);
+      return;
+    }
+    if (sw.active) {
+      if (e.key === 'Escape') { e.preventDefault(); cancelSwitcher(); return; }
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); commitSwitcher(); return; }
+      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); stepSwitcher(1); return; }
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); stepSwitcher(-1); return; }
+    }
     if (e.key !== 'Escape') return;
     if (menuEl) closeMenu(); else if (popup) closePopup(); else hideFlyout();
   });
+  document.addEventListener('keyup', (e) => {
+    if (sw.active && !sw.sticky && e.key === 'Alt') commitSwitcher();
+  });
+
+  // ---------- Window switcher (Option-Tab / Alt-Tab) ----------
+
+  const sw = { active: false, sticky: false, list: [], sel: 0, el: null, timer: null };
+
+  function switcherWindows() {
+    const ordered = [...S.z].reverse().map(winById).filter(Boolean);
+    return [...ordered.filter((w) => !w.min), ...ordered.filter((w) => w.min)];
+  }
+
+  function triggerSwitcher(reverse, sticky) {
+    if (!sw.active) {
+      const list = switcherWindows();
+      if (!list.length) return;
+      closeMenu(); closePopup(); hideFlyout();
+      sw.active = true; sw.sticky = sticky; sw.list = list;
+      const hasActive = !!activeWin();
+      sw.sel = list.length === 1 ? 0 : (reverse ? list.length - 1 : (hasActive ? 1 : 0));
+      clearTimeout(sw.timer);
+      if (sticky) { showSwitcher(); }
+      else { sw.timer = setTimeout(showSwitcher, 120); }
+      return;
+    }
+    stepSwitcher(reverse ? -1 : 1);
+  }
+
+  function stepSwitcher(delta) {
+    if (!sw.active || !sw.list.length) return;
+    sw.sel = (sw.sel + delta + sw.list.length) % sw.list.length;
+    if (sw.el) renderSwitcher();
+  }
+
+  function showSwitcher() {
+    if (!sw.active) return;
+    if (!sw.el) {
+      sw.el = h('div', { id: 'switcher', role: 'dialog', 'aria-label': 'Window switcher' });
+      document.body.append(sw.el);
+    }
+    renderSwitcher();
+    mark('switcher');
+  }
+
+  function renderSwitcher() {
+    if (!sw.el) return;
+    const grid = h('div', { class: 'sw-grid' }, sw.list.map((win, i) => {
+      const w = win.el.offsetWidth || win.w, hgt = win.el.offsetHeight || win.h;
+      const k = Math.min(220 / w, 136 / hgt);
+      const copy = win.el.cloneNode(true);
+      copy.className = 'win active';
+      copy.style.cssText = `--w:${w}px;--h:${hgt}px;transform:scale(${k})`;
+      copy.setAttribute('aria-hidden', 'true'); copy.inert = true;
+      const frame = h('div', { class: 'thumb-frame', style: `width:${Math.round(w * k)}px;height:${Math.round(hgt * k)}px` }, copy);
+      return h('button', {
+        class: `sw-card${i === sw.sel ? ' sel' : ''}${win.min ? ' min' : ''}`,
+        title: win.title,
+        onclick: () => { sw.sel = i; commitSwitcher(); },
+      },
+        h('div', { class: 'sw-head' }, icon(win.app), h('span', { class: 'title' }, win.title),
+          win.min && h('span', { class: 'min-badge' }, '−')),
+        h('div', { class: 'sw-pic' }, frame));
+    }));
+    sw.el.replaceChildren(grid);
+  }
+
+  function commitSwitcher() {
+    if (!sw.active) return;
+    const target = sw.list[sw.sel];
+    cancelSwitcher();
+    if (target) { focus(target); mark('switcher'); }
+  }
+
+  function cancelSwitcher() {
+    clearTimeout(sw.timer);
+    if (sw.el) sw.el.remove();
+    sw.active = false; sw.sticky = false; sw.list = []; sw.sel = 0; sw.el = null;
+  }
 
   // ---------- Start ----------
 
@@ -797,8 +889,11 @@
       h('label', { for: 'set-appearance' }, 'Appearance'), h('div', {}, appearance),
       h('label', { class: 'wide', style: 'text-align:left' },
         h('input', { type: 'checkbox', checked: S.quitOnLast, onchange: (e) => { S.quitOnLast = e.target.checked; } }),
-        ' Quit an app when its last window closes'));
-    settingsWin = openWin('rebar', { title: 'Taskbar Settings', w: 400, h: 324, body });
+        ' Quit an app when its last window closes'),
+      h('label', { class: 'wide', style: 'text-align:left' },
+        h('input', { type: 'checkbox', checked: S.switcherEnabled, onchange: (e) => { S.switcherEnabled = e.target.checked; if (!S.switcherEnabled) cancelSwitcher(); } }),
+        ' Switch windows with Option-Tab'));
+    settingsWin = openWin('rebar', { title: 'Taskbar Settings', w: 400, h: 360, body });
   }
 
   // ---------- The tour ----------
@@ -809,6 +904,7 @@
       ? { id: 'thumbs', what: 'See thumbnails', how: 'Hover an app icon that has a window, like Browser.', at: '[data-app="browser"]' }
       : { id: 'thumbs', what: 'See thumbnails', how: 'Tap Browser: it has two windows, so the thumbnail picker opens.', at: '[data-app="browser"]' },
     canHover && !compact() && { id: 'peek', what: 'Peek at a window', how: 'Keep the pointer on a thumbnail for a moment.', at: '[data-app="browser"]' },
+    { id: 'switcher', what: 'Switch windows with Option-Tab', how: 'Hold Option and press Tab, or click here to open the window switcher.', run: () => triggerSwitcher(false, true) },
     { id: 'minimize', what: 'Minimize and restore', how: 'Click the app icon of the active window. Click again to bring it back.', at: '[data-app="notes"]' },
     { id: 'start', what: 'Open Start', how: 'Click the Start button, the first icon on the taskbar.', at: '#start-button' },
     { id: 'jump', what: 'Open a jump menu', how: canHover ? 'Right-click an app icon.' : 'Press and hold an app icon.', at: '[data-app="terminal"]' },
@@ -828,7 +924,7 @@
       h('h2', {}, 'Try Rebar'),
       h('p', { class: 'count' }, done === STEPS.length ? 'All done' : `${done} of ${STEPS.length} done`),
       h('ol', {}, STEPS.map((s) => h('li', { class: S.tour.has(s.id) ? 'done' : '' },
-        h('button', { onclick: () => hint(s.at), 'aria-label': `${s.what}. ${s.how}${S.tour.has(s.id) ? ' Done.' : ''}` },
+        h('button', { onclick: () => (s.run ? s.run() : hint(s.at)), 'aria-label': `${s.what}. ${s.how}${S.tour.has(s.id) ? ' Done.' : ''}` },
           h('span', { class: 'tick' }, '✓'), h('span', {}, h('span', { class: 'what' }, s.what), h('span', { class: 'how' }, s.how)))))),
       done === STEPS.length && h('p', { class: 'end' }, 'That is the tour. Want this on your Mac? ', h('a', { href: REPO }, 'Get Rebar on GitHub')));
   }

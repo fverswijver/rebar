@@ -31,17 +31,19 @@ RebarKitTests (Swift Testing unit tests)
 | `Widgets.swift` | Widget placement/ordering, taskbar layout with widgets, clock text, calendar month grid, and media player selection/seeking. |
 | `Start.swift` | Start layout, pinned grid dragging, Recommended ranking/filtering, and All app grouping/sorting. |
 | `Transparency.swift` | `Transparency`, `TransparencyKind`, surface tint math, wallpaper placement/cropping (`WallpaperLayout`), and change detection (`WallpaperWatch`). |
+| `Switcher.swift` | `SwitcherModifier`, `SwitcherShortcut` validation/labels, `WindowHistory` (MRU + minimized tail), `SwitcherNavigation`, `SwitcherLayout`, and `SwitcherDisplay`. |
 
 ### `Sources/Rebar/`
 
 - `App.swift`, `Models.swift`, `AppVersion.swift`, `SeedData.swift` — App entry point, SwiftData store (`~/Library/Application Support/Rebar/Rebar.store`), dependency wiring, and `--version` / `--windows` / `--perf` CLI flags.
-- `Taskbar/` — `TaskbarController` & `TaskbarPanel` (non-activating bottom panels per display), `TaskbarModel` (entries, clicks, drag, badges, owns `ThumbnailPicker`), `TaskbarView`, `TaskbarSettings`, `SettingsView`, `ProfilePictures`, and `Overlays`.
-- `Flyout/` — `ThumbnailPicker` (hover/leave/aim timing), `FlyoutController` (panel + Peek), `FlyoutView`, and `Thumbnails` (ScreenCaptureKit captures).
+- `Taskbar/` — `TaskbarController` & `TaskbarPanel` (non-activating bottom panels per display), `TaskbarModel` (entries, clicks, drag, badges, `WindowHistory`, owns `ThumbnailPicker`), `TaskbarView`, `TaskbarSettings`, `SettingsView`, `ProfilePictures`, and `Overlays`.
+- `Flyout/` — `ThumbnailPicker` (hover/leave/aim timing), `FlyoutController` (panel + Peek), `FlyoutView`, and `Thumbnails` (ScreenCaptureKit captures, shared with the window switcher).
+- `Switcher/` — `SwitcherModel` (MRU session, 120 ms quick-tap delay, stepping, grid navigation), `SwitcherTap` (dedicated keyboard `CGEventTap` with shortcut recording mode), `SwitcherController` (pre-warmed panel, display placement), `SwitcherView` (wrapping thumbnail grid), `ShortcutRecorder`, and `KeyLabels` (`UCKeyTranslate`).
 - `Menus/` — `MenuController` (panel, keyboard, hover submenus), `MenuContents`, `MenuView`.
 - `Widgets/` — `TaskbarWidget` protocol, `WidgetStore`, `WidgetArea`, `WidgetDrawer`, `WidgetPopups`, `ClockWidget` + `CalendarPopup`, `MediaWidget` + `MediaPlayers`.
 - `Start/` — `StartController`, `StartModel`, `StartButton`, `StartView`, `StartPinned`, `StartRecommended`, `StartAll`, `StartSources`, `SystemActions`.
 - `System/` — `WindowScanner` + `WindowScanner+Profiles` (Accessibility & Chromium profile scraping), `LiveWindows` (window-server cover/off-Space reads, nudging, `QuitTimer` driver), `FrontWindow`, `OwnWindows`, `DockHider`, `Permissions`, `PerfProbe`.
-- `UI/` — `Tokens.swift` (`Win11` sizes/colors/timings), `Transparency.swift` (`SurfaceBackground`, `BlurView`, `WallpaperPartView`), `Wallpapers.swift`, `IconPictures.swift`, `AuxWindow.swift`, `Grid.swift`, `Theme.swift`, `WindowBehavior.swift`.
+- `UI/` — `Tokens.swift` (`Win11` sizes/colors/timings), `Transparency.swift` (`SurfaceBackground`, `BlurView`, `WallpaperPartView`), `Wallpapers.swift`, `IconPictures.swift`, `OverlayScroller.swift`, `AuxWindow.swift`, `Grid.swift`, `Theme.swift`, `WindowBehavior.swift`.
 - `SelfTest/` — `SelfTest.swift` (`SelfTest.Rig`, runner) + one `SelfTest+<Area>.swift` file per feature area.
 - `Snapshot/` — `Snapshot.swift` (`Snapshot.Rig`, runner, `reset`, `capture`) + `Snapshot+Pages.swift` (per-area page setup helpers).
 
@@ -60,7 +62,7 @@ Every external boundary sits behind a protocol with at least two implementations
 
 ## Overlay coordination
 
-Only one overlay may be visible at a time: the thumbnail picker, a menu, a widget popup, or Start. Every overlay registers `isOpen` and `close` with `Overlays` in `AppDelegate.connectOverlays` and calls `opening(_:)` when it opens. Overlays never close one another directly.
+Only one overlay may be visible at a time: the thumbnail picker, a menu, a widget popup, Start, or the window switcher. Every overlay registers `isOpen` and `close` with `Overlays` in `AppDelegate.connectOverlays` and calls `opening(_:)` when it opens. Overlays never close one another directly, and hover thumbnail pickers wait while a menu or the window switcher is open.
 
 ## Threading and isolation
 
@@ -75,4 +77,4 @@ Only one overlay may be visible at a time: the thumbnail picker, a menu, a widge
 - **Test-store isolation**: setting `APP_STORE` to a `/tmp` path switches `Store` to a temporary SwiftData store, `TaskbarSettings` to the `com.verswfi.rebar.test` defaults domain, and swaps in `RecordingActions`, `SampleEvents`, `SamplePlayers`, `SampleStartSource`, `RecordingSystemActions`, and `SeedData.wallpaper`. Real windows, Dock preferences, and the real store are never touched.
 - **Self-test** (`tools/selftest.sh`): runs the real app (`--selftest` followed by `--selftest --after-restart`) on a fresh `/tmp` store, refusing to run without `APP_STORE`.
 - **Snapshots & grid checks** (`tools/snap.sh`, `tools/grid-lint.sh`, `tools/check-layout.swift`): captures light and dark PNGs plus layout probe JSON for every `Snapshot.Page` on a fresh `/tmp` store.
-- **Live diagnostics**: `Rebar --windows` prints what Accessibility reports alongside taskbar entries; `Rebar --perf [start|menu|windows]` measures live timing against the running copy.
+- **Live diagnostics**: `Rebar --windows` prints what Accessibility reports alongside taskbar entries; `Rebar --perf [start|menu|switcher|windows]` measures live timing against the running copy.
