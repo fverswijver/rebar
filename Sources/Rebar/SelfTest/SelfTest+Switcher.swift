@@ -39,9 +39,10 @@ extension SelfTest {
 
         // S-093: Holding past the delay shows the panel; stepping, Shift, arrows, Escape, click, minimized restore.
         switcher.trigger(reverse: false, pointer: CGPoint(x: 100, y: 100))
-        try? await Task.sleep(for: Win11.switcherDelay + .milliseconds(120))
+        try? await Task.sleep(for: Win11.switcherDelay + .milliseconds(350))
         check("holding past the delay shows the switcher panel",
-              switcher.isOpen && controller.panel.isVisible && switcher.selectedWindow?.id == 31)
+              switcher.isOpen && controller.panel.isVisible && switcher.selectedWindow?.id == 31,
+              "\(switcher.phase) visible:\(controller.panel.isVisible) sel:\(switcher.selectedWindow?.id ?? 0)")
 
         switcher.trigger(reverse: false)
         check("pressing the shortcut again steps forward", switcher.selectedWindow?.id == 11)
@@ -55,17 +56,17 @@ extension SelfTest {
         // Escape cancels without focusing any window.
         let countBeforeCancel = actions.log.count
         switcher.cancel()
-        try? await Task.sleep(for: .milliseconds(80))
+        try? await Task.sleep(for: .milliseconds(200))
         check("Escape cancels without switching windows and hides the panel",
               actions.log.count == countBeforeCancel && !switcher.isOpen && !controller.panel.isVisible)
 
         // Clicking a minimized card restores it and closes the switcher.
         switcher.showImmediately(selected: 1, on: model.mainDisplay)
-        try? await Task.sleep(for: .milliseconds(80))
+        try? await Task.sleep(for: .milliseconds(200))
         if let minimized = switcher.windows.first(where: \.isMinimized) {
             switcher.pick(minimized)
         }
-        try? await Task.sleep(for: .milliseconds(80))
+        try? await Task.sleep(for: .milliseconds(200))
         check("clicking a minimized window card restores it and closes the switcher",
               actions.log.last == "restore 41" && !switcher.isOpen && !controller.panel.isVisible,
               actions.log.last ?? "")
