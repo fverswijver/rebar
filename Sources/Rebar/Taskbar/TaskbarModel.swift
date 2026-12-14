@@ -40,6 +40,8 @@ final class TaskbarModel {
     /// Rebar's own open windows (Taskbar settings, Permissions), front to back.
     /// They come from the app itself, not the scanner, so they show without Accessibility.
     @ObservationIgnored private(set) var ownWindows: [WindowInfo] = []
+    /// Most-recently-used window order across open and minimized windows, for the window switcher.
+    @ObservationIgnored private var history = WindowHistory()
     /// Left to right on the main taskbar. Dragging an app icon changes it.
     @ObservationIgnored private var order: [String] = []
     /// Each app's unread badge, and the apps that want attention.
@@ -75,8 +77,9 @@ final class TaskbarModel {
     /// pinned profile shows as a pin of its browser.
     private var shownPins: [String] { separate ? pinned : Taskbar.mergedPins(pinned) }
 
-    /// Takes a fresh list of windows and the frontmost app.
-    func apply(windows: [WindowInfo], active: String?) {
+    /// Takes a fresh list of windows, the frontmost app, and optionally the
+    /// WindowServer's front-to-back window order.
+    func apply(windows: [WindowInfo], active: String?, order stackOrder: [UInt32] = []) {
         // With profiles merged, a window's profile plays no part.
         let nextWindows = separate ? windows : windows.map { window in
             var merged = window
@@ -84,6 +87,7 @@ final class TaskbarModel {
             return merged
         }
         if let active, attention.contains(active) { attention.remove(active) }
+        history.update(windows: nextWindows + ownWindows, stackOrder: stackOrder, activeBundleID: active)
         if nextWindows == self.windows, active == self.active, arriving.isEmpty, launching.isEmpty,
            lastSeparate == separate, lastPinned == pinned {
             return
@@ -111,7 +115,32 @@ final class TaskbarModel {
     func apply(ownWindows next: [WindowInfo]) {
         guard next != ownWindows else { return }
         ownWindows = next
+        history.update(windows: windows + ownWindows, stackOrder: [], activeBundleID: active)
         rebuild()
+    }
+
+    /// All open and minimized windows on the current Space, ordered most-recently-used
+    /// first with minimized windows at the end (for the window switcher).
+    var switcherWindows: [WindowInfo] {
+        history.ordered(windows + ownWindows)
+    }
+
+    /// True when at least one non-minimized window is active on the current Space.
+    var hasActiveWindow: Bool {
+        guard let active else { return false }
+        return (windows + ownWindows).contains { $0.bundleID == active && !$0.isMinimized }
+    }
+
+    /// Frame of the frontmost non-minimized window, in Accessibility coordinates.
+    var activeWindowFrame: CGRect? {
+        switcherWindows.first { !$0.isMinimized }?.frame
+    }
+
+    /// Focuses or restores a window picked from the window switcher, promoting
+    /// it in MRU history immediately so rapid repeated taps bounce cleanly.
+    func focusFromSwitcher(_ window: WindowInfo) {
+        history.promote(window.id)
+        show(window)
     }
 
     /// Who acts on an app's windows: Rebar itself for its own, else `actions`.
@@ -168,10 +197,19 @@ final class TaskbarModel {
 
     /// Nil for an app's own icon.
     func profileMark(_ entry: AppEntry) -> ProfileMark? {
-        guard let profile = entry.profile else { return nil }
-        let known = TaskbarSettings.shared.profileMarks[entry.bundleID] ?? [:]
+        profileMark(bundleID: entry.bundleID, profile: entry.profile, iconID: entry.id)
+    }
+
+    /// Profile mark for a single window (used by window switcher cards).
+    func profileMark(for window: WindowInfo) -> ProfileMark? {
+        profileMark(bundleID: window.bundleID, profile: window.profile, iconID: window.iconID)
+    }
+
+    private func profileMark(bundleID: String, profile: String?, iconID: String) -> ProfileMark? {
+        guard let profile else { return nil }
+        let known = TaskbarSettings.shared.profileMarks[bundleID] ?? [:]
         let name = BrowserProfiles.name(of: profile, among: known.keys)
-        let picture = TaskbarSettings.shared.profilePictures ? pictures.pictures[entry.id] : nil
+        let picture = TaskbarSettings.shared.profilePictures ? pictures.pictures[iconID] : nil
         return ProfileMark(name: name, letter: BrowserProfiles.letter(of: name), color: known[profile] ?? 0, picture: picture)
     }
 
@@ -207,11 +245,17 @@ final class TaskbarModel {
         case .open:
             open(entry)
         case .focus(let id):
-            if let window = entry.windows.first(where: { $0.id == id }) { acting(window.bundleID)?.focus(window) }
+            if let window = entry.windows.first(where: { $0.id == id }) {
+                history.promote(window.id)
+                acting(window.bundleID)?.focus(window)
+            }
         case .minimize(let id):
             if let window = entry.windows.first(where: { $0.id == id }) { acting(window.bundleID)?.minimize(window) }
         case .restore(let id):
-            if let window = entry.windows.first(where: { $0.id == id }) { acting(window.bundleID)?.restore(window) }
+            if let window = entry.windows.first(where: { $0.id == id }) {
+                history.promote(window.id)
+                acting(window.bundleID)?.restore(window)
+            }
         case .openPicker:
             picker.toggle(entry, on: display)
         }
@@ -247,9 +291,10 @@ final class TaskbarModel {
 
     // MARK: - Jump menu
 
-    /// A window chosen in the jump list: brought forward, restored when minimized.
+    /// A window chosen in the jump list or switcher: brought forward, restored when minimized.
     func show(_ window: WindowInfo) {
         picker.close()
+        history.promote(window.id)
         if window.isMinimized { acting(window.bundleID)?.restore(window) } else { acting(window.bundleID)?.focus(window) }
     }
 
@@ -324,6 +369,7 @@ final class TaskbarModel {
 
     func pick(_ window: WindowInfo) {
         picker.close()
+        history.promote(window.id)
         acting(window.bundleID)?.focus(window)
     }
 

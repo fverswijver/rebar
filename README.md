@@ -3,8 +3,8 @@
 ![Rebar with Start open above the taskbar: light appearance at the left, dark at the right](docs/readme-header.png)
 
 A Windows 11 taskbar for the Mac. One icon per app at the bottom of every
-display, with thumbnails, a Start button, and widgets. It replaces the Dock,
-which stays hidden while Rebar runs.
+display, with thumbnails, a window switcher, a Start button, and widgets. It
+replaces the Dock, which stays hidden while Rebar runs.
 
 **[Try the demo](https://fverswijver.github.io/rebar/)**: a working copy of the
 taskbar in your browser.
@@ -39,6 +39,19 @@ command, or [build it](#run-it-on-your-mac) from this repository.
 - Hover a thumbnail to peek at the window at full size. Click it to switch.
 - An app with several windows opens a picker that stays until you choose.
 
+**Window switcher**
+
+- Quick-tap Option-Tab (or your own shortcut) to switch straight to the
+  previous window without flashing a panel.
+- Hold the shortcut's modifier to see a centered Windows 11 grid of live
+  thumbnails across all open and minimized windows on the current Space, with
+  browser profile marks and minimized indicators.
+- Press the key, Shift, or arrow keys to move, let go to switch, click a card,
+  or press Escape to cancel.
+- Record any custom shortcut (including Command-Tab to replace macOS's
+  switcher), choose which display shows it, or turn it off in Taskbar
+  settings > Switcher.
+
 **Displays and Spaces**
 
 - A taskbar on every display. The main taskbar shows every app on the
@@ -63,9 +76,10 @@ command, or [build it](#run-it-on-your-mac) from this repository.
 
 **Taskbar settings**
 
-- Size of the taskbar and its icons, light or dark appearance, open at
-  login, hide the Dock, and the Start options. Right-click the taskbar and
-  choose "Taskbar settings".
+- Size of the taskbar and its icons, light or dark appearance, transparency
+  effects (Acrylic, Mica, or solid), browser profiles, window switcher
+  shortcut and display, open at login, hide the Dock, and Start options.
+  Right-click the taskbar and choose "Taskbar settings".
 
 ## Install
 
@@ -216,7 +230,7 @@ Rebar opens its Permissions window on first run.
 
 | Permission | Needed for | When macOS asks |
 | --- | --- | --- |
-| Accessibility | Seeing and switching windows. Required. | First run |
+| Accessibility | Seeing and switching windows, and the window switcher shortcut. Required. | First run |
 | Screen Recording | Live thumbnails and Peek. Without it, thumbnails show the app's icon. | First run |
 | Calendar | Events in the Clock widget's calendar | First time you open the calendar |
 | Automation (Music, Spotify) | The Media widget | When the Media widget first asks the player what is playing |
@@ -273,7 +287,7 @@ checks. The short version:
 | `swift test --scratch-path ~/Library/Developer/Rebar/test-build` | Unit tests |
 | `tools/selftest.sh` | The app's own checks, on a temporary database |
 | `tools/snap.sh` | Light and dark snapshots of every state, in `/tmp/Rebar-shots` |
-| `Rebar --perf` | Timings of Start and the live thumbnails |
+| `Rebar --perf` | Timings of Start, menus, the window switcher, and live thumbnails (`--perf [start\|menu\|switcher\|windows]`) |
 
 The brief is in `docs/BRIEF.md` and the user stories are in
 `docs/STORIES.md`.

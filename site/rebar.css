@@ -435,6 +435,36 @@ html.js #hero { position: absolute; left: 48px; top: calc(var(--strip) + 40px); 
 @keyframes fade { from { opacity: 0; } }
 #curtain b { display: block; font-size: 24px; margin-bottom: 8px; }
 
+/* Window switcher (Option-Tab / Alt-Tab) */
+#switcher {
+  position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  z-index: 960; padding: 16px; border-radius: 12px;
+  max-width: min(1240px, calc(100vw - 32px));
+  max-height: calc(100vh - var(--bar-h) - var(--strip) - 48px);
+  overflow-y: auto;
+  background: var(--bar-bg); backdrop-filter: blur(28px) saturate(1.5); -webkit-backdrop-filter: blur(28px) saturate(1.5);
+  border: 1px solid var(--edge); box-shadow: var(--shadow);
+  animation: fade .12s ease-out;
+}
+.sw-grid { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.sw-card {
+  width: 240px; padding: 8px; border-radius: 8px; border: 2px solid transparent;
+  background: transparent; text-align: left; cursor: default;
+  display: flex; flex-direction: column; gap: 8px;
+}
+.sw-card:hover { background: var(--cell-hover); }
+.sw-card.sel { background: var(--cell-active); border-color: var(--accent); }
+.sw-head { height: 24px; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.sw-head .ico { width: 16px; height: 16px; flex: none; }
+.sw-head .title { flex: 1; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sw-head .min-badge { font-size: 10px; color: var(--text-2); border: 1px solid var(--edge); border-radius: 3px; padding: 0 4px; line-height: 16px; }
+.sw-card.min .sw-head .title { color: var(--text-2); }
+.sw-pic {
+  height: 144px; border-radius: 4px; background: var(--thumb);
+  display: grid; place-items: center; overflow: hidden;
+}
+.sw-card.min .sw-pic { opacity: .6; }
+
 /* Taskbar Settings (an ordinary window: plain controls) */
 .form { display: grid; grid-template-columns: auto 1fr; gap: 12px 16px; align-items: center; }
 .form label { text-align: right; }

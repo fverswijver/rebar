@@ -87,6 +87,9 @@ final class LiveWindows: WindowActing {
     private var expectedFront: ExpectedFront?
     private var minimizeTap: CFMachPort?
     private var tapSource: CFRunLoopSource?
+    /// Called when a window leaves the front or is about to minimize, so the
+    /// shared thumbnail cache can grab a fresh picture while it is still visible.
+    var onWindowResignedFront: ((UInt32) -> Void)?
 
     init(model: TaskbarModel) {
         self.model = model
@@ -224,7 +227,7 @@ final class LiveWindows: WindowActing {
             let windowless = Set(apps.map(\.pid)).subtracting(windows.map(\.pid))
             let elsewhere = quitEnabled ? Self.windowCounts(of: windowless) : [:]
             Task { @MainActor in
-                self?.model.apply(windows: windows, active: active)
+                self?.model.apply(windows: windows, active: active, order: order)
                 self?.model.cover(with: shown, menuBarHides: Self.menuBarHides)
                 self?.checkMinimized(windows: windows, floating: floating, order: order)
                 self?.takePictures(windows, active: active)
@@ -262,6 +265,7 @@ final class LiveWindows: WindowActing {
     }
 
     func minimize(_ window: WindowInfo) {
+        onWindowResignedFront?(window.id)
         // A window that cannot be minimized leaves the screen with its app.
         if window.isSeenOnly {
             NSRunningApplication(processIdentifier: window.pid)?.hide()
@@ -383,6 +387,9 @@ final class LiveWindows: WindowActing {
         let previous = lastStack
         lastWindows = windows
         lastStack = stack
+        if let previousFront = previous.first, previousFront.id != stack.first?.id, !previousFront.isMinimized {
+            onWindowResignedFront?(previousFront.id)
+        }
         let minimizedIDs = Set(all.filter(\.isMinimized).map(\.id))
         handledMinimized.formIntersection(minimizedIDs.union(minimizingIDs))
         if let expected = expectedFront {

@@ -123,6 +123,24 @@ final class TaskbarSettings {
         didSet { defaults.set(separateProfiles, forKey: "taskbar.separateProfiles") }
     }
 
+    /// Rebar's Windows 11-style window switcher (Alt+Tab replacement).
+    var switcherEnabled: Bool {
+        didSet { defaults.set(switcherEnabled, forKey: "switcher.enabled") }
+    }
+
+    /// The modifier and key held to open the window switcher and cycle windows.
+    var switcherShortcut: SwitcherShortcut {
+        didSet {
+            defaults.set(Int(switcherShortcut.keyCode), forKey: "switcher.keyCode")
+            defaults.set(switcherShortcut.modifiers.rawValue, forKey: "switcher.modifiers")
+        }
+    }
+
+    /// Which display shows the window switcher.
+    var switcherDisplay: SwitcherDisplay {
+        didSet { defaults.set(switcherDisplay.rawValue, forKey: "switcher.display") }
+    }
+
     /// A profile icon's mark shows the profile's picture instead of its letter.
     var profilePictures: Bool {
         didSet { defaults.set(profilePictures, forKey: "profiles.pictures") }
@@ -170,6 +188,17 @@ final class TaskbarSettings {
         useWindowsLogo = defaults.bool(forKey: "start.windowsLogo")
         showRecommended = defaults.object(forKey: "start.showRecommended") as? Bool ?? true
         separateProfiles = defaults.object(forKey: "taskbar.separateProfiles") as? Bool ?? true
+        switcherEnabled = defaults.object(forKey: "switcher.enabled") as? Bool ?? true
+        if let savedKey = defaults.object(forKey: "switcher.keyCode") as? Int,
+           let savedMods = defaults.object(forKey: "switcher.modifiers") as? Int,
+           case .success(let valid) = SwitcherShortcut.validate(keyCode: UInt16(clamping: savedKey),
+                                                                modifiers: SwitcherModifier(rawValue: savedMods),
+                                                                hasShift: false) {
+            switcherShortcut = valid
+        } else {
+            switcherShortcut = .defaultShortcut
+        }
+        switcherDisplay = SwitcherDisplay(rawValue: defaults.string(forKey: "switcher.display") ?? "") ?? .pointer
         profilePictures = defaults.bool(forKey: "profiles.pictures")
         settingsPage = SettingsPage(rawValue: defaults.string(forKey: "settings.page") ?? "") ?? .taskbar
         profileMarks = defaults.dictionary(forKey: "profiles.marks") as? [String: [String: Int]] ?? [:]

@@ -6,7 +6,7 @@ import UniformTypeIdentifiers
 
 /// The pages of Taskbar Settings, in the sidebar's order: one per kind of setting.
 enum SettingsPage: String, CaseIterable, Identifiable {
-    case taskbar, appIcons, apps, start, widgets, system
+    case taskbar, appIcons, apps, switcher, start, widgets, system
 
     var id: String { rawValue }
 
@@ -15,6 +15,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .taskbar: "Taskbar"
         case .appIcons: "App Icons"
         case .apps: "Apps"
+        case .switcher: "Switcher"
         case .start: "Start"
         case .widgets: "Widgets"
         case .system: "System"
@@ -26,6 +27,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .taskbar: "dock.rectangle"
         case .appIcons: "app.badge"
         case .apps: "macwindow.on.rectangle"
+        case .switcher: "rectangle.stack"
         case .start: "square.grid.2x2"
         case .widgets: "widget.small"
         case .system: "gearshape"
@@ -39,6 +41,11 @@ struct SettingsView: View {
     @Bindable private var settings = TaskbarSettings.shared
     /// Widgets list their own settings; this window does not know which widgets exist.
     var widgets: WidgetStore?
+    /// The global event tap, used while recording a custom switcher shortcut.
+    var switcherTap: SwitcherTap?
+    /// Permissions state, so the Window Switcher page can link to Permissions when Accessibility is off.
+    var permissions: Permissions?
+    var showPermissions: () -> Void = {}
 
     static let openSize = NSSize(width: 716, height: 440)
     private static let sidebarWidth: CGFloat = 200
@@ -67,6 +74,7 @@ struct SettingsView: View {
                 case .taskbar: TaskbarPage()
                 case .appIcons: AppIconsPage()
                 case .apps: AppsPage()
+                case .switcher: SwitcherPage(tap: switcherTap, permissions: permissions, showPermissions: showPermissions)
                 case .start: StartPage()
                 case .widgets: WidgetsPage(widgets: widgets)
                 case .system: SystemPage()
@@ -197,6 +205,46 @@ private struct AppsPage: View {
         for url in panel.urls {
             if let id = Bundle(url: url)?.bundleIdentifier, !settings.keepRunning.contains(id) {
                 settings.keepRunning.append(id)
+            }
+        }
+    }
+}
+
+private struct SwitcherPage: View {
+    @Bindable private var settings = TaskbarSettings.shared
+    var tap: SwitcherTap?
+    var permissions: Permissions?
+    var showPermissions: () -> Void
+    @State private var validationError: String?
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle("Switch windows with a shortcut", isOn: $settings.switcherEnabled)
+                LabeledContent("Shortcut") {
+                    ShortcutRecorder(shortcut: $settings.switcherShortcut,
+                                     validationError: $validationError,
+                                     tap: tap)
+                }
+                .disabled(!settings.switcherEnabled)
+                if let validationError, settings.switcherEnabled {
+                    Text(validationError)
+                        .font(.callout)
+                        .foregroundStyle(.red)
+                }
+                Picker("Show on", selection: $settings.switcherDisplay) {
+                    ForEach(SwitcherDisplay.allCases) { choice in
+                        Text(choice.title).tag(choice)
+                    }
+                }
+                .disabled(!settings.switcherEnabled)
+                if let permissions, !permissions.accessibility {
+                    LabeledContent("Accessibility") {
+                        Button("Open Permissions…", action: showPermissions)
+                    }
+                }
+            } footer: {
+                Text("Hold the modifier and press the key to cycle windows; let go to switch. Add Shift to move backward, or press Escape to cancel. A quick tap switches to the previous window without showing the panel.")
             }
         }
     }

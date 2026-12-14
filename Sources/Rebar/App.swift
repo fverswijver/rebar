@@ -13,6 +13,7 @@ import RebarKit
 //   Rebar --perf               ask the running copy to time Start and its live thumbnails, print the numbers
 //   Rebar --perf start         the same, Start only
 //   Rebar --perf menu          time the taskbar menu and a jump list only
+//   Rebar --perf switcher      time the window switcher only
 //   Rebar --version            print the version and build number, then quit
 
 @main
@@ -35,6 +36,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var live: LiveWindows?
     private var own: OwnWindows!
     private var flyout: FlyoutController!
+    private var thumbnails: Thumbnails!
+    private var switcher: SwitcherController!
+    private var switcherTap: SwitcherTap!
     private var widgets: WidgetStore!
     private var popups: WidgetPopups!
     private var start: StartController!
@@ -53,7 +57,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         widgets = WidgetStore(widgets: WidgetRegistry.make(host: WidgetHost(bringForward: { [weak self] id in
             self?.model.bringForward(id)
         })))
-        settingsWindow = AuxWindow(title: TaskbarSettings.shared.settingsPage.title, size: SettingsView.openSize) { [widgets] in SettingsView(widgets: widgets) }
+        thumbnails = Thumbnails()
+        thumbnails.samples = Store.isOverridden
+        let switcherModel = SwitcherModel(model: model)
+        switcherTap = SwitcherTap(switcher: switcherModel)
+        settingsWindow = AuxWindow(title: TaskbarSettings.shared.settingsPage.title, size: SettingsView.openSize) { [weak self, widgets, permissions, switcherTap] in
+            SettingsView(widgets: widgets, switcherTap: switcherTap, permissions: permissions,
+                         showPermissions: { self?.permissionsWindow.show() })
+        }
         permissionsWindow = PermissionsWindow(permissions: permissions, widgets: widgets)
         model.showPermissions = { [weak self] in self?.permissionsWindow.show() }
         model.showSettings = { [weak self] in self?.settingsWindow.show() }
@@ -67,12 +78,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         var contents = MenuContents(model: model, widgets: widgets, start: startModel)
         if isTest { contents.quitRebar = {} }
         menus.build = { contents.items(for: $0) }
-        connectOverlays(start: startModel)
+        connectOverlays(start: startModel, switcher: switcherModel)
         taskbar = TaskbarController(model: model, widgets: widgets, start: startModel, menus: menus)
         widgets.barFrame = { [weak self] in self?.taskbar.mainPanel?.frame ?? .zero }
         popups = WidgetPopups(store: widgets)
-        flyout = FlyoutController(model: model) { [weak self] display in self?.taskbar.frame(on: display) ?? .zero }
-        flyout.thumbnails.samples = Store.isOverridden
+        flyout = FlyoutController(model: model, thumbnails: thumbnails) { [weak self] display in self?.taskbar.frame(on: display) ?? .zero }
+        switcher = SwitcherController(switcher: switcherModel, model: model, thumbnails: thumbnails) { [weak self] display in
+            self?.taskbar.frame(on: display) ?? .zero
+        }
         start = StartController(start: startModel, model: model) { [weak self] display in
             self?.taskbar.frame(on: display) ?? .zero
         }
@@ -84,13 +97,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if SeedData.isRequested { model.apply(windows: SeedData.windows, active: nil) }
         } else {
             let live = LiveWindows(model: model)
+            live.onWindowResignedFront = { [weak self] id in self?.thumbnails.snapshot(id) }
             model.actions = live
             live.start()
             self.live = live
+            switcherTap.start()
             model.canSeeWindows = permissions.accessibility
             permissions.onChange = { [weak self] in
                 self?.model.canSeeWindows = self?.permissions.accessibility ?? true
                 self?.live?.scheduleScan()
+                self?.switcherTap.sync()
                 self?.permissionsWindow.closeIfDone()
             }
             permissions.startWatching()
@@ -100,6 +116,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 let startOnly = note.object as? String == PerfProbe.startOnly
                 let windowsOnly = note.object as? String == PerfProbe.windowsOnly
                 let menuOnly = note.object as? String == PerfProbe.menuOnly
+                let switcherOnly = note.object as? String == PerfProbe.switcherOnly
                 MainActor.assumeIsolated {
                     guard let self else { return }
                     if windowsOnly, let live = self.live {
@@ -110,6 +127,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                         Task { await PerfProbe.measureMenus(self.menus, model: self.model, bar: self.taskbar) }
                         return
                     }
+                    if switcherOnly {
+                        Task { await PerfProbe.measureSwitcher(self.switcher, model: self.model) }
+                        return
+                    }
                     Task { await PerfProbe.measure(model: self.model, thumbnails: self.flyout.thumbnails, start: self.start, startOnly: startOnly) }
                 }
             }
@@ -117,32 +138,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if !permissions.accessibility { permissionsWindow.show() }
         }
         taskbar.show()
-        if !isTest { menus.warmUp() }
+        if !isTest {
+            menus.warmUp()
+            switcher.warmUp()
+        }
         warmMenuIcons()
 
         Snapshot.runIfRequested(Snapshot.Rig(model: model, permissions: permissions, taskbar: taskbar,
                                              permissionsWindow: permissionsWindow, settingsWindow: settingsWindow,
-                                             flyout: flyout, widgets: widgets, popups: popups, start: start, menus: menus))
+                                             flyout: flyout, switcher: switcher, widgets: widgets, popups: popups,
+                                             start: start, menus: menus))
         SelfTest.runIfRequested {
             guard let actions = model.actions as? RecordingActions else { return nil }
-            return SelfTest.Rig(model: model, pins: pins, actions: actions, flyout: flyout, taskbar: taskbar,
-                                menus: menus, widgets: widgets, popups: popups, start: start, own: own)
+            return SelfTest.Rig(model: model, pins: pins, actions: actions, flyout: flyout, switcher: switcher,
+                                taskbar: taskbar, menus: menus, widgets: widgets, popups: popups, start: start, own: own)
         }
     }
 
-    /// One overlay at a time: the thumbnail picker, a menu, a widget popup, and Start.
-    private func connectOverlays(start: StartModel) {
+    /// One overlay at a time: the thumbnail picker, a menu, a widget popup, Start, and the window switcher.
+    private func connectOverlays(start: StartModel, switcher: SwitcherModel) {
         let picker = model.picker, menus = menus!, widgets = widgets!
         overlays.register(.picker, isOpen: { picker.open != nil }, close: { picker.close() })
         overlays.register(.menu, isOpen: { menus.isOpen }, close: { menus.close() })
         overlays.register(.popup, isOpen: { widgets.popup != nil }, close: { widgets.close() })
         overlays.register(.start, isOpen: { start.isOpen }, close: { start.close() })
+        overlays.register(.switcher, isOpen: { switcher.isOpen }, close: { switcher.cancel() })
         let overlays = overlays
         picker.willOpen = { overlays.opening(.picker) }
         picker.mayOpen = { overlays.allowsHoverPicker }
         menus.willOpen = { overlays.opening(.menu) }
         widgets.willOpenPopup = { overlays.opening(.popup) }
         start.willOpen = { overlays.opening(.start) }
+        switcher.willOpen = { overlays.opening(.switcher) }
     }
 
     /// Draws the jump list's app icons ahead of time, off the main thread,

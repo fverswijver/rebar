@@ -25,7 +25,7 @@ final class FlyoutController {
     let panel = OverlayPanel(level: NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 1), shadow: true)
     private let peekPanel = OverlayPanel(level: NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue - 1), shadow: false)
     private let model: TaskbarModel
-    let thumbnails = Thumbnails()
+    let thumbnails: Thumbnails
     private let barFrame: (UInt32) -> CGRect
     private var monitors: [Any] = []
     /// Mouse-move monitors kept only while an unpinned picker is open (S-091).
@@ -34,8 +34,9 @@ final class FlyoutController {
     private var shownIDs: [UInt32] = []
     private var hiding = false
 
-    init(model: TaskbarModel, barFrame: @escaping (UInt32) -> CGRect) {
+    init(model: TaskbarModel, thumbnails: Thumbnails = Thumbnails(), barFrame: @escaping (UInt32) -> CGRect) {
         self.model = model
+        self.thumbnails = thumbnails
         self.barFrame = barFrame
         peekPanel.ignoresMouseEvents = true
         model.picker.willHover = { [weak self] windows in self?.thumbnails.prepare(windows) }

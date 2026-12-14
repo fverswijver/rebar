@@ -1375,6 +1375,63 @@ Check: [unit], the self-test, and the settings, bar-default, bar-solid, start-de
 Confirmed: the user tried transparency effects on their Mac and said they work (2026-12-10).
 Status: done
 
+### S-094 Record a custom shortcut for the window switcher
+As the user, I open the Window Switcher page in Taskbar settings, click the
+shortcut control, and press any modifier and key (such as Command-Tab or
+Option-Tab) to make it my switcher shortcut.
+Screens: settings-switcher.png
+Depends: S-092, S-074
+Acceptance:
+- [snap] Taskbar Settings has a "Switcher" sidebar page with a "Shortcut" recorder showing the current combo (default "⌥ Tab") and a "Reset" button when changed.
+- [unit] `SwitcherShortcut` requires at least one of Command, Option, or Control plus a non-modifier key (not Escape); Shift is disallowed in the base shortcut so Shift always reverses direction.
+- [unit] Key-code formatting covers Tab, Space, Backtick, ISO Section (§), letters, digits, arrows, and function keys, and survives serialization to `UserDefaults`.
+- [self] Recording a new valid shortcut saves immediately and survives a restart; invalid input (bare key or Shift-only) keeps the previous shortcut and shows an inline error; Reset restores Option-Tab.
+- [manual] Clicking the recorder and pressing Command-Tab captures "⌘ Tab" without triggering macOS's built-in switcher, and pressing Escape cancels recording without changing the shortcut.
+UX:
+- Flow: Taskbar settings -> Window Switcher -> click Shortcut button -> "Press shortcut…" -> press modifier + key -> saved at once; Escape cancels recording; "Reset" returns to Option-Tab
+- Surface: inline control on the Window Switcher sidebar page of Taskbar settings
+- States: idle (shows current shortcut, e.g. "⌥ Tab"); recording ("Press shortcut…" highlighted); invalid key (inline message: "Include Command, Option, or Control with a key. Shift always steps backward."); Accessibility not allowed (inline notice with "Open Permissions…" button)
+- Words: sidebar/title "Switcher", label "Shortcut", recording prompt "Press shortcut…", button "Reset", tooltip "Record the modifier and key that open the window switcher"
+- Access: standard focusable button; VoiceOver reads "Shortcut, Option Tab, button" and announces "Press shortcut" when recording
+Status: todo
+
+### S-095 Choose which display shows the window switcher
+As the user, I pick Display with pointer, Display with active window, or Main
+display on the Window Switcher page of Taskbar settings, and the switcher opens
+centered on that display.
+Screens: settings-switcher.png, switcher-default.png
+Depends: S-093, S-094, S-018
+Acceptance:
+- [snap] The Window Switcher page has a "Show on" picker with "Display with pointer" (default), "Display with active window", and "Main display".
+- [unit] Target-display resolution picks the display containing the pointer, owning the frontmost window, or marked main, falling back to main when unavailable.
+- [self] Changing "Show on" moves where the switcher opens across sample displays and survives a restart.
+- [manual] On a multi-display Mac, move the pointer to a secondary display and confirm the switcher centers there, then switch the setting to "Main display" and "Display with active window".
+UX:
+- Flow: Taskbar settings -> Window Switcher -> Show on -> next open uses the chosen display; picking another option is the way back
+- Surface: inline pop-up picker on the Window Switcher page
+- States: dimmed when "Switch windows with a shortcut" is off
+- Words: label "Show on", values "Display with pointer", "Display with active window", "Main display"
+- Access: standard pop-up button; VoiceOver "Show on, Display with pointer, pop-up button"
+Status: todo
+
+### S-096 Turn the window switcher off
+As the user, I turn off "Switch windows with a shortcut" on the Window Switcher
+page of Taskbar settings, and Rebar stops intercepting the shortcut so macOS or
+another app handles it.
+Screens: settings-switcher.png
+Depends: S-094
+Acceptance:
+- [snap] The Window Switcher page starts with the toggle "Switch windows with a shortcut", on by default; turning it off dims Shortcut and Show on.
+- [self] Turning it off immediately closes any open switcher and stops the switcher from reacting to shortcuts; the choice survives a restart.
+- [manual] With Command-Tab configured and the toggle turned off, macOS's own Command-Tab switcher works again immediately without restarting Rebar.
+UX:
+- Flow: Taskbar settings -> Window Switcher -> turn off "Switch windows with a shortcut" -> event tap stops at once; turning it back on re-enables it
+- Surface: inline toggle at the top of the Window Switcher page
+- States: on (tap active when Accessibility is allowed); off (tap torn down, Shortcut and Show on dimmed)
+- Words: toggle "Switch windows with a shortcut", footer explaining hold/Shift/Escape/quick-tap behavior
+- Access: standard switch; VoiceOver "Switch windows with a shortcut, on, switch"
+Status: todo
+
 ### S-087 Choose Mica to see the wallpaper through the taskbar
 As the user, with transparency effects on, I pick "Mica" in the Type menu,
 and every surface shows my wallpaper, blurred and tinted, as Windows 11's
@@ -1400,6 +1457,63 @@ Changed 2026-12-10 with S-089: on the user's Mac, macOS reports the default stil
 Confirmed: the user tried transparency effects on their Mac and said they work (2026-12-10).
 Status: done
 
+### S-094 Record a custom shortcut for the window switcher
+As the user, I open the Window Switcher page in Taskbar settings, click the
+shortcut control, and press any modifier and key (such as Command-Tab or
+Option-Tab) to make it my switcher shortcut.
+Screens: settings-switcher.png
+Depends: S-092, S-074
+Acceptance:
+- [snap] Taskbar Settings has a "Switcher" sidebar page with a "Shortcut" recorder showing the current combo (default "⌥ Tab") and a "Reset" button when changed.
+- [unit] `SwitcherShortcut` requires at least one of Command, Option, or Control plus a non-modifier key (not Escape); Shift is disallowed in the base shortcut so Shift always reverses direction.
+- [unit] Key-code formatting covers Tab, Space, Backtick, ISO Section (§), letters, digits, arrows, and function keys, and survives serialization to `UserDefaults`.
+- [self] Recording a new valid shortcut saves immediately and survives a restart; invalid input (bare key or Shift-only) keeps the previous shortcut and shows an inline error; Reset restores Option-Tab.
+- [manual] Clicking the recorder and pressing Command-Tab captures "⌘ Tab" without triggering macOS's built-in switcher, and pressing Escape cancels recording without changing the shortcut.
+UX:
+- Flow: Taskbar settings -> Window Switcher -> click Shortcut button -> "Press shortcut…" -> press modifier + key -> saved at once; Escape cancels recording; "Reset" returns to Option-Tab
+- Surface: inline control on the Window Switcher sidebar page of Taskbar settings
+- States: idle (shows current shortcut, e.g. "⌥ Tab"); recording ("Press shortcut…" highlighted); invalid key (inline message: "Include Command, Option, or Control with a key. Shift always steps backward."); Accessibility not allowed (inline notice with "Open Permissions…" button)
+- Words: sidebar/title "Switcher", label "Shortcut", recording prompt "Press shortcut…", button "Reset", tooltip "Record the modifier and key that open the window switcher"
+- Access: standard focusable button; VoiceOver reads "Shortcut, Option Tab, button" and announces "Press shortcut" when recording
+Status: todo
+
+### S-095 Choose which display shows the window switcher
+As the user, I pick Display with pointer, Display with active window, or Main
+display on the Window Switcher page of Taskbar settings, and the switcher opens
+centered on that display.
+Screens: settings-switcher.png, switcher-default.png
+Depends: S-093, S-094, S-018
+Acceptance:
+- [snap] The Window Switcher page has a "Show on" picker with "Display with pointer" (default), "Display with active window", and "Main display".
+- [unit] Target-display resolution picks the display containing the pointer, owning the frontmost window, or marked main, falling back to main when unavailable.
+- [self] Changing "Show on" moves where the switcher opens across sample displays and survives a restart.
+- [manual] On a multi-display Mac, move the pointer to a secondary display and confirm the switcher centers there, then switch the setting to "Main display" and "Display with active window".
+UX:
+- Flow: Taskbar settings -> Window Switcher -> Show on -> next open uses the chosen display; picking another option is the way back
+- Surface: inline pop-up picker on the Window Switcher page
+- States: dimmed when "Switch windows with a shortcut" is off
+- Words: label "Show on", values "Display with pointer", "Display with active window", "Main display"
+- Access: standard pop-up button; VoiceOver "Show on, Display with pointer, pop-up button"
+Status: todo
+
+### S-096 Turn the window switcher off
+As the user, I turn off "Switch windows with a shortcut" on the Window Switcher
+page of Taskbar settings, and Rebar stops intercepting the shortcut so macOS or
+another app handles it.
+Screens: settings-switcher.png
+Depends: S-094
+Acceptance:
+- [snap] The Window Switcher page starts with the toggle "Switch windows with a shortcut", on by default; turning it off dims Shortcut and Show on.
+- [self] Turning it off immediately closes any open switcher and stops the switcher from reacting to shortcuts; the choice survives a restart.
+- [manual] With Command-Tab configured and the toggle turned off, macOS's own Command-Tab switcher works again immediately without restarting Rebar.
+UX:
+- Flow: Taskbar settings -> Window Switcher -> turn off "Switch windows with a shortcut" -> event tap stops at once; turning it back on re-enables it
+- Surface: inline toggle at the top of the Window Switcher page
+- States: on (tap active when Accessibility is allowed); off (tap torn down, Shortcut and Show on dimmed)
+- Words: toggle "Switch windows with a shortcut", footer explaining hold/Shift/Escape/quick-tap behavior
+- Access: standard switch; VoiceOver "Switch windows with a shortcut, on, switch"
+Status: todo
+
 ### S-088 Set how strongly transparency shows through
 As the user, with transparency effects on, I drag the "Strength" slider,
 and more or less of the windows behind (Acrylic) or the wallpaper (Mica)
@@ -1423,6 +1537,63 @@ Changed 2026-12-10 after the user tried it: Acrylic at 100% was barely different
 Confirmed: the user tried transparency effects on their Mac and said they work (2026-12-10).
 Status: done
 
+### S-094 Record a custom shortcut for the window switcher
+As the user, I open the Window Switcher page in Taskbar settings, click the
+shortcut control, and press any modifier and key (such as Command-Tab or
+Option-Tab) to make it my switcher shortcut.
+Screens: settings-switcher.png
+Depends: S-092, S-074
+Acceptance:
+- [snap] Taskbar Settings has a "Switcher" sidebar page with a "Shortcut" recorder showing the current combo (default "⌥ Tab") and a "Reset" button when changed.
+- [unit] `SwitcherShortcut` requires at least one of Command, Option, or Control plus a non-modifier key (not Escape); Shift is disallowed in the base shortcut so Shift always reverses direction.
+- [unit] Key-code formatting covers Tab, Space, Backtick, ISO Section (§), letters, digits, arrows, and function keys, and survives serialization to `UserDefaults`.
+- [self] Recording a new valid shortcut saves immediately and survives a restart; invalid input (bare key or Shift-only) keeps the previous shortcut and shows an inline error; Reset restores Option-Tab.
+- [manual] Clicking the recorder and pressing Command-Tab captures "⌘ Tab" without triggering macOS's built-in switcher, and pressing Escape cancels recording without changing the shortcut.
+UX:
+- Flow: Taskbar settings -> Window Switcher -> click Shortcut button -> "Press shortcut…" -> press modifier + key -> saved at once; Escape cancels recording; "Reset" returns to Option-Tab
+- Surface: inline control on the Window Switcher sidebar page of Taskbar settings
+- States: idle (shows current shortcut, e.g. "⌥ Tab"); recording ("Press shortcut…" highlighted); invalid key (inline message: "Include Command, Option, or Control with a key. Shift always steps backward."); Accessibility not allowed (inline notice with "Open Permissions…" button)
+- Words: sidebar/title "Switcher", label "Shortcut", recording prompt "Press shortcut…", button "Reset", tooltip "Record the modifier and key that open the window switcher"
+- Access: standard focusable button; VoiceOver reads "Shortcut, Option Tab, button" and announces "Press shortcut" when recording
+Status: todo
+
+### S-095 Choose which display shows the window switcher
+As the user, I pick Display with pointer, Display with active window, or Main
+display on the Window Switcher page of Taskbar settings, and the switcher opens
+centered on that display.
+Screens: settings-switcher.png, switcher-default.png
+Depends: S-093, S-094, S-018
+Acceptance:
+- [snap] The Window Switcher page has a "Show on" picker with "Display with pointer" (default), "Display with active window", and "Main display".
+- [unit] Target-display resolution picks the display containing the pointer, owning the frontmost window, or marked main, falling back to main when unavailable.
+- [self] Changing "Show on" moves where the switcher opens across sample displays and survives a restart.
+- [manual] On a multi-display Mac, move the pointer to a secondary display and confirm the switcher centers there, then switch the setting to "Main display" and "Display with active window".
+UX:
+- Flow: Taskbar settings -> Window Switcher -> Show on -> next open uses the chosen display; picking another option is the way back
+- Surface: inline pop-up picker on the Window Switcher page
+- States: dimmed when "Switch windows with a shortcut" is off
+- Words: label "Show on", values "Display with pointer", "Display with active window", "Main display"
+- Access: standard pop-up button; VoiceOver "Show on, Display with pointer, pop-up button"
+Status: todo
+
+### S-096 Turn the window switcher off
+As the user, I turn off "Switch windows with a shortcut" on the Window Switcher
+page of Taskbar settings, and Rebar stops intercepting the shortcut so macOS or
+another app handles it.
+Screens: settings-switcher.png
+Depends: S-094
+Acceptance:
+- [snap] The Window Switcher page starts with the toggle "Switch windows with a shortcut", on by default; turning it off dims Shortcut and Show on.
+- [self] Turning it off immediately closes any open switcher and stops the switcher from reacting to shortcuts; the choice survives a restart.
+- [manual] With Command-Tab configured and the toggle turned off, macOS's own Command-Tab switcher works again immediately without restarting Rebar.
+UX:
+- Flow: Taskbar settings -> Window Switcher -> turn off "Switch windows with a shortcut" -> event tap stops at once; turning it back on re-enables it
+- Surface: inline toggle at the top of the Window Switcher page
+- States: on (tap active when Accessibility is allowed); off (tap torn down, Shortcut and Show on dimmed)
+- Words: toggle "Switch windows with a shortcut", footer explaining hold/Shift/Escape/quick-tap behavior
+- Access: standard switch; VoiceOver "Switch windows with a shortcut, on, switch"
+Status: todo
+
 ### S-089 See a new wallpaper in Mica after changing it
 As the user, I change my wallpaper, or switch to a Space with another
 wallpaper, and Mica shows the new one without a restart.
@@ -1436,6 +1607,122 @@ Acceptance:
 Check: [unit] and the self-test pass (2026-12-10), and Acrylic's snapshots still match the shots from before S-086. While Mica is in use, `Wallpapers` compares each display's wallpaper file, placement, size, appearance, and when System Settings last set a wallpaper every second, and makes again only the displays that changed; a Space switch or a display change makes every display again once it has settled, and every display is read again each minute for moving and dynamic wallpapers. A new picture fades in over 0.4 s. With Mica not in use nothing is read or captured. Tried on the user's Mac outside the app: a capture of each of the three displays with every window above the desktop level left out gave the moving wallpaper's current picture, with no windows, menu bar, or desktop icons, in 40 ms plus the capture. Needs a person: change the wallpaper, switch to a Space with another one, wait for a moving one to change, and rearrange the displays; also whether the Screen Recording indicator shows at each minute's capture.
 Confirmed: the user tried transparency effects on their Mac and said they work (2026-12-10).
 Status: done
+
+## M13 Window switcher
+
+From the user's request on 2026-12-14: replace the standalone AltTab app with
+a Windows 11-style window switcher built into Rebar, using the windows, browser
+profiles, single-window activation, thumbnails, and materials Rebar already has.
+Ends with: quick-tapping a custom shortcut switches immediately to the previous
+window; holding it shows a centered Windows 11 thumbnail grid on the chosen
+display, with a Window Switcher page in Taskbar settings to record any shortcut,
+pick the display, or turn it off.
+
+### S-092 Switch to the previous window with a quick shortcut tap
+As the user, I tap Option-Tab (or my chosen shortcut) briefly and switch
+immediately to the window I used before, without the window switcher panel
+flashing on screen.
+Screens: switcher-default.png
+Depends: S-005, S-007
+Acceptance:
+- [unit] Window history orders open windows most-recently-used first (reconciled with the window server's front-to-back stack) and places minimized windows after them in MRU order.
+- [unit] Promoting a window on switch updates MRU order immediately, so two quick taps in a row bounce cleanly between two windows without waiting for a scan.
+- [unit] With all windows minimized, the first tap picks index 0 so it restores; with zero windows, nothing happens.
+- [self] Starting a switcher session and releasing the modifier before the hold delay (120 ms) switches to the previous window (focusing an open one or restoring a minimized one) without showing the panel.
+- [self] Starting a switcher session closes any open Rebar overlay (Start, menu, thumbnail picker, or widget popup) through `Overlays`.
+- [manual] A quick Option-Tab (or recorded Command-Tab) tap bounces between two real windows across apps or browser profiles with zero flicker and never triggers macOS's own switcher.
+UX:
+- Flow: press and release switcher shortcut within 120 ms -> previous window is focused or restored -> repeating bounces back
+- Surface: none on quick tap (acts directly on windows; holding opens the panel of S-093)
+- States: zero windows: no-op; one open window: no-op; next window minimized: restores and focuses it; Accessibility not allowed: shortcut is inactive
+- Words: none
+- Access: keyboard-only; never steals focus from the target window
+Status: doing
+Check: [unit] (119 tests) and [self] (320 + 16 checks) pass (2026-12-14). Needs a person: quick Option-Tab / Command-Tab tap on real windows.
+
+### S-093 Hold the shortcut to see and cycle open and minimized windows
+As the user, I hold the shortcut's modifier and press the key to see a Windows 11
+window switcher centered on screen with live thumbnails, step forward or backward
+(with Shift or arrow keys), and release the modifier to switch.
+Screens: switcher-default.png, switcher-solid.png, switcher-mica.png, switcher-profiles.png, switcher-many.png, switcher-no-permission.png
+Depends: S-092, S-011, S-069, S-086
+Acceptance:
+- [snap] A rounded panel using `SurfaceBackground` (Acrylic, Mica, or Solid) and `Win11` tokens shows a wrapping grid of window cards (centered rows): app icon (with browser profile mark when split), one-line title with full-title tooltip, and live thumbnail below; the selected card has a lit fill and 2 pt accent border.
+- [snap] Minimized windows sit at the end with dimmed thumbnails and a minimized symbol in the header; without Screen Recording, cards show the app icon on a plain card.
+- [snap] With many windows (20+), the grid caps height to the usable display area and scrolls to keep the selected card visible.
+- [unit] Pressing the trigger key steps forward and wraps; adding Shift steps backward and wraps; Left, Right, Up, and Down move across the grid's rows and columns.
+- [self] Holding past 120 ms opens the switcher panel; stepping updates selection; releasing the modifier focuses or restores the selected window and closes the panel; Escape or a click outside cancels without switching; clicking a card switches immediately.
+- [self] While the switcher is open, hovering a taskbar app icon does not open the thumbnail picker (`Overlays.allowsHoverPicker`).
+- [self] `Rebar --perf switcher` opens in under 50 ms cold and under 16 ms warm, with no main-thread block over 16 ms.
+- [manual] Hold Option-Tab (or Command-Tab), step across windows on multiple displays (including browser profiles, minimized windows, and Rebar's own Settings window), cancel with Escape, click a card, and confirm full-screen windows are covered cleanly.
+UX:
+- Flow: hold modifier + press key (> 120 ms) -> switcher panel appears centered -> press key / Shift+key / arrows to pick -> release modifier (or click card / press Return) -> switches and closes; Escape or click outside cancels without switching
+- Surface: non-activating floating panel at popup/switcher level (`OverlayPanel`), above menus and full-screen windows (a tool kept open only while held)
+- States: cached thumbnail shows on frame 0 while live capture refreshes off the main thread; no Screen Recording shows app icon; minimized window shows dimmed card + minimized symbol; 20+ windows scroll smoothly with overlay scroll bar; Reduce Motion skips fade
+- Words: accessibility label "Window switcher", card value "minimized" when minimized, tooltip is full window title
+- Access: full keyboard flow; selection uses both 2 pt border and lit fill (not color alone); minimized state uses symbol + VoiceOver value; Reduce Motion uses instant show/hide; Reduce Transparency uses solid Windows 11 fill
+Check: [unit], [self], [snap], and grid checks pass (2026-12-14). Needs a person: try with real windows.
+Status: doing
+
+### S-094 Record a custom shortcut for the window switcher
+As the user, I open the Window Switcher page in Taskbar settings, click the
+shortcut control, and press any modifier and key (such as Command-Tab or
+Option-Tab) to make it my switcher shortcut.
+Screens: settings-switcher.png
+Depends: S-092, S-074
+Acceptance:
+- [snap] Taskbar Settings has a "Switcher" sidebar page with a "Shortcut" recorder showing the current combo (default "⌥ Tab") and a "Reset" button when changed.
+- [unit] `SwitcherShortcut` requires at least one of Command, Option, or Control plus a non-modifier key (not Escape); Shift is disallowed in the base shortcut so Shift always reverses direction.
+- [unit] Key-code formatting covers Tab, Space, Backtick, ISO Section (§), letters, digits, arrows, and function keys, and survives serialization to `UserDefaults`.
+- [self] Recording a new valid shortcut saves immediately and survives a restart; invalid input (bare key or Shift-only) keeps the previous shortcut and shows an inline error; Reset restores Option-Tab.
+- [manual] Clicking the recorder and pressing Command-Tab captures "⌘ Tab" without triggering macOS's built-in switcher, and pressing Escape cancels recording without changing the shortcut.
+UX:
+- Flow: Taskbar settings -> Window Switcher -> click Shortcut button -> "Press shortcut…" -> press modifier + key -> saved at once; Escape cancels recording; "Reset" returns to Option-Tab
+- Surface: inline control on the Window Switcher sidebar page of Taskbar settings
+- States: idle (shows current shortcut, e.g. "⌥ Tab"); recording ("Press shortcut…" highlighted); invalid key (inline message: "Include Command, Option, or Control with a key. Shift always steps backward."); Accessibility not allowed (inline notice with "Open Permissions…" button)
+- Words: sidebar/title "Switcher", label "Shortcut", recording prompt "Press shortcut…", button "Reset", tooltip "Record the modifier and key that open the window switcher"
+- Access: standard focusable button; VoiceOver reads "Shortcut, Option Tab, button" and announces "Press shortcut" when recording
+Check: [unit], [self], [snap], and grid checks pass (2026-12-14). Needs a person: try with real windows.
+Status: doing
+
+### S-095 Choose which display shows the window switcher
+As the user, I pick Display with pointer, Display with active window, or Main
+display on the Window Switcher page of Taskbar settings, and the switcher opens
+centered on that display.
+Screens: settings-switcher.png, switcher-default.png
+Depends: S-093, S-094, S-018
+Acceptance:
+- [snap] The Window Switcher page has a "Show on" picker with "Display with pointer" (default), "Display with active window", and "Main display".
+- [unit] Target-display resolution picks the display containing the pointer, owning the frontmost window, or marked main, falling back to main when unavailable.
+- [self] Changing "Show on" moves where the switcher opens across sample displays and survives a restart.
+- [manual] On a multi-display Mac, move the pointer to a secondary display and confirm the switcher centers there, then switch the setting to "Main display" and "Display with active window".
+UX:
+- Flow: Taskbar settings -> Window Switcher -> Show on -> next open uses the chosen display; picking another option is the way back
+- Surface: inline pop-up picker on the Window Switcher page
+- States: dimmed when "Switch windows with a shortcut" is off
+- Words: label "Show on", values "Display with pointer", "Display with active window", "Main display"
+- Access: standard pop-up button; VoiceOver "Show on, Display with pointer, pop-up button"
+Check: [unit], [self], [snap], and grid checks pass (2026-12-14). Needs a person: try with real windows.
+Status: doing
+
+### S-096 Turn the window switcher off
+As the user, I turn off "Switch windows with a shortcut" on the Window Switcher
+page of Taskbar settings, and Rebar stops intercepting the shortcut so macOS or
+another app handles it.
+Screens: settings-switcher.png
+Depends: S-094
+Acceptance:
+- [snap] The Window Switcher page starts with the toggle "Switch windows with a shortcut", on by default; turning it off dims Shortcut and Show on.
+- [self] Turning it off immediately closes any open switcher and stops the switcher from reacting to shortcuts; the choice survives a restart.
+- [manual] With Command-Tab configured and the toggle turned off, macOS's own Command-Tab switcher works again immediately without restarting Rebar.
+UX:
+- Flow: Taskbar settings -> Window Switcher -> turn off "Switch windows with a shortcut" -> event tap stops at once; turning it back on re-enables it
+- Surface: inline toggle at the top of the Window Switcher page
+- States: on (tap active when Accessibility is allowed); off (tap torn down, Shortcut and Show on dimmed)
+- Words: toggle "Switch windows with a shortcut", footer explaining hold/Shift/Escape/quick-tap behavior
+- Access: standard switch; VoiceOver "Switch windows with a shortcut, on, switch"
+Check: [unit], [self], [snap], and grid checks pass (2026-12-14). Needs a person: try with real windows.
+Status: doing
 
 ## Dropped
 - Accounts, sync, sharing, analytics, onboarding tour: one user, one Mac.
@@ -1455,3 +1742,4 @@ Status: done
 - Browser profiles: the profile's own picture as the profile mark; profiles in Safari and Firefox, which work differently from Chromium.
 - Start's own right-click menus (pinned apps, All, Recommended) drawn like Windows 11, with the menu panel of S-081.
 - More transparency types (such as a clear Liquid Glass look), a tint from the accent color, and a separate choice per surface.
+- Window switcher: a second shortcut for the active app's windows only, cross-Space ("All Spaces") window discovery, in-switcher keyboard actions (W close, M minimize, Q quit) and card close buttons, and live Peek behind the switcher.

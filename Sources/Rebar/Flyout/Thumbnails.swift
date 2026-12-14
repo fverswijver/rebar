@@ -19,26 +19,39 @@ final class Thumbnails {
     @ObservationIgnored private(set) var refreshes = 0
 
     /// Takes one picture of each window ahead of time: called when the
-    /// pointer comes onto an app icon, so the pictures are there when the
-    /// picker opens a moment later.
-    func prepare(_ windows: [WindowInfo]) {
+    /// pointer comes onto an app icon or when a window switcher session starts,
+    /// so the pictures are there when the panel opens a moment later.
+    func prepare(_ windows: [WindowInfo], delay: Duration = Win11.warmDelay, maxHeight: CGFloat = Win11.thumbHeight * 2) {
         guard !samples, Self.isAllowed, loop == nil else { return }
         let ids = windows.filter { !$0.isMinimized }.map(\.id)
         guard !ids.isEmpty else { return }
         warming?.cancel()
         warming = Task { [weak self] in
-            // A pointer only passing over on its way elsewhere captures nothing.
-            try? await Task.sleep(for: Win11.warmDelay)
-            guard !Task.isCancelled else { return }
-            let fresh = await Self.capture(ids, maxHeight: Win11.thumbHeight * 2)
+            if delay > .zero {
+                try? await Task.sleep(for: delay)
+                guard !Task.isCancelled else { return }
+            }
+            let fresh = await Self.capture(ids, maxHeight: maxHeight)
             guard !Task.isCancelled else { return }
             self?.merge(fresh, asked: ids)
         }
     }
 
+    /// Captures a single window in the background (e.g., when a window leaves
+    /// the front or is about to minimize) so the switcher and picker already
+    /// have a warm picture on frame 0 without interrupting an active refresh loop.
+    func snapshot(_ id: UInt32, maxHeight: CGFloat = Win11.switcherThumbHeight * 2) {
+        guard !samples, Self.isAllowed else { return }
+        Task { [weak self] in
+            let fresh = await Self.capture([id], maxHeight: maxHeight)
+            guard !fresh.isEmpty else { return }
+            self?.merge(fresh, asked: [id])
+        }
+    }
+
     /// Refreshes the pictures of `windows` once a second until `stop()`.
     /// Pictures from last time stay up until fresh ones arrive.
-    func show(_ windows: [WindowInfo]) {
+    func show(_ windows: [WindowInfo], maxHeight: CGFloat = Win11.thumbHeight * 2) {
         loop?.cancel()
         let ids = windows.filter { !$0.isMinimized }.map(\.id)
         if samples {
@@ -48,7 +61,7 @@ final class Thumbnails {
         guard Self.isAllowed, !ids.isEmpty else { return }
         loop = Task { [weak self] in
             while !Task.isCancelled {
-                let fresh = await Self.capture(ids, maxHeight: Win11.thumbHeight * 2)
+                let fresh = await Self.capture(ids, maxHeight: maxHeight)
                 guard !Task.isCancelled else { return }
                 self?.merge(fresh, asked: ids)
                 try? await Task.sleep(for: .seconds(1))
