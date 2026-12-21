@@ -31,7 +31,9 @@ final class FlyoutController {
     /// Mouse-move monitors kept only while an unpinned picker is open (S-091).
     private var moveMonitors: [Any] = []
     private var peekTask: Task<Void, Never>?
-    private var shownIDs: [UInt32] = []
+    private var host: NSHostingView<AnyView>?
+    private var shownIDSet: Set<UInt32> = []
+    private var shownCardWidth: CGFloat = 0
     private var hiding = false
 
     init(model: TaskbarModel, thumbnails: Thumbnails = Thumbnails(), barFrame: @escaping (UInt32) -> CGRect) {
@@ -51,7 +53,9 @@ final class FlyoutController {
         model.picker.pointerLocation = { NSEvent.mouseLocation }
         // Clicks in other apps, and Escape, close the picker. Middle-clicks on the taskbar act.
         if let outside = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown], handler: { [weak self] _ in
-            MainActor.assumeIsolated { self?.model.picker.close() }
+            MainActor.assumeIsolated {
+                if self?.model.picker.dragging == nil { self?.model.picker.close() }
+            }
         }) { monitors.append(outside) }
         if let escape = NSEvent.addGlobalMonitorForEvents(matching: .keyDown, handler: { [weak self] event in
             let code = event.keyCode
@@ -92,12 +96,19 @@ final class FlyoutController {
         let frame = CGRect(x: x, y: bar.maxY + Win11.flyoutGap, width: layout.size.width, height: layout.size.height)
         model.picker.pickerFrame = frame
         setMoveTracking(!flyout.isPinned)
-        let ids = windows.map(\.id)
-        if ids != shownIDs || panel.contentView == nil {
-            shownIDs = ids
-            let host = NSHostingView(rootView: FlyoutView(cardWidth: layout.cardWidth).environment(model).environment(thumbnails))
-            host.sizingOptions = []
-            panel.contentView = host
+        let idSet = Set(windows.map(\.id))
+        if panel.contentView == nil || host == nil {
+            let newHost = NSHostingView(rootView: AnyView(FlyoutView(cardWidth: layout.cardWidth).environment(model).environment(thumbnails)))
+            newHost.sizingOptions = []
+            host = newHost
+            panel.contentView = newHost
+            shownCardWidth = layout.cardWidth
+        } else if shownCardWidth != layout.cardWidth {
+            shownCardWidth = layout.cardWidth
+            host?.rootView = AnyView(FlyoutView(cardWidth: layout.cardWidth).environment(model).environment(thumbnails))
+        }
+        if idSet != shownIDSet {
+            shownIDSet = idSet
             thumbnails.show(windows)
         }
         panel.appearance = TaskbarSettings.shared.appearance.nsAppearance
@@ -156,11 +167,13 @@ final class FlyoutController {
     /// Fades the picker out, then takes it off screen.
     private func hide() {
         thumbnails.stop()
-        shownIDs = []
+        shownIDSet = []
+        shownCardWidth = 0
         guard panel.isVisible, !hiding else { return }
         if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion || Store.isOverridden {
             panel.orderOut(nil)
             panel.contentView = nil
+            host = nil
             return
         }
         hiding = true
@@ -174,6 +187,7 @@ final class FlyoutController {
                 self.hiding = false
                 self.panel.orderOut(nil)
                 self.panel.contentView = nil
+                self.host = nil
             }
         })
     }
@@ -183,6 +197,7 @@ final class FlyoutController {
     private func trackPeek() {
         withObservationTracking {
             _ = model.picker.hoveredWindow
+            _ = model.picker.dragging
         } onChange: { [weak self] in
             Task { @MainActor in
                 self?.updatePeek()
@@ -196,7 +211,8 @@ final class FlyoutController {
     /// leaving the thumbnail puts everything back.
     private func updatePeek() {
         peekTask?.cancel()
-        guard let id = model.picker.hoveredWindow, let window = model.picker.windows.first(where: { $0.id == id }),
+        guard model.picker.dragging == nil,
+              let id = model.picker.hoveredWindow, let window = model.picker.windows.first(where: { $0.id == id }),
               !window.isMinimized, !thumbnails.samples else {
             peekPanel.orderOut(nil)
             return

@@ -21,6 +21,11 @@ final class ThumbnailPicker {
     private(set) var open: Flyout?
     /// The thumbnail the pointer rests on, for Peek and middle-click.
     var hoveredWindow: UInt32?
+    /// The thumbnail currently being dragged sideways, and its offset from its slot (S-098).
+    private(set) var dragging: UInt32?
+    private(set) var dragOffset: CGFloat = 0
+    @ObservationIgnored private var dragStart = 0
+    @ObservationIgnored private(set) var didDrag = false
     /// The app icon the pointer rests on, for middle-click.
     @ObservationIgnored private(set) var hoveredEntry: AppEntry?
 
@@ -28,6 +33,8 @@ final class ThumbnailPicker {
     @ObservationIgnored var entries: (UInt32) -> [AppEntry] = { _ in [] }
     /// Ordered windows for an app icon on a display (creation order + manual drags).
     @ObservationIgnored var orderedWindows: ((String, UInt32) -> [WindowInfo])?
+    /// Moves a thumbnail inside its app icon's stable window order (S-098).
+    @ObservationIgnored var onMoveWindow: ((_ id: UInt32, _ iconID: String, _ visibleIDs: [UInt32], _ to: Int) -> Void)?
     /// False while a hover must not open the picker (a Rebar menu is open).
     @ObservationIgnored var mayOpen: () -> Bool = { true }
     /// Called when the pointer comes onto a running app's icon, before its picker opens.
@@ -105,10 +112,57 @@ final class ThumbnailPicker {
 
     func close() {
         cancelHover()
+        dragging = nil
+        dragOffset = 0
+        didDrag = false
         hoveredWindow = nil
         pickerFrame = nil
         aim.reset()
         if open != nil { open = nil }
+    }
+
+    // MARK: - Drag to reorder (S-098)
+
+    /// Moves the dragged thumbnail sideways as the pointer crosses its neighbors.
+    func drag(_ window: WindowInfo, translation: CGFloat, pitch: CGFloat) {
+        guard let open, pitch > 0 else { return }
+        let list = windows
+        guard list.count > 1, let index = list.firstIndex(where: { $0.id == window.id }) else { return }
+        if dragging != window.id {
+            cancelHover()
+            hoveredWindow = nil
+            dragging = window.id
+            dragStart = index
+            didDrag = true
+        }
+        let target = min(max(dragStart + Int((translation / pitch).rounded()), 0), list.count - 1)
+        if target != index {
+            onMoveWindow?(window.id, open.iconID, list.map(\.id), target)
+        }
+        dragOffset = translation - CGFloat(target - dragStart) * pitch
+    }
+
+    /// Finishes a thumbnail drag, suppresses the trailing click briefly, and
+    /// schedules leave if the pointer ended outside an unpinned hover picker.
+    func endDrag() {
+        guard dragging != nil else { return }
+        dragging = nil
+        dragOffset = 0
+        Task {
+            try? await Task.sleep(for: .milliseconds(300))
+            didDrag = false
+        }
+        if !pointerInPicker && !isHoveringOpenCell() { leave() }
+    }
+
+    /// Steps a thumbnail left (`-1`) or right (`+1`), for VoiceOver custom actions.
+    func moveWindow(_ window: WindowInfo, by delta: Int) {
+        guard let open else { return }
+        let list = windows
+        guard list.count > 1, let index = list.firstIndex(where: { $0.id == window.id }) else { return }
+        let target = min(max(index + delta, 0), list.count - 1)
+        guard target != index else { return }
+        onMoveWindow?(window.id, open.iconID, list.map(\.id), target)
     }
 
     /// The picker closes when its app has no windows left.
@@ -122,7 +176,7 @@ final class ThumbnailPicker {
         if inside {
             hoveredCell = cell
             hoveredEntry = entry
-            guard open?.isPinned != true else { return }
+            guard open?.isPinned != true, dragging == nil else { return }
             if let open, open.iconID == entry.id, open.display == display {
                 cancelHover()
                 if let point = pointerLocation() { aim.record(point, at: now()) }
@@ -178,7 +232,7 @@ final class ThumbnailPicker {
     /// Keeps the safe-triangle hold alive while climbing toward the picker,
     /// and hands off at once if the pointer turns away (S-091).
     func pointerMoved(to point: CGPoint, at time: TimeInterval? = nil) {
-        guard let open, !open.isPinned else { return }
+        guard let open, !open.isPinned, dragging == nil else { return }
         aim.record(point, at: time ?? now())
         guard !pointerInPicker, let frame = pickerFrame else { return }
         if isHoveringOpenCell() { return }
@@ -214,7 +268,7 @@ final class ThumbnailPicker {
 
     /// A hover picker closes shortly after the pointer has left both the app icon and the picker.
     private func leave() {
-        guard open != nil, open?.isPinned != true, !pointerInPicker, !isHoveringOpenCell() else { return }
+        guard open != nil, open?.isPinned != true, dragging == nil, !pointerInPicker, !isHoveringOpenCell() else { return }
         if let point = pointerLocation() { aim.record(point, at: now()) }
         if let frame = pickerFrame {
             let status = aim.trackProgress(toward: frame)

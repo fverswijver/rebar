@@ -14,7 +14,7 @@ extension Snapshot {
         case .settings, .settingsAppIcons, .settingsApps, .settingsSwitcher, .settingsStart, .settingsWidgets, .settingsSystem,
              .permissions, .permissionsAllowed:
             return prepareWindows(page, rig: rig, taskbar: taskbar)
-        case .flyoutOne, .flyoutMany, .flyoutNoPermission, .barSecondary, .flyoutSecondary:
+        case .flyoutOne, .flyoutMany, .flyoutDrag, .flyoutNoPermission, .barSecondary, .flyoutSecondary:
             return prepareFlyoutAndDisplays(page, rig: rig, taskbar: taskbar)
         case .switcherDefault, .switcherSolid, .switcherMica, .switcherProfiles, .switcherMany, .switcherNoPermission:
             return prepareSwitcher(page, rig: rig, taskbar: taskbar)
@@ -132,13 +132,16 @@ extension Snapshot {
     private static func prepareFlyoutAndDisplays(_ page: Page, rig: Rig, taskbar: NSWindow) -> NSWindow {
         let model = rig.model
         switch page {
-        case .flyoutOne, .flyoutMany, .flyoutNoPermission:
+        case .flyoutOne, .flyoutMany, .flyoutDrag, .flyoutNoPermission:
             rig.flyout.thumbnails.samples = page != .flyoutNoPermission
             model.apply(windows: SeedData.windows, active: SeedData.safari)
             let id = page == .flyoutOne ? "com.apple.finder" : SeedData.safari
             if let entry = model.entries.first(where: { $0.bundleID == id }) {
                 // A click pins the picker for Safari; for one window, hover opens it.
                 if page == .flyoutOne { model.picker.hover(entry, on: model.mainDisplay, true) } else { model.click(entry) }
+            }
+            if page == .flyoutDrag, let last = model.picker.windows.last {
+                model.picker.drag(last, translation: -1.18 * Win11.cardWidth, pitch: Win11.cardWidth)
             }
             return rig.flyout.panel
         case .barSecondary, .flyoutSecondary:

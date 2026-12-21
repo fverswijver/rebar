@@ -102,6 +102,64 @@ extension SelfTest {
               "\(model.picker.windows.map(\.id))")
         model.apply(windows: SeedData.windows, active: SeedData.safari)
 
+        // S-098: Drag thumbnails sideways to reorder; suppresses click, pauses Peek, holds hover picker.
+        if let third = model.picker.windows.last {
+            model.picker.hoveredWindow = third.id
+            model.picker.drag(third, translation: -2 * Win11.cardWidth, pitch: Win11.cardWidth)
+            check("dragging a thumbnail moves it across its neighbors and clears Peek hover",
+                  model.picker.windows.map(\.id) == [23, 21, 22]
+                  && model.picker.dragging == 23
+                  && model.picker.hoveredWindow == nil,
+                  "\(model.picker.windows.map(\.id))")
+            let countBeforeDragClick = actions.log.count
+            model.pick(third)
+            check("the mouse-up that ends a thumbnail drag does not focus the window",
+                  actions.log.count == countBeforeDragClick && model.picker.open != nil)
+            model.picker.endDrag()
+            try? await Task.sleep(for: .milliseconds(400))
+        }
+        // Reorder survives closing, focus changes, and reopening.
+        model.picker.close()
+        model.apply(windows: safariShuffled, active: SeedData.safari)
+        if let app = entry(SeedData.safari) { model.click(app) }
+        check("manual thumbnail order survives closing, focus changes, and reopening",
+              model.picker.windows.map(\.id) == [23, 21, 22], "\(model.picker.windows.map(\.id))")
+        // VoiceOver Move Right / Move Left actions.
+        if let first = model.picker.windows.first {
+            model.picker.moveWindow(first, by: 1)
+            check("VoiceOver Move Right shifts a thumbnail one slot",
+                  model.picker.windows.map(\.id) == [21, 23, 22], "\(model.picker.windows.map(\.id))")
+            model.picker.moveWindow(first, by: 1)
+            check("Move Right again restores [21, 22, 23]",
+                  model.picker.windows.map(\.id) == [21, 22, 23], "\(model.picker.windows.map(\.id))")
+        }
+        model.apply(windows: SeedData.windows, active: SeedData.safari)
+
+        // Unpinned hover picker stays open while a thumbnail drag is active even if pointer leaves.
+        model.picker.close()
+        if let app = entry(SeedData.safari) {
+            model.picker.hover(app, on: model.mainDisplay, true)
+            try? await Task.sleep(for: .seconds(0.6))
+            model.picker.hover(app, on: model.mainDisplay, false)
+            model.picker.hoverPicker(true)
+        }
+        if let last = model.picker.windows.last {
+            model.picker.drag(last, translation: -Win11.cardWidth, pitch: Win11.cardWidth)
+            model.picker.hoverPicker(false)
+            try? await Task.sleep(for: .seconds(0.4))
+            check("an unpinned hover picker stays open while dragging even when the pointer leaves",
+                  model.picker.open != nil && model.picker.dragging == 23)
+            model.picker.endDrag()
+            try? await Task.sleep(for: .seconds(0.4))
+            check("releasing a drag outside an unpinned hover picker lets it close cleanly",
+                  model.picker.open == nil)
+        }
+        // Restore Safari's order to [21, 22, 23] for subsequent checks.
+        if let app = entry(SeedData.safari) { model.click(app) }
+        if let moved = model.picker.windows.first(where: { $0.id == 23 }) {
+            model.picker.moveWindow(moved, by: 1)
+        }
+
         model.picker.hoverPicker(true); model.picker.hoverPicker(false)
         try? await Task.sleep(for: .seconds(0.5))
         check("a picker opened by a click stays when the pointer leaves", model.picker.open != nil)

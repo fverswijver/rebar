@@ -6,16 +6,20 @@ struct FlyoutView: View {
     @Environment(TaskbarModel.self) private var model
     @Environment(Thumbnails.self) private var thumbnails
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let cardWidth: CGFloat
 
     var body: some View {
+        let windows = model.picker.windows
         HStack(alignment: .top, spacing: 0) {
-            ForEach(model.picker.windows) { window in
+            ForEach(Array(windows.enumerated()), id: \.element.id) { index, window in
                 ThumbnailCard(window: window, image: thumbnails.images[window.id],
                               showsIcon: thumbnails.failed.contains(window.id) || !thumbnails.samples && !Thumbnails.isAllowed,
-                              width: cardWidth)
+                              width: cardWidth, index: index, count: windows.count)
             }
         }
+        .coordinateSpace(.named("flyout"))
+        .animation(reduceMotion ? nil : Win11.motion, value: windows.map(\.id))
         .padding(Win11.flyoutPad)
         .background { SurfaceBackground() }
         .clipShape(RoundedRectangle(cornerRadius: Win11.flyoutRadius))
@@ -44,8 +48,12 @@ struct ThumbnailCard: View {
     /// No picture will come: no permission, or the capture failed.
     let showsIcon: Bool
     let width: CGFloat
+    let index: Int
+    let count: Int
     @State private var hovering = false
     @State private var overClose = false
+
+    private var isDragged: Bool { model.picker.dragging == window.id }
 
     private var title: String {
         window.title.isEmpty ? AppCatalog.shared.name(for: window.bundleID) : window.title
@@ -59,15 +67,23 @@ struct ThumbnailCard: View {
             }
             .padding(Win11.cardPad)
             .frame(width: width)
-            .background(hovering ? Win11.cellHover(scheme) : .clear, in: RoundedRectangle(cornerRadius: Win11.cellRadius))
+            .background(hovering || isDragged ? Win11.cellHover(scheme) : .clear, in: RoundedRectangle(cornerRadius: Win11.cellRadius))
             .contentShape(Rectangle())
             .animation(Win11.motion, value: hovering)
         }
         .buttonStyle(.plain)
-        .overlay(alignment: .topTrailing) { if hovering { closeButton.transition(.opacity) } }
+        .overlay(alignment: .topTrailing) {
+            if hovering && model.picker.dragging == nil { closeButton.transition(.opacity) }
+        }
         .animation(Win11.motion, value: hovering)
+        .scaleEffect(isDragged ? Win11.cardLiftScale : 1)
+        .shadow(color: .black.opacity(isDragged ? Win11.thumbShadow : 0), radius: Win11.cardPad)
+        .offset(x: isDragged ? model.picker.dragOffset : 0) // grid: ok follows the pointer while dragging
+        .zIndex(isDragged ? 1 : 0)
+        .simultaneousGesture(reorder)
         .onHover { inside in
             hovering = inside
+            guard model.picker.dragging == nil else { return }
             if inside {
                 model.picker.hoveredWindow = window.id
             } else if model.picker.hoveredWindow == window.id {
@@ -78,6 +94,16 @@ struct ThumbnailCard: View {
         .accessibilityLabel(title)
         .accessibilityValue(window.isMinimized ? "minimized" : "")
         .accessibilityAction(named: "Close") { model.close(window) }
+        .modifier(ReorderAccessibilityActions(canMoveLeft: count > 1 && index > 0,
+                                              canMoveRight: count > 1 && index < count - 1,
+                                              moveLeft: { model.picker.moveWindow(window, by: -1) },
+                                              moveRight: { model.picker.moveWindow(window, by: 1) }))
+    }
+
+    private var reorder: some Gesture {
+        DragGesture(minimumDistance: count > 1 ? Win11.dragStart : .infinity, coordinateSpace: .named("flyout"))
+            .onChanged { model.picker.drag(window, translation: $0.translation.width, pitch: width) }
+            .onEnded { _ in model.picker.endDrag() }
     }
 
     private var header: some View {
@@ -137,5 +163,33 @@ struct ThumbnailCard: View {
         .padding(Win11.cardPad)
         .help("Close this window")
         .accessibilityLabel("Close")
+    }
+}
+
+/// Adds VoiceOver "Move Left" and "Move Right" actions only when the thumbnail can move that way.
+private struct ReorderAccessibilityActions: ViewModifier {
+    let canMoveLeft: Bool
+    let canMoveRight: Bool
+    let moveLeft: () -> Void
+    let moveRight: () -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .modifier(OptionalAction(enabled: canMoveLeft, name: "Move Left", action: moveLeft))
+            .modifier(OptionalAction(enabled: canMoveRight, name: "Move Right", action: moveRight))
+    }
+}
+
+private struct OptionalAction: ViewModifier {
+    let enabled: Bool
+    let name: String
+    let action: () -> Void
+
+    func body(content: Content) -> some View {
+        if enabled {
+            content.accessibilityAction(named: name, action)
+        } else {
+            content
+        }
     }
 }

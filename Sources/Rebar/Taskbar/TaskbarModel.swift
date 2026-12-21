@@ -70,6 +70,9 @@ final class TaskbarModel {
         pinned = pins.load()
         picker.entries = { [weak self] display in self?.entries(on: display) ?? [] }
         picker.orderedWindows = { [weak self] iconID, display in self?.orderedWindows(for: iconID, on: display) ?? [] }
+        picker.onMoveWindow = { [weak self] id, iconID, visibleIDs, target in
+            self?.moveThumbnail(id, in: iconID, among: visibleIDs, to: target)
+        }
         rebuild()
     }
 
@@ -156,6 +159,17 @@ final class TaskbarModel {
     func orderedWindows(for iconID: String, on display: UInt32) -> [WindowInfo] {
         let raw = entries(on: display).first { $0.id == iconID }?.windows ?? []
         return thumbnailOrder.ordered(raw, for: iconID)
+    }
+
+    /// Reorders one thumbnail inside an app icon's stable window order (S-098).
+    func moveThumbnail(_ id: UInt32, in iconID: String, among visibleIDs: [UInt32], to target: Int) {
+        thumbnailOrder.move(id, in: iconID, among: visibleIDs, to: target)
+    }
+
+    /// Resets manual thumbnail order back to creation order (used between snapshot pages).
+    func resetThumbnailOrder() {
+        thumbnailOrder = WindowOrder()
+        thumbnailOrder.update(with: windows + ownWindows)
     }
 
     private func rebuild() {
@@ -379,6 +393,7 @@ final class TaskbarModel {
     // MARK: - Thumbnail picker
 
     func pick(_ window: WindowInfo) {
+        guard !picker.didDrag else { return }
         picker.close()
         history.promote(window.id)
         acting(window.bundleID)?.focus(window)

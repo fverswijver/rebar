@@ -80,4 +80,29 @@ struct WindowOrderTests {
         #expect(entries.first?.windows.map(\.id) == [23, 21, 22])
         #expect(Click.cycleTarget(entries[0]) == 22)
     }
+
+    @Test("Moving a thumbnail reorders the icon's windows and survives focus changes")
+    func moveWithinIcon() {
+        var order = WindowOrder()
+        let windows = [win(21), win(22), win(23), win(24)]
+        order.update(with: windows)
+        order.move(24, in: "com.apple.Safari", among: [21, 22, 23, 24], to: 1)
+        #expect(order.ordered(windows, for: "com.apple.Safari").map(\.id) == [21, 24, 22, 23])
+
+        // Focus reshuffle leaves the manually dragged order intact.
+        order.update(with: [win(22), win(23), win(21), win(24)])
+        #expect(order.ordered(windows, for: "com.apple.Safari").map(\.id) == [21, 24, 22, 23])
+    }
+
+    @Test("Moving a thumbnail on a secondary display reorders only that display's subset")
+    func moveWithinSecondarySubset() {
+        var order = WindowOrder()
+        let all = [win(21), win(22), win(23), win(24)]
+        order.update(with: all)
+        // Secondary display holds 22 and 24; drag 24 before 22.
+        order.move(24, in: "com.apple.Safari", among: [22, 24], to: 0)
+        // 21 and 23 keep their slots; 24 and 22 swap their slots.
+        #expect(order.ordered(all, for: "com.apple.Safari").map(\.id) == [21, 24, 23, 22])
+        #expect(order.ordered([win(22), win(24)], for: "com.apple.Safari").map(\.id) == [24, 22])
+    }
 }

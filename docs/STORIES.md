@@ -1772,7 +1772,7 @@ app's windows.
 Screens: flyout-drag.png
 Depends: S-097, S-024
 Acceptance:
-- [snap] `flyout-drag` shows the dragged thumbnail lifted slightly (`Win11.liftScale`) with neighboring thumbnails shifted into place.
+- [snap] `flyout-drag` shows the dragged thumbnail lifted slightly (`Win11.cardLiftScale`) with neighboring thumbnails shifted into place.
 - [unit] Moving a window to another slot updates that app icon's stable window order and preserves the order of all other windows, including when dragging within a secondary taskbar's display subset.
 - [self] Dragging a thumbnail across its neighbors commits the new order, suppresses the click that ends the drag so the window is not focused, and keeps the new order across picker close/reopen and focus changes (until the window closes).
 - [self] While a drag is in progress, Peek stays paused and an unpinned hover picker stays open even if the pointer drifts outside its bounds; releasing ends the drag cleanly.
@@ -1783,7 +1783,8 @@ UX:
 - States: single window: drag disabled; dragging: card lifts (`Win11.liftScale`), follows pointer, Peek paused, hover-leave held; Reduce Motion: swaps without slide animation
 - Words: none on screen; VoiceOver custom actions "Move Left" and "Move Right" when an app has multiple windows
 - Access: full keyboard/VoiceOver reordering via "Move Left" and "Move Right" actions on each thumbnail
-Status: todo
+Check: [unit] (127 tests), [self] (328 + 16 checks), grid checks, and flyout-drag light and dark snapshots pass (2026-12-21). Needs a person: drag thumbnails sideways on main and secondary taskbars and confirm clicks and close buttons still work.
+Status: done
 
 ### S-099 Choose how large thumbnails are in the thumbnail picker
 As the user, I drag the "Thumbnail size" slider on the Taskbar page of

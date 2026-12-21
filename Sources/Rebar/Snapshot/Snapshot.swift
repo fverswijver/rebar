@@ -68,6 +68,7 @@ enum Snapshot {
         case flyoutSecondary = "flyout-secondary"
         case flyoutOne = "flyout-one"
         case flyoutMany = "flyout-many"
+        case flyoutDrag = "flyout-drag"
         case flyoutNoPermission = "flyout-no-permission"
         case switcherDefault = "switcher-default"
         case switcherSolid = "switcher-solid"
@@ -199,6 +200,7 @@ enum Snapshot {
         let model = rig.model, widgets = rig.widgets, start = rig.start.start
         rig.flyout.thumbnails.samples = true
         model.picker.close()
+        model.resetThumbnailOrder()
         rig.switcher.switcher.cancel()
         model.endDrag()
         model.canSeeWindows = true

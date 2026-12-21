@@ -52,6 +52,8 @@ enum Win11 {
     ]
     static var noticeFont: Font { .system(size: 12 * scale, weight: .medium) }
     static let liftScale: CGFloat = 1.12
+    /// Gentler lift for large thumbnail cards so they stay clear of the flyout's edge while dragging.
+    static let cardLiftScale: CGFloat = 1.04
     static let dragStart: CGFloat = 6
 
     // Widgets on the taskbar. These follow the Size setting.

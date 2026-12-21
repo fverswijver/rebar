@@ -51,4 +51,30 @@ public struct WindowOrder: Equatable, Sendable {
         }
         return result
     }
+
+    /// Moves `id` to `targetIndex` within `visibleIDs` (all windows of `iconID`
+    /// on the main taskbar, or one display's subset on a secondary taskbar),
+    /// updating `order[iconID]` in-place while keeping every other window's slot.
+    public mutating func move(_ id: UInt32, in iconID: String, among visibleIDs: [UInt32], to targetIndex: Int) {
+        guard visibleIDs.count > 1, let from = visibleIDs.firstIndex(of: id) else { return }
+        let clamped = min(max(targetIndex, 0), visibleIDs.count - 1)
+        guard from != clamped else { return }
+
+        var reordered = visibleIDs
+        reordered.remove(at: from)
+        reordered.insert(id, at: clamped)
+
+        var current = order[iconID] ?? []
+        var known = Set(current)
+        for visible in visibleIDs where known.insert(visible).inserted {
+            current.append(visible)
+        }
+        let visibleSet = Set(visibleIDs)
+        var cursor = 0
+        for index in current.indices where visibleSet.contains(current[index]) {
+            current[index] = reordered[cursor]
+            cursor += 1
+        }
+        order[iconID] = current
+    }
 }
