@@ -20,6 +20,7 @@ buttons in Settings and Permissions use Mac title case.
 | Profile mark | The small circle with a profile's first letter at the lower right of a profile icon | badge (that is the unread count), avatar |
 | Thumbnail | A live preview card of one window | preview, tile |
 | Thumbnail picker | The flyout of thumbnails above an app icon | flyout, switcher, popup |
+| Thumbnail size | How large window thumbnails are, as a percentage of Windows 11's own size (set separately on the Taskbar page for the thumbnail picker and on the Switcher page for the window switcher) | preview size, card scale |
 | Jump menu | The right-click menu of an app icon, drawn like Windows 11's jump list: its windows, then the app's name and its actions nearest the icon | context menu, jump list |
 | Taskbar menu | The right-click menu of empty taskbar space: Widgets, Taskbar settings, Permissions, Quit Rebar | context menu, bar menu |
 | Keep running list | Apps that are not quit when their last window closes | exception list, whitelist |

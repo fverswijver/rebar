@@ -1724,6 +1724,107 @@ UX:
 Check: [unit], [self], [snap], and grid checks pass (2026-12-14). Needs a person: try with real windows.
 Status: doing
 
+## M14 Window previews: order and size
+
+From the user's request on 2026-12-21: window thumbnails jumped around as
+focus changed (because macOS Accessibility reports an app's windows in
+dynamic Z-order), thumbnails could not be rearranged manually, and
+thumbnails in the thumbnail picker and window switcher had fixed sizes.
+
+Decided with the user (2026-12-21):
+- Match Windows 11's stable creation order for each app icon's thumbnails,
+  and allow drag-and-drop reordering in the thumbnail picker.
+- Drop drag-and-drop reordering in the window switcher for now (kept in
+  Later while the switcher stays MRU-ordered).
+- Provide two separate "Thumbnail size" sliders in Taskbar settings: one
+  on the Taskbar page for the thumbnail picker, and one on the Switcher
+  page for the window switcher.
+
+Ends with: thumbnails stay in stable creation order across focus changes,
+can be dragged sideways to reorder inside the thumbnail picker, and can
+be sized independently for the thumbnail picker and the window switcher.
+
+### S-097 Keep an app's thumbnails in creation order
+As the user, I open and switch between several windows of an app and their
+thumbnails stay in the order the windows were opened, as on Windows 11,
+instead of reshuffling as focus changes.
+Screens: flyout-many.png, flyout-secondary.png
+Depends: S-012, S-020
+Acceptance:
+- [unit] Stable per-icon window order in `RebarKit`: existing windows keep their relative positions across focus, stacking, and minimize/restore changes; newly opened windows append on the right ordered by `CGWindowID` ascending (creation order, including windows already open at launch); closed windows are removed.
+- [unit] `AppEntry.windows` remains front-to-back so Command-click cycling (`Click.cycleTarget`), active browser profile detection (`Taskbar.activeIconID`), and opening a new window in a browser profile (`Click.newWindowTarget`) are unchanged.
+- [unit] Secondary taskbars show only that display's windows in the same stable order; moving a window across displays never duplicates or loses its slot.
+- [self] Focusing a later window, or minimizing and restoring a window, does not move its thumbnail in the thumbnail picker.
+- [manual] Open four windows of an app, focus them in different orders and minimize/restore one, and confirm their thumbnails stay in creation order on both main and secondary taskbars while Command-click still cycles MRU.
+UX:
+- Flow: open windows of an app -> hover or click the app icon -> thumbnails appear oldest-to-newest left to right -> focus or minimize any window -> thumbnails keep their slots
+- Surface: inline inside the existing thumbnail picker (no new UI or setting)
+- States: single window: one card as before; new window opened: appends at the right end; window closed: leaves and neighbors close the gap
+- Words: none
+- Access: VoiceOver reads thumbnails in the same stable left-to-right order
+Check: [unit] (125 tests), [self] (321 + 16 checks), grid checks, and flyout-many/flyout-secondary light and dark snapshots pass (2026-12-21). Needs a person: switch between real windows of one app and confirm thumbnails stay in creation order.
+Status: done
+
+### S-098 Drag thumbnails to reorder an app's windows
+As the user, I drag a thumbnail sideways inside the thumbnail picker and
+the other thumbnails make room, letting me set my own order for that
+app's windows.
+Screens: flyout-drag.png
+Depends: S-097, S-024
+Acceptance:
+- [snap] `flyout-drag` shows the dragged thumbnail lifted slightly (`Win11.liftScale`) with neighboring thumbnails shifted into place.
+- [unit] Moving a window to another slot updates that app icon's stable window order and preserves the order of all other windows, including when dragging within a secondary taskbar's display subset.
+- [self] Dragging a thumbnail across its neighbors commits the new order, suppresses the click that ends the drag so the window is not focused, and keeps the new order across picker close/reopen and focus changes (until the window closes).
+- [self] While a drag is in progress, Peek stays paused and an unpinned hover picker stays open even if the pointer drifts outside its bounds; releasing ends the drag cleanly.
+- [manual] Hover or click an app icon with three or more windows, drag the last thumbnail to the first slot on both main and secondary taskbars, confirm it stays there after switching windows, and confirm plain clicks and close buttons still work.
+UX:
+- Flow: open thumbnail picker -> drag a thumbnail sideways -> neighbors slide aside -> release to drop in the new slot; dragging back is the way back
+- Surface: inline inside the existing thumbnail picker (acts directly on thumbnails already on screen)
+- States: single window: drag disabled; dragging: card lifts (`Win11.liftScale`), follows pointer, Peek paused, hover-leave held; Reduce Motion: swaps without slide animation
+- Words: none on screen; VoiceOver custom actions "Move Left" and "Move Right" when an app has multiple windows
+- Access: full keyboard/VoiceOver reordering via "Move Left" and "Move Right" actions on each thumbnail
+Status: todo
+
+### S-099 Choose how large thumbnails are in the thumbnail picker
+As the user, I drag the "Thumbnail size" slider on the Taskbar page of
+Taskbar settings, and the thumbnail picker's cards grow or shrink to
+match.
+Screens: settings.png, flyout-many.png, flyout-large.png
+Depends: S-012, S-074
+Acceptance:
+- [snap] The Taskbar page has a "Thumbnails" section with a "Thumbnail size" slider from 75% to 200% in steps of 1%, with the percentage beside it; 100% is the default.
+- [snap] At 100%, `flyout-many` matches the existing Windows 11 size (208 pt card width, 116 pt thumbnail height) pixel for pixel; at 150% (`flyout-large`), card width and thumbnail height scale by 1.5x (whole points on the grid) while staying within the display's width.
+- [unit] Thumbnail picker layout in `RebarKit` scales ideal card width and thumbnail height by the chosen factor, clamps card width down to `cardMinWidth` when many windows exceed `maxWidth`, and rounds sizes to whole points.
+- [self] Changing Thumbnail size resizes an open thumbnail picker at once, captures live pictures at the scaled height (`Win11.thumbHeight * 2`), and survives a restart.
+- [manual] Pin open a multi-window thumbnail picker alongside Taskbar settings and drag Thumbnail size from 75% to 200%: the picker resizes smoothly, stays inside the display, and previews remain sharp at 200%.
+UX:
+- Flow: Taskbar settings -> Taskbar -> Thumbnails -> drag "Thumbnail size" -> open thumbnail picker resizes at once; dragging back to 100% is the way back
+- Surface: inline `SettingsSlider` in a "Thumbnails" section on the Taskbar page (changes one value on something already on screen)
+- States: 75% compact, 100% default (Windows 11's own size), 200% large; crowded picker shrinks card width to fit display width without overflowing
+- Words: section "Thumbnails", label "Thumbnail size", values "75%" to "200%", hover help "How large thumbnails are in the thumbnail picker: 100% is Windows 11's own size"
+- Access: standard slider; VoiceOver "Thumbnail size, 100%"
+Status: todo
+
+### S-100 Choose how large thumbnails are in the window switcher
+As the user, I drag the "Thumbnail size" slider on the Switcher page of
+Taskbar settings, and the window switcher's cards grow or shrink to
+match.
+Screens: settings-switcher.png, switcher-default.png, switcher-large.png
+Depends: S-093, S-094
+Acceptance:
+- [snap] The Switcher page has a "Thumbnail size" slider from 75% to 200% in steps of 1%, with the percentage beside it (100% default), dimmed while "Switch windows with a shortcut" is off.
+- [snap] At 100%, `switcher-default` matches the existing size (240 pt card width, 144 pt thumbnail height) pixel for pixel; at 150% (`switcher-large`), cards scale proportionally while keeping card widths multiples of 8 pt and card heights multiples of 4 pt (passing layout grid checks).
+- [unit] `SwitcherLayout.compute` with scaled metrics adjusts column count, wrapping rows, and scrolling cleanly across 75%-200% without overflowing `maxWidthFraction` or `maxHeightFraction`.
+- [self] Changing Thumbnail size on the Switcher page scales the switcher's layout and capture height (`Win11.switcherThumbHeight * 2`) at once and survives a restart, independently of the taskbar's Thumbnail size.
+- [manual] Set Switcher's Thumbnail size to 75%, 100%, and 175%, hold the switcher shortcut with few and many windows, and confirm the grid re-wraps, scrolls when needed, and keeps thumbnails sharp.
+UX:
+- Flow: Taskbar settings -> Switcher -> drag "Thumbnail size" -> next open (or open switcher) uses the new card size; dragging back to 100% is the way back
+- Surface: inline `SettingsSlider` on the Switcher page (changes one value on a surface)
+- States: dimmed while "Switch windows with a shortcut" is off; 75%-200% range; large sizes reduce columns per row and scroll vertically when needed
+- Words: label "Thumbnail size", values "75%" to "200%", hover help "How large thumbnails are in the window switcher: 100% is Windows 11's own size"
+- Access: standard slider; VoiceOver "Thumbnail size, 100%"
+Status: todo
+
 ## Dropped
 - Accounts, sync, sharing, analytics, onboarding tour: one user, one Mac.
 - Windows jump list of recent files and tasks: needs per-app integrations.
@@ -1742,4 +1843,4 @@ Status: doing
 - Browser profiles: the profile's own picture as the profile mark; profiles in Safari and Firefox, which work differently from Chromium.
 - Start's own right-click menus (pinned apps, All, Recommended) drawn like Windows 11, with the menu panel of S-081.
 - More transparency types (such as a clear Liquid Glass look), a tint from the accent color, and a separate choice per surface.
-- Window switcher: a second shortcut for the active app's windows only, cross-Space ("All Spaces") window discovery, in-switcher keyboard actions (W close, M minimize, Q quit) and card close buttons, and live Peek behind the switcher.
+- Window switcher: drag-and-drop reordering of window cards (deferred while the switcher stays MRU-ordered), a second shortcut for the active app's windows only, cross-Space ("All Spaces") window discovery, in-switcher keyboard actions (W close, M minimize, Q quit) and card close buttons, and live Peek behind the switcher.

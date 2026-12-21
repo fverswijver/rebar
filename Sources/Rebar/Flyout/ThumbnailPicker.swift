@@ -26,6 +26,8 @@ final class ThumbnailPicker {
 
     /// The app icons of one display's taskbar.
     @ObservationIgnored var entries: (UInt32) -> [AppEntry] = { _ in [] }
+    /// Ordered windows for an app icon on a display (creation order + manual drags).
+    @ObservationIgnored var orderedWindows: ((String, UInt32) -> [WindowInfo])?
     /// False while a hover must not open the picker (a Rebar menu is open).
     @ObservationIgnored var mayOpen: () -> Bool = { true }
     /// Called when the pointer comes onto a running app's icon, before its picker opens.
@@ -51,9 +53,10 @@ final class ThumbnailPicker {
     /// True while `hoverTask` is waiting on the safe-triangle dwell rather than a normal leave.
     @ObservationIgnored private var waitingOnAim = false
 
-    /// The windows the open picker shows.
+    /// The windows the open picker shows, in stable creation/manual order.
     var windows: [WindowInfo] {
         guard let open else { return [] }
+        if let orderedWindows { return orderedWindows(open.iconID, open.display) }
         return entries(open.display).first { $0.id == open.iconID }?.windows ?? []
     }
 

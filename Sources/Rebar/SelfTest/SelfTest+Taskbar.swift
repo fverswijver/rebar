@@ -90,6 +90,18 @@ extension SelfTest {
         check("a click on a multi-window app opens the picker and touches no window",
               model.picker.open?.isPinned == true && actions.log.count == before && flyout.panel.isVisible)
         check("the picker has one thumbnail per window", model.picker.windows.map(\.id) == [21, 22, 23])
+
+        // S-097: Thumbnails stay in creation order across focus and minimize changes.
+        let safariShuffled = SeedData.windows.filter { $0.bundleID != SeedData.safari }
+            + [SeedData.windows.first { $0.id == 23 }!,
+               SeedData.windows.first { $0.id == 21 }!,
+               { var w = SeedData.windows.first { $0.id == 22 }!; w.isMinimized = true; return w }()]
+        model.apply(windows: safariShuffled, active: SeedData.safari)
+        check("focusing a later window or minimizing one keeps thumbnails in creation order",
+              model.picker.windows.map(\.id) == [21, 22, 23] && entry(SeedData.safari)?.windows.map(\.id) == [23, 21, 22],
+              "\(model.picker.windows.map(\.id))")
+        model.apply(windows: SeedData.windows, active: SeedData.safari)
+
         model.picker.hoverPicker(true); model.picker.hoverPicker(false)
         try? await Task.sleep(for: .seconds(0.5))
         check("a picker opened by a click stays when the pointer leaves", model.picker.open != nil)

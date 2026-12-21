@@ -42,6 +42,8 @@ final class TaskbarModel {
     @ObservationIgnored private(set) var ownWindows: [WindowInfo] = []
     /// Most-recently-used window order across open and minimized windows, for the window switcher.
     @ObservationIgnored private var history = WindowHistory()
+    /// Stable left-to-right thumbnail order per app icon (creation order, plus manual drags).
+    private(set) var thumbnailOrder = WindowOrder()
     /// Left to right on the main taskbar. Dragging an app icon changes it.
     @ObservationIgnored private var order: [String] = []
     /// Each app's unread badge, and the apps that want attention.
@@ -67,6 +69,7 @@ final class TaskbarModel {
         self.pins = pins
         pinned = pins.load()
         picker.entries = { [weak self] display in self?.entries(on: display) ?? [] }
+        picker.orderedWindows = { [weak self] iconID, display in self?.orderedWindows(for: iconID, on: display) ?? [] }
         rebuild()
     }
 
@@ -148,9 +151,17 @@ final class TaskbarModel {
         bundleID == OwnWindows.bundleID ? ownActions : actions
     }
 
+    /// The windows of `iconID` on `display`, in the icon's stable left-to-right
+    /// thumbnail order (creation order by default, never reshuffled on focus).
+    func orderedWindows(for iconID: String, on display: UInt32) -> [WindowInfo] {
+        let raw = entries(on: display).first { $0.id == iconID }?.windows ?? []
+        return thumbnailOrder.ordered(raw, for: iconID)
+    }
+
     private func rebuild() {
         rememberProfiles()
         let windows = windows + ownWindows
+        thumbnailOrder.update(with: windows)
         order = Taskbar.order(previous: order, pinned: shownPins, windows: windows)
         let pins = Set(shownPins)
         let next = Taskbar.entries(order: order, pinned: pins, windows: windows,
