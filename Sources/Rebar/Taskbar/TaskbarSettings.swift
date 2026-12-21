@@ -43,6 +43,9 @@ final class TaskbarSettings {
     /// How far the icons sit above the middle of their cell, in points at 100% Size.
     static let liftRange = 0.0...6.0
     static let defaultLift = 2.0
+    /// Thumbnail size in the thumbnail picker: 75% to 200%, 100% is Windows 11's own size.
+    static let thumbnailScaleRange = ThumbnailLayout.scaleRange
+    static let defaultThumbnailScale = ThumbnailLayout.defaultScale
 
     /// Where settings are kept. Widgets keep their own settings here too.
     @ObservationIgnored let defaults: UserDefaults
@@ -65,6 +68,11 @@ final class TaskbarSettings {
     /// How far the icons sit above the middle of their cell, clear of the indicator: points at 100% Size.
     var iconLift: Double {
         didSet { defaults.set(iconLift, forKey: "taskbar.iconLift") }
+    }
+
+    /// How large thumbnails are in the thumbnail picker: 1 is Windows 11's own size (S-099).
+    var thumbnailScale: Double {
+        didSet { defaults.set(thumbnailScale, forKey: "flyout.thumbnailScale") }
     }
 
     /// True while a slider is being dragged. The taskbar follows the slider
@@ -176,6 +184,8 @@ final class TaskbarSettings {
         iconSpacing = Self.spacingRange.contains(spacing) ? spacing : Self.defaultSpacing
         let lift = defaults.object(forKey: "taskbar.iconLift") as? Double ?? Self.defaultLift
         iconLift = Self.liftRange.contains(lift) ? lift : Self.defaultLift
+        let thumbScale = defaults.object(forKey: "flyout.thumbnailScale") as? Double ?? Self.defaultThumbnailScale
+        thumbnailScale = Self.thumbnailScaleRange.contains(thumbScale) ? thumbScale : Self.defaultThumbnailScale
         appearance = BarAppearance(rawValue: defaults.string(forKey: "taskbar.appearance") ?? "") ?? .system
         transparency = Transparency(saved: defaults.object(forKey: "look.transparency") as? Bool,
                                     kind: defaults.string(forKey: "look.transparencyKind"),

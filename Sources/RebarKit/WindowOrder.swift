@@ -78,3 +78,39 @@ public struct WindowOrder: Equatable, Sendable {
         order[iconID] = current
     }
 }
+
+/// Pure layout calculations for the taskbar thumbnail picker (S-099).
+public enum ThumbnailLayout {
+    public static let scaleRange: ClosedRange<Double> = 0.75...2.0
+    public static let defaultScale: Double = 1.0
+
+    public struct Spec: Equatable, Sendable {
+        public var panelSize: CGSize
+        public var cardWidth: CGFloat
+        public var thumbHeight: CGFloat
+    }
+
+    /// Scales a base point size by `scale`, rounded to whole points.
+    public static func scaled(_ base: CGFloat, by scale: Double) -> CGFloat {
+        (base * scale).rounded()
+    }
+
+    /// Computes panel size, card width, and thumbnail height for `count` windows
+    /// within `maxWidth` at `scale`, clamping card width down to `minCardWidth`
+    /// when many windows are open.
+    public static func compute(count: Int, maxWidth: CGFloat, scale: Double = defaultScale,
+                               baseCardWidth: CGFloat = 208, minCardWidth: CGFloat = 120,
+                               baseThumbHeight: CGFloat = 116, flyoutPad: CGFloat = 8,
+                               cardPad: CGFloat = 8, cardHeader: CGFloat = 24) -> Spec {
+        let clampedScale = min(max(scale, scaleRange.lowerBound), scaleRange.upperBound)
+        let idealWidth = scaled(baseCardWidth, by: clampedScale)
+        let thumbHeight = scaled(baseThumbHeight, by: clampedScale)
+        let n = CGFloat(max(count, 1))
+        let room = floor((maxWidth - 2 * flyoutPad) / n)
+        let cardWidth = min(idealWidth, max(minCardWidth, room))
+        let panelWidth = min(maxWidth, n * cardWidth + 2 * flyoutPad)
+        let panelHeight = 2 * flyoutPad + 2 * cardPad + cardHeader + cardPad + thumbHeight
+        return Spec(panelSize: CGSize(width: panelWidth, height: panelHeight),
+                    cardWidth: cardWidth, thumbHeight: thumbHeight)
+    }
+}

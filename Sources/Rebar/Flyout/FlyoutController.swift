@@ -34,6 +34,7 @@ final class FlyoutController {
     private var host: NSHostingView<AnyView>?
     private var shownIDSet: Set<UInt32> = []
     private var shownCardWidth: CGFloat = 0
+    private var shownThumbHeight: CGFloat = 0
     private var hiding = false
 
     init(model: TaskbarModel, thumbnails: Thumbnails = Thumbnails(), barFrame: @escaping (UInt32) -> CGRect) {
@@ -41,7 +42,9 @@ final class FlyoutController {
         self.thumbnails = thumbnails
         self.barFrame = barFrame
         peekPanel.ignoresMouseEvents = true
-        model.picker.willHover = { [weak self] windows in self?.thumbnails.prepare(windows) }
+        model.picker.willHover = { [weak self] windows in
+            self?.thumbnails.prepare(windows, maxHeight: Win11.thumbHeight * 2)
+        }
         track()
         trackPeek()
         // Test runs must not react to the real mouse and keyboard of whoever is using the Mac.
@@ -71,6 +74,7 @@ final class FlyoutController {
         withObservationTracking {
             _ = model.picker.open
             _ = model.picker.windows
+            _ = TaskbarSettings.shared.thumbnailScale
         } onChange: { [weak self] in
             Task { @MainActor in
                 self?.update()
@@ -91,29 +95,34 @@ final class FlyoutController {
         let bar = barFrame(flyout.display)
         let screen = NSScreen.screens.first { $0.frame.intersects(bar) }?.frame ?? bar
         let layout = FlyoutView.layout(count: windows.count, maxWidth: screen.width - 2 * Win11.flyoutGap)
-        let x = min(max(bar.minX + flyout.anchor - layout.size.width / 2, screen.minX + Win11.flyoutGap),
-                    screen.maxX - Win11.flyoutGap - layout.size.width)
-        let frame = CGRect(x: x, y: bar.maxY + Win11.flyoutGap, width: layout.size.width, height: layout.size.height)
+        let x = min(max(bar.minX + flyout.anchor - layout.panelSize.width / 2, screen.minX + Win11.flyoutGap),
+                    screen.maxX - Win11.flyoutGap - layout.panelSize.width)
+        let frame = CGRect(x: x, y: bar.maxY + Win11.flyoutGap, width: layout.panelSize.width, height: layout.panelSize.height)
         model.picker.pickerFrame = frame
         setMoveTracking(!flyout.isPinned)
         let idSet = Set(windows.map(\.id))
+        let sizeChanged = shownCardWidth != layout.cardWidth || shownThumbHeight != layout.thumbHeight
         if panel.contentView == nil || host == nil {
-            let newHost = NSHostingView(rootView: AnyView(FlyoutView(cardWidth: layout.cardWidth).environment(model).environment(thumbnails)))
+            let newHost = NSHostingView(rootView: AnyView(FlyoutView(cardWidth: layout.cardWidth, thumbHeight: layout.thumbHeight)
+                .environment(model).environment(thumbnails)))
             newHost.sizingOptions = []
             host = newHost
             panel.contentView = newHost
             shownCardWidth = layout.cardWidth
-        } else if shownCardWidth != layout.cardWidth {
+            shownThumbHeight = layout.thumbHeight
+        } else if sizeChanged {
             shownCardWidth = layout.cardWidth
-            host?.rootView = AnyView(FlyoutView(cardWidth: layout.cardWidth).environment(model).environment(thumbnails))
+            shownThumbHeight = layout.thumbHeight
+            host?.rootView = AnyView(FlyoutView(cardWidth: layout.cardWidth, thumbHeight: layout.thumbHeight)
+                .environment(model).environment(thumbnails))
         }
-        if idSet != shownIDSet {
+        if idSet != shownIDSet || sizeChanged {
             shownIDSet = idSet
-            thumbnails.show(windows)
+            thumbnails.show(windows, maxHeight: layout.thumbHeight * 2)
         }
         panel.appearance = TaskbarSettings.shared.appearance.nsAppearance
         hiding = false
-        let still = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion || Store.isOverridden
+        let still = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion || Store.isOverridden || TaskbarSettings.shared.isAdjusting
         if panel.isVisible && panel.alphaValue > 0 {
             // Already open: glide to the next app icon.
             if still {
@@ -169,6 +178,7 @@ final class FlyoutController {
         thumbnails.stop()
         shownIDSet = []
         shownCardWidth = 0
+        shownThumbHeight = 0
         guard panel.isVisible, !hiding else { return }
         if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion || Store.isOverridden {
             panel.orderOut(nil)

@@ -132,15 +132,17 @@ enum Win11 {
     /// How long the pointer rests on a row before its second menu opens, or another row closes it.
     static let menuMoreDelay: TimeInterval = 0.3
 
-    // The thumbnail picker. These do not follow the Size setting.
+    // The thumbnail picker. These follow Thumbnail size, not the taskbar Size setting.
     static let flyoutGap: CGFloat = 12
     static let flyoutPad: CGFloat = 8
     static let flyoutRadius: CGFloat = 8
-    static let cardWidth: CGFloat = 208
+    static let baseCardWidth: CGFloat = 208
+    static var cardWidth: CGFloat { ThumbnailLayout.scaled(baseCardWidth, by: TaskbarSettings.shared.thumbnailScale) }
     static let cardMinWidth: CGFloat = 120
     static let cardPad: CGFloat = 8
     static let cardHeader: CGFloat = 24
-    static let thumbHeight: CGFloat = 116
+    static let baseThumbHeight: CGFloat = 116
+    static var thumbHeight: CGFloat { ThumbnailLayout.scaled(baseThumbHeight, by: TaskbarSettings.shared.thumbnailScale) }
     static let titleIcon: CGFloat = 16
     static let closeButton: CGFloat = 20
     static let titleFont = Font.system(size: 12)

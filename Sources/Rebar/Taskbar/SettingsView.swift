@@ -47,7 +47,7 @@ struct SettingsView: View {
     var permissions: Permissions?
     var showPermissions: () -> Void = {}
 
-    static let openSize = NSSize(width: 716, height: 440)
+    static let openSize = NSSize(width: 716, height: 540)
     private static let sidebarWidth: CGFloat = 200
     private static let minWidth: CGFloat = 640
     private static let minHeight: CGFloat = 400
@@ -129,6 +129,16 @@ private struct TaskbarPage: View {
                 Text(reduceTransparency
                      ? "Reduce transparency is on in System Settings, so Rebar stays solid."
                      : "Acrylic blurs the windows behind the taskbar, Start, and menus. Mica tints them with your wallpaper instead.")
+            }
+            Section {
+                SettingsSlider(title: "Thumbnail size", value: $settings.thumbnailScale,
+                               range: TaskbarSettings.thumbnailScaleRange, step: nil,
+                               shows: "\(Int((settings.thumbnailScale * 100).rounded()))%",
+                               help: "How large thumbnails are in the thumbnail picker: 100% is Windows 11's own size")
+            } header: {
+                Text("Thumbnails")
+            } footer: {
+                Text("100% is Windows 11's own size. Thumbnails shrink automatically when many windows are open.")
             }
         }
     }

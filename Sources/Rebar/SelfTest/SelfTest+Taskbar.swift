@@ -443,6 +443,26 @@ extension SelfTest {
         settings.scale = 1.37
         try? await Task.sleep(for: .seconds(0.3))
         check("a Size between the old steps works, and the taskbar's height is whole points", panel?.frame.height == 66, "\(panel?.frame.height ?? 0)")
+
+        // S-099: Thumbnail size defaults to 100%, resizes an open picker at once, and persists.
+        check("the Thumbnail size defaults to 100%",
+              settings.thumbnailScale == 1.0 && Win11.cardWidth == 208 && Win11.thumbHeight == 116)
+        model.apply(windows: SeedData.windows, active: SeedData.safari)
+        if let safari = model.entries.first(where: { $0.bundleID == SeedData.safari }) {
+            model.click(safari)
+            try? await Task.sleep(for: .seconds(0.2))
+            let beforeSize = rig.flyout.panel.frame.size
+            settings.thumbnailScale = 1.5
+            try? await Task.sleep(for: .seconds(0.2))
+            let afterSize = rig.flyout.panel.frame.size
+            check("changing Thumbnail size resizes an open thumbnail picker at once",
+                  beforeSize.height == 180 && afterSize.height == 238 && afterSize.width > beforeSize.width
+                  && Win11.thumbHeight == 174,
+                  "before:\(beforeSize) after:\(afterSize)")
+            model.picker.close()
+        }
+        settings.thumbnailScale = 1.4
+
         // Left in the store for the --after-restart run.
         restartPins.forEach(model.pin)
     }

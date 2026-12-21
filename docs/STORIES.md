@@ -1804,7 +1804,8 @@ UX:
 - States: 75% compact, 100% default (Windows 11's own size), 200% large; crowded picker shrinks card width to fit display width without overflowing
 - Words: section "Thumbnails", label "Thumbnail size", values "75%" to "200%", hover help "How large thumbnails are in the thumbnail picker: 100% is Windows 11's own size"
 - Access: standard slider; VoiceOver "Thumbnail size, 100%"
-Status: todo
+Check: [unit] (129 tests), [self] (330 + 17 checks), grid checks, and settings, flyout-many, and flyout-large light and dark snapshots pass (2026-12-21). Needs a person: drag the slider beside an open pinned thumbnail picker and verify crisp thumbnails at 200%.
+Status: done
 
 ### S-100 Choose how large thumbnails are in the window switcher
 As the user, I drag the "Thumbnail size" slider on the Switcher page of

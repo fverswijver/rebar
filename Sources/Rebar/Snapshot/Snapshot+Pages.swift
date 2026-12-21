@@ -14,7 +14,7 @@ extension Snapshot {
         case .settings, .settingsAppIcons, .settingsApps, .settingsSwitcher, .settingsStart, .settingsWidgets, .settingsSystem,
              .permissions, .permissionsAllowed:
             return prepareWindows(page, rig: rig, taskbar: taskbar)
-        case .flyoutOne, .flyoutMany, .flyoutDrag, .flyoutNoPermission, .barSecondary, .flyoutSecondary:
+        case .flyoutOne, .flyoutMany, .flyoutLarge, .flyoutDrag, .flyoutNoPermission, .barSecondary, .flyoutSecondary:
             return prepareFlyoutAndDisplays(page, rig: rig, taskbar: taskbar)
         case .switcherDefault, .switcherSolid, .switcherMica, .switcherProfiles, .switcherMany, .switcherNoPermission:
             return prepareSwitcher(page, rig: rig, taskbar: taskbar)
@@ -132,8 +132,9 @@ extension Snapshot {
     private static func prepareFlyoutAndDisplays(_ page: Page, rig: Rig, taskbar: NSWindow) -> NSWindow {
         let model = rig.model
         switch page {
-        case .flyoutOne, .flyoutMany, .flyoutDrag, .flyoutNoPermission:
+        case .flyoutOne, .flyoutMany, .flyoutLarge, .flyoutDrag, .flyoutNoPermission:
             rig.flyout.thumbnails.samples = page != .flyoutNoPermission
+            if page == .flyoutLarge { TaskbarSettings.shared.thumbnailScale = 1.5 }
             model.apply(windows: SeedData.windows, active: SeedData.safari)
             let id = page == .flyoutOne ? "com.apple.finder" : SeedData.safari
             if let entry = model.entries.first(where: { $0.bundleID == id }) {

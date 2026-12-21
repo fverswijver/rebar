@@ -13,6 +13,9 @@ extension SelfTest {
         check("the Icon spacing and Icon lift are kept after a restart",
               TaskbarSettings.shared.iconSpacing == 9 && TaskbarSettings.shared.iconLift == 3,
               "\(TaskbarSettings.shared.iconSpacing) \(TaskbarSettings.shared.iconLift)")
+        check("the Thumbnail size is kept after a restart",
+              TaskbarSettings.shared.thumbnailScale == 1.4,
+              "\(TaskbarSettings.shared.thumbnailScale)")
         check("the placed widgets and their order survive a restart", widgets.placed == ["media", "clock"], "\(widgets.placed)")
         check("the apps pinned to Start and their order survive a restart, apart from the taskbar's pins",
               start.start.pinned == startPins, "\(start.start.pinned)")

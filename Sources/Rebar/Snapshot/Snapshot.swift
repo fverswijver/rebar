@@ -68,6 +68,7 @@ enum Snapshot {
         case flyoutSecondary = "flyout-secondary"
         case flyoutOne = "flyout-one"
         case flyoutMany = "flyout-many"
+        case flyoutLarge = "flyout-large"
         case flyoutDrag = "flyout-drag"
         case flyoutNoPermission = "flyout-no-permission"
         case switcherDefault = "switcher-default"
@@ -162,7 +163,7 @@ enum Snapshot {
             try? await Task.sleep(for: .seconds(1))
             let pinned = rig.model.pinned
             let saved = (TaskbarSettings.shared.scale, TaskbarSettings.shared.appearance, TaskbarSettings.shared.iconPoints,
-                         TaskbarSettings.shared.iconSpacing, TaskbarSettings.shared.iconLift)
+                         TaskbarSettings.shared.iconSpacing, TaskbarSettings.shared.iconLift, TaskbarSettings.shared.thumbnailScale)
             let savedTransparency = TaskbarSettings.shared.transparency
             let backdrop = Backdrop()
             for mode in ["light", "dark"] {
@@ -187,7 +188,7 @@ enum Snapshot {
             rig.start.start.close()
             rig.media?.hidesWhenIdle = false
             (TaskbarSettings.shared.scale, TaskbarSettings.shared.appearance, TaskbarSettings.shared.iconPoints,
-             TaskbarSettings.shared.iconSpacing, TaskbarSettings.shared.iconLift) = saved
+             TaskbarSettings.shared.iconSpacing, TaskbarSettings.shared.iconLift, TaskbarSettings.shared.thumbnailScale) = saved
             TaskbarSettings.shared.transparency = savedTransparency
             print("SNAPSHOT done \(dir)")
             NSApp.terminate(nil)
@@ -236,6 +237,7 @@ enum Snapshot {
         TaskbarSettings.shared.iconPoints = TaskbarSettings.defaultIcon
         TaskbarSettings.shared.iconSpacing = TaskbarSettings.defaultSpacing
         TaskbarSettings.shared.iconLift = TaskbarSettings.defaultLift
+        TaskbarSettings.shared.thumbnailScale = TaskbarSettings.defaultThumbnailScale
         // Transparency effects off on the -solid pages only (S-086).
         TaskbarSettings.shared.transparency = .standard
         TaskbarSettings.shared.transparency.isOn = !page.isSolid

@@ -8,6 +8,7 @@ struct FlyoutView: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let cardWidth: CGFloat
+    let thumbHeight: CGFloat
 
     var body: some View {
         let windows = model.picker.windows
@@ -15,7 +16,7 @@ struct FlyoutView: View {
             ForEach(Array(windows.enumerated()), id: \.element.id) { index, window in
                 ThumbnailCard(window: window, image: thumbnails.images[window.id],
                               showsIcon: thumbnails.failed.contains(window.id) || !thumbnails.samples && !Thumbnails.isAllowed,
-                              width: cardWidth, index: index, count: windows.count)
+                              width: cardWidth, thumbHeight: thumbHeight, index: index, count: windows.count)
             }
         }
         .coordinateSpace(.named("flyout"))
@@ -29,13 +30,13 @@ struct FlyoutView: View {
         .accessibilityLabel("Thumbnail picker")
     }
 
-    /// The picker's size for `count` windows, and the card width that fits `maxWidth`.
-    static func layout(count: Int, maxWidth: CGFloat) -> (size: CGSize, cardWidth: CGFloat) {
-        let n = CGFloat(max(count, 1))
-        let room = (maxWidth - 2 * Win11.flyoutPad) / n
-        let card = min(Win11.cardWidth, max(Win11.cardMinWidth, room))
-        let height = 2 * Win11.flyoutPad + 2 * Win11.cardPad + Win11.cardHeader + Win11.cardPad + Win11.thumbHeight
-        return (CGSize(width: min(maxWidth, n * card + 2 * Win11.flyoutPad), height: height), card)
+    /// The picker's size for `count` windows, and the card width and thumbnail height that fit `maxWidth`.
+    static func layout(count: Int, maxWidth: CGFloat) -> ThumbnailLayout.Spec {
+        ThumbnailLayout.compute(count: count, maxWidth: maxWidth,
+                                scale: TaskbarSettings.shared.thumbnailScale,
+                                baseCardWidth: Win11.baseCardWidth, minCardWidth: Win11.cardMinWidth,
+                                baseThumbHeight: Win11.baseThumbHeight, flyoutPad: Win11.flyoutPad,
+                                cardPad: Win11.cardPad, cardHeader: Win11.cardHeader)
     }
 }
 
@@ -48,6 +49,7 @@ struct ThumbnailCard: View {
     /// No picture will come: no permission, or the capture failed.
     let showsIcon: Bool
     let width: CGFloat
+    let thumbHeight: CGFloat
     let index: Int
     let count: Int
     @State private var hovering = false
@@ -144,7 +146,7 @@ struct ThumbnailCard: View {
                     .transition(.opacity)
             }
         }
-        .frame(height: Win11.thumbHeight)
+        .frame(height: thumbHeight)
         .animation(Win11.fade, value: image != nil)
         .animation(Win11.fade, value: showsIcon)
     }
