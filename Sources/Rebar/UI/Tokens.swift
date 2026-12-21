@@ -163,17 +163,25 @@ enum Win11 {
     static let flyoutOut: TimeInterval = 0.1
     static let closeHover = Color(red: 0.77, green: 0.17, blue: 0.11)
 
-    // Window switcher (Alt+Tab). Does not follow the Size setting.
+    // Window switcher (Alt+Tab). Follows its own Thumbnail size, not the taskbar Size setting.
     static let switcherPad: CGFloat = 16
     static let switcherGap: CGFloat = 8
     static let switcherRadius: CGFloat = 12
     static let switcherCardRadius: CGFloat = 8
-    static let switcherCardWidth: CGFloat = 240
+    static let switcherBaseCardWidth: CGFloat = 240
+    static var switcherCardWidth: CGFloat {
+        SwitcherLayout.scaledCardWidth(switcherBaseCardWidth, by: TaskbarSettings.shared.switcherThumbnailScale)
+    }
     static let switcherCardMinWidth: CGFloat = 168
     static let switcherCardPad: CGFloat = 8
     static let switcherCardHeader: CGFloat = 24
-    static let switcherThumbHeight: CGFloat = 144
-    static let switcherCardHeight: CGFloat = 2 * switcherCardPad + switcherCardHeader + switcherCardPad + switcherThumbHeight
+    static let switcherBaseThumbHeight: CGFloat = 144
+    static var switcherThumbHeight: CGFloat {
+        SwitcherLayout.scaledThumbHeight(switcherBaseThumbHeight, by: TaskbarSettings.shared.switcherThumbnailScale)
+    }
+    static var switcherCardHeight: CGFloat {
+        2 * switcherCardPad + switcherCardHeader + switcherCardPad + switcherThumbHeight
+    }
     static let switcherSelectionBorder: CGFloat = 2
     static let switcherMaxWidthFraction: CGFloat = 0.84
     static let switcherMaxHeightFraction: CGFloat = 0.76

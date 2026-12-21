@@ -1825,7 +1825,8 @@ UX:
 - States: dimmed while "Switch windows with a shortcut" is off; 75%-200% range; large sizes reduce columns per row and scroll vertically when needed
 - Words: label "Thumbnail size", values "75%" to "200%", hover help "How large thumbnails are in the window switcher: 100% is Windows 11's own size"
 - Access: standard slider; VoiceOver "Thumbnail size, 100%"
-Status: todo
+Check: [unit] (130 tests), [self] (332 + 17 checks), grid checks, and settings-switcher, switcher-default, and switcher-large light and dark snapshots pass (2026-12-21). Needs a person: test 75%, 100%, and 175% with real windows and verify sharp live previews and smooth scrolling.
+Status: done
 
 ## Dropped
 - Accounts, sync, sharing, analytics, onboarding tour: one user, one Mac.

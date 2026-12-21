@@ -98,6 +98,24 @@ extension SelfTest {
               KeyLabels.display(settings.switcherShortcut) == "⌘ Tab",
               KeyLabels.display(settings.switcherShortcut))
 
+        // S-100: Switcher Thumbnail size defaults to 100%, resizes the panel independently, and persists.
+        check("window switcher Thumbnail size defaults to 100%",
+              settings.switcherThumbnailScale == 1.0 && Win11.switcherCardWidth == 240 && Win11.switcherThumbHeight == 144)
+        switcher.showImmediately(selected: 1, on: model.mainDisplay)
+        try? await Task.sleep(for: .milliseconds(200))
+        let baseFrame = controller.panel.frame.size
+        let prevFlyoutScale = settings.thumbnailScale
+        settings.switcherThumbnailScale = 1.5
+        try? await Task.sleep(for: .milliseconds(200))
+        let largeFrame = controller.panel.frame.size
+        check("changing switcher Thumbnail size scales switcher cards without changing taskbar Thumbnail size",
+              Win11.switcherCardWidth == 360 && Win11.switcherThumbHeight == 216
+              && largeFrame.height > baseFrame.height
+              && settings.thumbnailScale == prevFlyoutScale,
+              "base:\(baseFrame) large:\(largeFrame)")
+        switcher.cancel()
+        settings.switcherThumbnailScale = 1.35
+
         settings.switcherEnabled = false
         switcher.trigger(reverse: false, pointer: CGPoint(x: 100, y: 100))
         check("disabling the window switcher ignores triggers", !switcher.isActive)

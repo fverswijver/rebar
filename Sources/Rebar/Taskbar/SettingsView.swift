@@ -248,6 +248,11 @@ private struct SwitcherPage: View {
                     }
                 }
                 .disabled(!settings.switcherEnabled)
+                SettingsSlider(title: "Thumbnail size", value: $settings.switcherThumbnailScale,
+                               range: TaskbarSettings.switcherThumbnailScaleRange, step: nil,
+                               shows: "\(Int((settings.switcherThumbnailScale * 100).rounded()))%",
+                               help: "How large thumbnails are in the window switcher: 100% is Windows 11's own size")
+                    .disabled(!settings.switcherEnabled)
                 if let permissions, !permissions.accessibility {
                     LabeledContent("Accessibility") {
                         Button("Open Permissions…", action: showPermissions)

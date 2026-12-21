@@ -46,6 +46,9 @@ final class TaskbarSettings {
     /// Thumbnail size in the thumbnail picker: 75% to 200%, 100% is Windows 11's own size.
     static let thumbnailScaleRange = ThumbnailLayout.scaleRange
     static let defaultThumbnailScale = ThumbnailLayout.defaultScale
+    /// Thumbnail size in the window switcher: 75% to 200%, 100% is Windows 11's own size.
+    static let switcherThumbnailScaleRange = SwitcherLayout.scaleRange
+    static let defaultSwitcherThumbnailScale = SwitcherLayout.defaultScale
 
     /// Where settings are kept. Widgets keep their own settings here too.
     @ObservationIgnored let defaults: UserDefaults
@@ -149,6 +152,11 @@ final class TaskbarSettings {
         didSet { defaults.set(switcherDisplay.rawValue, forKey: "switcher.display") }
     }
 
+    /// How large thumbnails are in the window switcher: 1 is Windows 11's own size (S-100).
+    var switcherThumbnailScale: Double {
+        didSet { defaults.set(switcherThumbnailScale, forKey: "switcher.thumbnailScale") }
+    }
+
     /// A profile icon's mark shows the profile's picture instead of its letter.
     var profilePictures: Bool {
         didSet { defaults.set(profilePictures, forKey: "profiles.pictures") }
@@ -209,6 +217,8 @@ final class TaskbarSettings {
             switcherShortcut = .defaultShortcut
         }
         switcherDisplay = SwitcherDisplay(rawValue: defaults.string(forKey: "switcher.display") ?? "") ?? .pointer
+        let switcherThumb = defaults.object(forKey: "switcher.thumbnailScale") as? Double ?? Self.defaultSwitcherThumbnailScale
+        switcherThumbnailScale = Self.switcherThumbnailScaleRange.contains(switcherThumb) ? switcherThumb : Self.defaultSwitcherThumbnailScale
         profilePictures = defaults.bool(forKey: "profiles.pictures")
         settingsPage = SettingsPage(rawValue: defaults.string(forKey: "settings.page") ?? "") ?? .taskbar
         profileMarks = defaults.dictionary(forKey: "profiles.marks") as? [String: [String: Int]] ?? [:]

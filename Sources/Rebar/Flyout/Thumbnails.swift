@@ -40,7 +40,7 @@ final class Thumbnails {
     /// Captures a single window in the background (e.g., when a window leaves
     /// the front or is about to minimize) so the switcher and picker already
     /// have a warm picture on frame 0 without interrupting an active refresh loop.
-    func snapshot(_ id: UInt32, maxHeight: CGFloat = Win11.switcherThumbHeight * 2) {
+    func snapshot(_ id: UInt32, maxHeight: CGFloat = max(Win11.thumbHeight, Win11.switcherThumbHeight) * 2) {
         guard !samples, Self.isAllowed else { return }
         Task { [weak self] in
             let fresh = await Self.capture([id], maxHeight: maxHeight)

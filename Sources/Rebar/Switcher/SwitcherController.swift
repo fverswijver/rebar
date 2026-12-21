@@ -63,6 +63,7 @@ final class SwitcherController {
             _ = switcher.phase
             _ = switcher.windows
             _ = switcher.display
+            _ = TaskbarSettings.shared.switcherThumbnailScale
         } onChange: { [weak self] in
             Task { @MainActor in
                 self?.update()

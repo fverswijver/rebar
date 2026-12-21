@@ -16,7 +16,7 @@ extension Snapshot {
             return prepareWindows(page, rig: rig, taskbar: taskbar)
         case .flyoutOne, .flyoutMany, .flyoutLarge, .flyoutDrag, .flyoutNoPermission, .barSecondary, .flyoutSecondary:
             return prepareFlyoutAndDisplays(page, rig: rig, taskbar: taskbar)
-        case .switcherDefault, .switcherSolid, .switcherMica, .switcherProfiles, .switcherMany, .switcherNoPermission:
+        case .switcherDefault, .switcherLarge, .switcherSolid, .switcherMica, .switcherProfiles, .switcherMany, .switcherNoPermission:
             return prepareSwitcher(page, rig: rig, taskbar: taskbar)
         case .barWidgets, .barWidgetsIdle, .barWidgetsHidden, .barWidgetsNoAccess,
              .barWidgetsCrowded, .barWidgetsLarge, .barArranging, .barArrangingPlaced,
@@ -181,6 +181,7 @@ extension Snapshot {
             model.apply(windows: many, active: "com.apple.Safari")
             rig.switcher.switcher.showImmediately(selected: 1, on: model.mainDisplay)
         default:
+            if page == .switcherLarge { TaskbarSettings.shared.switcherThumbnailScale = 1.5 }
             model.apply(windows: SeedData.windows, active: SeedData.safari)
             rig.switcher.switcher.showImmediately(selected: 1, on: model.mainDisplay)
         }

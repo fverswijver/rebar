@@ -191,3 +191,34 @@ func displaySelection() {
     #expect(SwitcherDisplay.pick(preference: .pointer, displays: displays, mainIndex: 0,
                                  pointer: CGPoint(x: -500, y: -500), activeWindowFrame: nil) == 0)
 }
+
+@Test("SwitcherLayout scaled metrics stay on the 8 pt width / 4 pt height grid across 75%-200%")
+func layoutScaling() {
+    for scale in [0.75, 1.0, 1.37, 1.5, 2.0] {
+        let width = SwitcherLayout.scaledCardWidth(by: scale)
+        let thumb = SwitcherLayout.scaledThumbHeight(by: scale)
+        let cardHeight = 48 + thumb
+        #expect(Int(width) % 8 == 0)
+        #expect(Int(thumb) % 4 == 0)
+        #expect(Int(cardHeight) % 4 == 0)
+
+        let metrics = SwitcherLayout.Metrics(idealCardWidth: width, cardHeight: cardHeight)
+        let spec = SwitcherLayout.compute(count: 8, usableSize: CGSize(width: 1440, height: 820), metrics: metrics)
+        #expect(Int(spec.cardWidth) % 8 == 0)
+        #expect(spec.panelSize.width <= 1440 * metrics.maxWidthFraction + 1)
+        #expect(spec.panelSize.height <= 820 * metrics.maxHeightFraction + 1)
+    }
+
+    // At 100%, defaults match Windows 11 values exactly; at 150%, cards scale 1.5x.
+    #expect(SwitcherLayout.scaledCardWidth(by: 1.0) == 240)
+    #expect(SwitcherLayout.scaledThumbHeight(by: 1.0) == 144)
+    #expect(SwitcherLayout.scaledCardWidth(by: 1.5) == 360)
+    #expect(SwitcherLayout.scaledThumbHeight(by: 1.5) == 216)
+
+    // Even a single card at 200% clamps cleanly on a narrow display.
+    let bigMetrics = SwitcherLayout.Metrics(idealCardWidth: SwitcherLayout.scaledCardWidth(by: 2.0),
+                                            cardHeight: 48 + SwitcherLayout.scaledThumbHeight(by: 2.0))
+    let narrow = SwitcherLayout.compute(count: 1, usableSize: CGSize(width: 480, height: 600), metrics: bigMetrics)
+    #expect(narrow.panelSize.width <= 480)
+    #expect(Int(narrow.cardWidth) % 8 == 0)
+}

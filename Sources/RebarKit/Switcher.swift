@@ -338,6 +338,22 @@ public enum SwitcherNavigation {
 /// centering a shorter final row shifts it by a multiple of 4 pt (staying on
 /// Rebar's 4 pt layout grid).
 public enum SwitcherLayout {
+    public static let scaleRange: ClosedRange<Double> = 0.75...2.0
+    public static let defaultScale: Double = 1.0
+
+    /// Scales the switcher's ideal card width, rounded to a multiple of 8 pt
+    /// so centered rows stay on Rebar's 4 pt layout grid (S-100).
+    public static func scaledCardWidth(_ base: CGFloat = 240, by scale: Double) -> CGFloat {
+        let clamped = min(max(scale, scaleRange.lowerBound), scaleRange.upperBound)
+        return ((base * clamped) / 8).rounded() * 8
+    }
+
+    /// Scales the switcher's thumbnail height, rounded to a multiple of 4 pt (S-100).
+    public static func scaledThumbHeight(_ base: CGFloat = 144, by scale: Double) -> CGFloat {
+        let clamped = min(max(scale, scaleRange.lowerBound), scaleRange.upperBound)
+        return ((base * clamped) / 4).rounded() * 4
+    }
+
     public struct Metrics: Equatable, Sendable {
         public var pad: CGFloat
         public var gap: CGFloat
@@ -385,7 +401,8 @@ public enum SwitcherLayout {
         let cardWidth: CGFloat
         if count <= maxIdealCols {
             columns = count
-            cardWidth = metrics.idealCardWidth
+            let fit = floor((innerMaxWidth - CGFloat(columns - 1) * metrics.gap) / CGFloat(columns) / 8) * 8
+            cardWidth = min(metrics.idealCardWidth, max(metrics.minCardWidth, fit))
         } else {
             // Try fitting up to `maxIdealCols` at ideal width; shrink down to minCardWidth only if
             // single-row display is very narrow (maxIdealCols == 1).

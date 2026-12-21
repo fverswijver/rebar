@@ -72,6 +72,7 @@ enum Snapshot {
         case flyoutDrag = "flyout-drag"
         case flyoutNoPermission = "flyout-no-permission"
         case switcherDefault = "switcher-default"
+        case switcherLarge = "switcher-large"
         case switcherSolid = "switcher-solid"
         case switcherMica = "switcher-mica"
         case switcherProfiles = "switcher-profiles"
@@ -163,7 +164,8 @@ enum Snapshot {
             try? await Task.sleep(for: .seconds(1))
             let pinned = rig.model.pinned
             let saved = (TaskbarSettings.shared.scale, TaskbarSettings.shared.appearance, TaskbarSettings.shared.iconPoints,
-                         TaskbarSettings.shared.iconSpacing, TaskbarSettings.shared.iconLift, TaskbarSettings.shared.thumbnailScale)
+                         TaskbarSettings.shared.iconSpacing, TaskbarSettings.shared.iconLift,
+                         TaskbarSettings.shared.thumbnailScale, TaskbarSettings.shared.switcherThumbnailScale)
             let savedTransparency = TaskbarSettings.shared.transparency
             let backdrop = Backdrop()
             for mode in ["light", "dark"] {
@@ -188,7 +190,8 @@ enum Snapshot {
             rig.start.start.close()
             rig.media?.hidesWhenIdle = false
             (TaskbarSettings.shared.scale, TaskbarSettings.shared.appearance, TaskbarSettings.shared.iconPoints,
-             TaskbarSettings.shared.iconSpacing, TaskbarSettings.shared.iconLift, TaskbarSettings.shared.thumbnailScale) = saved
+             TaskbarSettings.shared.iconSpacing, TaskbarSettings.shared.iconLift,
+             TaskbarSettings.shared.thumbnailScale, TaskbarSettings.shared.switcherThumbnailScale) = saved
             TaskbarSettings.shared.transparency = savedTransparency
             print("SNAPSHOT done \(dir)")
             NSApp.terminate(nil)
@@ -221,6 +224,7 @@ enum Snapshot {
         TaskbarSettings.shared.switcherEnabled = true
         TaskbarSettings.shared.switcherShortcut = .defaultShortcut
         TaskbarSettings.shared.switcherDisplay = .pointer
+        TaskbarSettings.shared.switcherThumbnailScale = TaskbarSettings.defaultSwitcherThumbnailScale
         samples?.files = SampleStartSource.sampleFiles
         samples?.library = SampleStartSource.sampleApps
         samples?.needsFolderAccess = false

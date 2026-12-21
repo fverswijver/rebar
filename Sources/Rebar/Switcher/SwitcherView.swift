@@ -55,6 +55,7 @@ struct SwitcherView: View {
                                     || (!thumbnails.samples && !Thumbnails.isAllowed),
                                 isSelected: index == switcher.selectedIndex,
                                 width: layout.cardWidth,
+                                height: layout.cardHeight,
                                 onPick: { switcher.pick(window) }
                             )
                             .id(window.id)
@@ -78,8 +79,13 @@ private struct SwitcherCard: View {
     let showsIcon: Bool
     let isSelected: Bool
     let width: CGFloat
+    let height: CGFloat
     let onPick: () -> Void
     @State private var hovering = false
+
+    private var thumbHeight: CGFloat {
+        max(0, height - 3 * Win11.switcherCardPad - Win11.switcherCardHeader)
+    }
 
     private var title: String {
         window.title.isEmpty ? AppCatalog.shared.name(for: window.bundleID) : window.title
@@ -101,7 +107,7 @@ private struct SwitcherCard: View {
                 thumbnail
             }
             .padding(Win11.switcherCardPad)
-            .frame(width: width, height: Win11.switcherCardHeight)
+            .frame(width: width, height: height)
             .background(cardFill, in: RoundedRectangle(cornerRadius: Win11.switcherCardRadius))
             .overlay {
                 if isSelected {
@@ -189,6 +195,6 @@ private struct SwitcherCard: View {
                     .opacity(window.isMinimized ? 0.5 : 1)
             }
         }
-        .frame(height: Win11.switcherThumbHeight)
+        .frame(height: thumbHeight)
     }
 }
