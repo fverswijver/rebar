@@ -27,6 +27,7 @@ RebarKitTests (Swift Testing unit tests)
 | `Cover.swift` | Full-screen detection deciding when a display's taskbar hides. |
 | `Nudge.swift` | Reserved-strip shrinking/moving (`Nudge`, `NudgeMemory`) and off-screen window recovery (`Stranded`). |
 | `PickerAim.swift` | Safe-triangle diagonal pointer tracking from an app icon toward the thumbnail picker. |
+| `WindowOrder.swift` | `WindowOrder` (stable creation-order and manual drag reordering per app icon) and `ThumbnailLayout` (scaled thumbnail picker sizing). |
 | `Menus.swift` | Keyboard navigation and right-click-drag selection for Windows 11 style menus. |
 | `Widgets.swift` | Widget placement/ordering, taskbar layout with widgets, clock text, calendar month grid, and media player selection/seeking. |
 | `Start.swift` | Start layout, pinned grid dragging, Recommended ranking/filtering, and All app grouping/sorting. |
@@ -37,7 +38,7 @@ RebarKitTests (Swift Testing unit tests)
 
 - `App.swift`, `Models.swift`, `AppVersion.swift`, `SeedData.swift` — App entry point, SwiftData store (`~/Library/Application Support/Rebar/Rebar.store`), dependency wiring, and `--version` / `--windows` / `--perf` CLI flags.
 - `Taskbar/` — `TaskbarController` & `TaskbarPanel` (non-activating bottom panels per display), `TaskbarModel` (entries, clicks, drag, badges, `WindowHistory`, owns `ThumbnailPicker`), `TaskbarView`, `TaskbarSettings`, `SettingsView`, `ProfilePictures`, and `Overlays`.
-- `Flyout/` — `ThumbnailPicker` (hover/leave/aim timing), `FlyoutController` (panel + Peek), `FlyoutView`, and `Thumbnails` (ScreenCaptureKit captures, shared with the window switcher).
+- `Flyout/` — `ThumbnailPicker` (hover/leave/aim timing, sideways drag reordering), `FlyoutController` (panel + Peek), `FlyoutView`, and `Thumbnails` (ScreenCaptureKit captures, shared with the window switcher).
 - `Switcher/` — `SwitcherModel` (MRU session, 120 ms quick-tap delay, stepping, grid navigation), `SwitcherTap` (dedicated keyboard `CGEventTap` with shortcut recording mode), `SwitcherController` (pre-warmed panel, display placement), `SwitcherView` (wrapping thumbnail grid), `ShortcutRecorder`, and `KeyLabels` (`UCKeyTranslate`).
 - `Menus/` — `MenuController` (panel, keyboard, hover submenus), `MenuContents`, `MenuView`.
 - `Widgets/` — `TaskbarWidget` protocol, `WidgetStore`, `WidgetArea`, `WidgetDrawer`, `WidgetPopups`, `ClockWidget` + `CalendarPopup`, `MediaWidget` + `MediaPlayers`.
