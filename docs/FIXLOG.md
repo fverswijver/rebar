@@ -76,3 +76,9 @@ Symptom: hovering or clicking a multi-window app icon showed its thumbnails in a
 Cause: `WindowScanner` reads `kAXWindowsAttribute`, which macOS returns in dynamic Z-order (front to back), and `ThumbnailPicker.windows` displayed `AppEntry.windows` directly.
 Fix: `WindowOrder` in `RebarKit` tracks a stable left-to-right window order per app icon, seeded and appended by ascending `CGWindowID` (monotonic creation order, matching Windows 11). `ThumbnailPicker.windows` reads through `TaskbarModel.orderedWindows`, while `AppEntry.windows` stays front-to-back for Command-click cycling and browser profile detection (S-097).
 Rule: keep thumbnail display order separate from Accessibility Z-order; never feed raw `kAXWindowsAttribute` order directly into UI lists that users expect to stay still.
+
+## 2026-12-21 Switcher size self-test failed on CI's virtual display
+Symptom: `changing switcher Thumbnail size scales switcher cards without changing taskbar Thumbnail size` passed locally but failed on GitHub Actions (`macos-26`) with `base:(768.0, 512.0) large:(760.0, 512.0)`.
+Cause: CI's virtual display is smaller (~1024×768), capping the switcher's 76% max height at 512 pt; with 8 seed windows, both 100% and 150% wrapped into scrolling rows and hit the same 512 pt ceiling.
+Fix: `SelfTest+Switcher` tests card scaling with 2 windows on a single row (`224 pt -> 296 pt`), well below the height cap on any display.
+Rule: self-tests asserting that a panel grows must use a small item count that cannot saturate CI's smaller virtual display bounds.
