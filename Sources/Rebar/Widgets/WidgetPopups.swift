@@ -17,18 +17,9 @@ final class WidgetPopups {
         ghost.ignoresMouseEvents = true
         track()
         trackDrag()
+        panel.closes(onOutsideClick: { [weak self] in self?.store.close() }, onEscape: { [weak self] in self?.store.close() })
         // Test runs must not react to the real mouse and keyboard of whoever is using the Mac.
-        guard !Store.isOverridden else {
-            panel.ignoresMouseEvents = true
-            return
-        }
-        if let outside = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown], handler: { [weak self] _ in
-            MainActor.assumeIsolated { self?.store.close() }
-        }) { monitors.append(outside) }
-        if let escape = NSEvent.addGlobalMonitorForEvents(matching: .keyDown, handler: { [weak self] event in
-            let code = event.keyCode
-            MainActor.assumeIsolated { if code == 53 { self?.store.close() } }
-        }) { monitors.append(escape) }
+        guard !Store.isOverridden else { return }
         if let inside = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown, handler: { [weak self] event in
             self?.mouseDown(in: event.window)
             return event
@@ -81,7 +72,7 @@ final class WidgetPopups {
         panel.appearance = TaskbarSettings.shared.appearance.nsAppearance
         size = host.fittingSize
         place()
-        if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion || Store.isOverridden {
+        if OverlayPanel.isStill {
             panel.alphaValue = 1
             panel.orderFrontRegardless()
             return

@@ -9,7 +9,6 @@ final class StartController {
     private let model: TaskbarModel
     private let barFrame: (UInt32) -> CGRect
     private var monitors: [Any] = []
-    private var hiding = false
 
     init(start: StartModel, model: TaskbarModel, barFrame: @escaping (UInt32) -> CGRect) {
         self.start = start
@@ -23,21 +22,12 @@ final class StartController {
         start.openApp = { [weak self] id in self?.model.bringForward(id) }
         track()
         trackButton()
+        panel.closes(onOutsideClick: { [weak self] in
+            self?.start.wasOpenAtMouseDown = false
+            self?.start.close()
+        }, onEscape: { [weak self] in self?.start.close() })
         // Test runs must not react to the real mouse and keyboard of whoever is using the Mac.
-        guard !Store.isOverridden else {
-            panel.ignoresMouseEvents = true
-            return
-        }
-        if let outside = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown], handler: { [weak self] _ in
-            MainActor.assumeIsolated {
-                self?.start.wasOpenAtMouseDown = false
-                self?.start.close()
-            }
-        }) { monitors.append(outside) }
-        if let escape = NSEvent.addGlobalMonitorForEvents(matching: .keyDown, handler: { [weak self] event in
-            let code = event.keyCode
-            MainActor.assumeIsolated { if code == 53 { self?.start.close() } }
-        }) { monitors.append(escape) }
+        guard !Store.isOverridden else { return }
         if let inside = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown], handler: { [weak self] event in
             self?.mouseDown(in: event.window)
             return event
@@ -99,8 +89,8 @@ final class StartController {
         guard let display = start.display else { return hide() }
         let frame = frame(on: display)
         panel.appearance = TaskbarSettings.shared.appearance.nsAppearance
-        hiding = false
-        if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion || Store.isOverridden {
+        panel.cancelDismiss()
+        if OverlayPanel.isStill {
             panel.setFrame(frame, display: true)
             panel.alphaValue = 1
             panel.orderFrontRegardless()
@@ -122,25 +112,6 @@ final class StartController {
 
     /// Slides back down and fades out, then leaves the screen.
     private func hide() {
-        guard panel.isVisible, !hiding else { return }
-        if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion || Store.isOverridden {
-            panel.orderOut(nil)
-            return
-        }
-        hiding = true
-        let frame = panel.frame.offsetBy(dx: 0, dy: -Win11.startRise)
-        NSAnimationContext.runAnimationGroup({ context in
-            context.duration = Win11.startOut
-            context.timingFunction = CAMediaTimingFunction(name: .easeIn)
-            panel.animator().setFrame(frame, display: true)
-            panel.animator().alphaValue = 0
-        }, completionHandler: { [weak self] in
-            MainActor.assumeIsolated {
-                // Reopened while closing: leave it up.
-                guard let self, self.hiding else { return }
-                self.hiding = false
-                self.panel.orderOut(nil)
-            }
-        })
+        panel.dismiss(over: Win11.startOut, sinking: Win11.startRise, timing: .easeIn)
     }
 }

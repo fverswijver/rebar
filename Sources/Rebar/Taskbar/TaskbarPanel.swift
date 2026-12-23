@@ -92,7 +92,7 @@ final class TaskbarController {
             screens = [:]
             var displays: [BarDisplay] = []
             for screen in NSScreen.screens {
-                guard let id = (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value else { continue }
+                guard let id = screen.displayID else { continue }
                 screens[id] = screen
                 // Accessibility frames have a top-left origin on the main display.
                 let frame = CGRect(x: screen.frame.minX, y: main.frame.height - screen.frame.maxY,

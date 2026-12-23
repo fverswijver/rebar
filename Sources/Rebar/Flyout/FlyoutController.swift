@@ -2,23 +2,6 @@ import AppKit
 import SwiftUI
 import RebarKit
 
-/// A borderless panel that floats above the taskbar and never takes focus.
-final class OverlayPanel: NSPanel {
-    init(level: NSWindow.Level, shadow: Bool) {
-        super.init(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-        isFloatingPanel = true
-        self.level = level
-        hidesOnDeactivate = false
-        collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
-        isOpaque = false
-        backgroundColor = .clear
-        hasShadow = shadow
-    }
-
-    override var canBecomeKey: Bool { false }
-    override var canBecomeMain: Bool { false }
-}
-
 /// Shows the thumbnail picker above its app icon, keeps its pictures fresh,
 /// closes it on Escape or a click elsewhere, and runs Peek.
 final class FlyoutController {
@@ -35,7 +18,6 @@ final class FlyoutController {
     private var shownIDSet: Set<UInt32> = []
     private var shownCardWidth: CGFloat = 0
     private var shownThumbHeight: CGFloat = 0
-    private var hiding = false
 
     init(model: TaskbarModel, thumbnails: Thumbnails = Thumbnails(), barFrame: @escaping (UInt32) -> CGRect) {
         self.model = model
@@ -47,23 +29,14 @@ final class FlyoutController {
         }
         track()
         trackPeek()
+        panel.closes(onOutsideClick: { [weak self] in
+            if self?.model.picker.dragging == nil { self?.model.picker.close() }
+        }, onEscape: { [weak self] in self?.model.picker.close() })
         // Test runs must not react to the real mouse and keyboard of whoever is using the Mac.
-        guard !Store.isOverridden else {
-            panel.ignoresMouseEvents = true
-            return
-        }
+        guard !Store.isOverridden else { return }
         panel.acceptsMouseMovedEvents = true
         model.picker.pointerLocation = { NSEvent.mouseLocation }
-        // Clicks in other apps, and Escape, close the picker. Middle-clicks on the taskbar act.
-        if let outside = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown], handler: { [weak self] _ in
-            MainActor.assumeIsolated {
-                if self?.model.picker.dragging == nil { self?.model.picker.close() }
-            }
-        }) { monitors.append(outside) }
-        if let escape = NSEvent.addGlobalMonitorForEvents(matching: .keyDown, handler: { [weak self] event in
-            let code = event.keyCode
-            MainActor.assumeIsolated { if code == 53 { self?.model.picker.close() } }
-        }) { monitors.append(escape) }
+        // Middle-clicks on the taskbar act.
         if let middle = NSEvent.addLocalMonitorForEvents(matching: .otherMouseUp, handler: { [weak self] event in
             if event.buttonNumber == 2 { self?.model.middleClick() }
             return event
@@ -121,8 +94,8 @@ final class FlyoutController {
             thumbnails.show(windows, maxHeight: layout.thumbHeight * 2)
         }
         panel.appearance = TaskbarSettings.shared.appearance.nsAppearance
-        hiding = false
-        let still = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion || Store.isOverridden || TaskbarSettings.shared.isAdjusting
+        panel.cancelDismiss()
+        let still = OverlayPanel.isStill || TaskbarSettings.shared.isAdjusting
         if panel.isVisible && panel.alphaValue > 0 {
             // Already open: glide to the next app icon.
             if still {
@@ -179,27 +152,10 @@ final class FlyoutController {
         shownIDSet = []
         shownCardWidth = 0
         shownThumbHeight = 0
-        guard panel.isVisible, !hiding else { return }
-        if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion || Store.isOverridden {
-            panel.orderOut(nil)
-            panel.contentView = nil
-            host = nil
-            return
+        panel.dismiss(over: Win11.flyoutOut) { [weak self] in
+            self?.panel.contentView = nil
+            self?.host = nil
         }
-        hiding = true
-        NSAnimationContext.runAnimationGroup({ context in
-            context.duration = Win11.flyoutOut
-            panel.animator().alphaValue = 0
-        }, completionHandler: { [weak self] in
-            MainActor.assumeIsolated {
-                // Reopened while fading: leave it up.
-                guard let self, self.hiding else { return }
-                self.hiding = false
-                self.panel.orderOut(nil)
-                self.panel.contentView = nil
-                self.host = nil
-            }
-        })
     }
 
     // MARK: - Peek

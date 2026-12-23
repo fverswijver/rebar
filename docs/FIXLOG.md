@@ -82,3 +82,15 @@ Symptom: `changing switcher Thumbnail size scales switcher cards without changin
 Cause: CI's virtual display is smaller (~1024×768), capping the switcher's 76% max height at 512 pt; with 8 seed windows, both 100% and 150% wrapped into scrolling rows and hit the same 512 pt ceiling.
 Fix: `SelfTest+Switcher` tests card scaling with 2 windows on a single row (`224 pt -> 296 pt`), well below the height cap on any display.
 Rule: self-tests asserting that a panel grows must use a small item count that cannot saturate CI's smaller virtual display bounds.
+
+## 2026-12-23 Minimizing a window brought another window of the same app forward again
+Symptom: with one Edge window on each display and a third behind Claude, minimizing the front Edge window brought the third one over Claude, or moved the focus to Edge on the other display. The fix of 2026-12-11 seemed undone.
+Cause: `Minimize.nextWindow` looked at one stack of windows across all displays. The Edge window on the other display was next in it, so the rule took it for the window behind and left the minimize to macOS. The fix of 2026-12-11 had this gap from the start.
+Fix: the window behind is the next one on the minimized window's own display, and only a window on that display counts as jumping ahead. With nothing else on the display, the next window anywhere still counts.
+Rule: the window server's front-to-back order spans every display; anything about what the person sees behind a window must be worked out per display, and tried with windows on two displays.
+
+## 2026-12-23 A minimized Ghostty window showed every tab as a window
+Symptom: now and then the thumbnail picker showed Ghostty's one window as five, one card per tab, most with only the app's icon. It went away by itself.
+Cause: with macOS's own tabs every tab is a window. Accessibility lists only the selected tab's window while it is open, but lists every tab as a minimized window once it is minimized. Rebar counted them all until the window was restored.
+Fix: `WindowTabs.background` leaves out background tabs. Only the selected tab's window has a tab group. Windows that show up minimized together with it and were no windows before are its tabs. For a window Rebar has not seen before, the titles in the tab group decide. A background tab's frame is no help: it stays where it was when the tab was last shown.
+Rule: when a bug comes and goes, try each window state (minimized, hidden, restored, another tab) in a small test app and compare what `Rebar --windows` lists.

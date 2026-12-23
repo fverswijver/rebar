@@ -10,6 +10,15 @@ nonisolated func _AXUIElementGetWindow(_ element: AXUIElement, _ id: UnsafeMutab
 nonisolated struct AppRef: Sendable {
     let pid: pid_t
     let bundleID: String
+
+    /// The running apps that show in the Dock, for `--windows`. The scans
+    /// keep their own list, read again only when an app starts or quits.
+    static var running: [AppRef] {
+        NSWorkspace.shared.runningApplications.compactMap { app in
+            guard app.activationPolicy == .regular, let id = app.bundleIdentifier else { return nil }
+            return AppRef(pid: app.processIdentifier, bundleID: id)
+        }
+    }
 }
 
 /// Carries an AXUIElement from an observer callback to the scanner's queue so
@@ -37,6 +46,8 @@ nonisolated final class WindowScanner: @unchecked Sendable {
     private var watched: Set<CGWindowID> = []
     /// Floating windows in `elements`: kept clear of the taskbar, never counted.
     private var floatingIDs: Set<CGWindowID> = []
+    /// The last scan's windows and tabs, for telling the two apart.
+    private var seen = WindowTabs.Seen()
     private var bundleIDs: [URL: String] = [:]
     /// Each browser window's profile, read once, and how often it was tried.
     var profiles: [CGWindowID: String] = [:]
@@ -108,6 +119,7 @@ nonisolated final class WindowScanner: @unchecked Sendable {
         var floating: [WindowInfo] = []
         var floatingNow: Set<CGWindowID> = []
         var live: [CGWindowID: AXUIElement] = [:]
+        var tabs: Set<CGWindowID> = []
         var onScreen: [[String: Any]]?
         for app in apps {
             let element = AXUIElementCreateApplication(app.pid)
@@ -120,6 +132,7 @@ nonisolated final class WindowScanner: @unchecked Sendable {
                 continue
             }
             guard status == .success, let windows = raw as? [AXUIElement] else { continue }
+            let first = found.count
             for window in windows {
                 var id: CGWindowID = 0
                 guard _AXUIElementGetWindow(window, &id) == .success, id != 0 else { continue }
@@ -147,10 +160,18 @@ nonisolated final class WindowScanner: @unchecked Sendable {
                     profile: BrowserProfiles.readsProfiles(of: app.bundleID, separate: separateProfiles)
                         ? profile(of: window, id: id) : nil))
             }
+            let background = backgroundTabs(Array(found[first...]), live)
+            if !background.isEmpty {
+                found.removeAll { background.contains($0.id) }
+                tabs.formUnion(background)
+            }
         }
+        watched.formIntersection(live.keys)
+        for id in tabs { live[id] = nil }
         elements = live
         floatingIDs = floatingNow
-        watched.formIntersection(live.keys)
+        seen = WindowTabs.Seen(open: Set(found.filter { !$0.isMinimized }.map(\.id)),
+                               minimized: Set(found.filter(\.isMinimized).map(\.id)), tabs: tabs)
         profiles = profiles.filter { live[$0.key] != nil }
         profileTries = profileTries.filter { live[$0.key] != nil }
         let pids = Set(apps.map(\.pid))
@@ -159,6 +180,24 @@ nonisolated final class WindowScanner: @unchecked Sendable {
             observers[pid] = nil
         }
         return (found, floating)
+    }
+
+    /// The background tabs among one app's windows. Tab groups are read only
+    /// when several of its windows are minimized. Runs on `queue`.
+    private func backgroundTabs(_ windows: [WindowInfo], _ live: [CGWindowID: AXUIElement]) -> Set<CGWindowID> {
+        let minimized = windows.filter(\.isMinimized)
+        guard minimized.count > 1 else { return [] }
+        var titles: [CGWindowID: [String]] = [:]
+        for window in minimized { titles[window.id] = live[window.id].flatMap(tabTitles) }
+        return WindowTabs.background(in: minimized, titles: titles, before: seen)
+    }
+
+    /// The titles in the window's own tab group, or nil when it has none.
+    private func tabTitles(_ window: AXUIElement) -> [String]? {
+        let children: [AXUIElement] = value(window, kAXChildrenAttribute) ?? []
+        guard let group = children.first(where: { value($0, kAXRoleAttribute) == kAXTabGroupRole }) else { return nil }
+        let tabs: [AXUIElement] = value(group, kAXTabsAttribute) ?? []
+        return tabs.map { value($0, kAXTitleAttribute) ?? "" }
     }
 
     /// Every window Accessibility reports, kept or not, one line each: for
@@ -236,17 +275,17 @@ nonisolated final class WindowScanner: @unchecked Sendable {
 
     /// Minimizes `id`. When it is the frontmost window and its app has
     /// another open window further back, activates and raises the window
-    /// directly behind `id` first and waits for `pid` to resign active before
+    /// directly behind `id` on its display first and waits for `pid` to resign active before
     /// minimizing so AppKit never pulls another window of `pid` over it.
     /// Reports whether minimizing succeeded and the target window, if any.
-    func minimize(_ id: CGWindowID, pid: pid_t, known: [WindowInfo], ownPID: pid_t,
+    func minimize(_ id: CGWindowID, pid: pid_t, known: [WindowInfo], displays: [CGRect], ownPID: pid_t,
                   activateOwn: @escaping @Sendable (WindowInfo) -> Void,
                   fallbackActivate: @escaping @Sendable (pid_t) -> Void,
                   completion: @escaping @Sendable (Bool, WindowInfo?) -> Void) {
         queue.async { [self] in
             guard let window = elements[id], canMinimize(window) else { return completion(false, nil) }
             let stack = Minimize.ordered(known, by: Self.windowOrder())
-            let next = Minimize.nextWindow(after: id, in: stack)
+            let next = Minimize.nextWindow(after: id, in: stack, displays: displays)
             if let next {
                 activate(next, ownPID: ownPID, activateOwn: activateOwn, fallbackActivate: fallbackActivate)
                 waitUntilInactive(pid: pid)
@@ -329,7 +368,7 @@ nonisolated final class WindowScanner: @unchecked Sendable {
 
     /// Waits briefly until `pid` has resigned active, so minimizing one of
     /// its windows does not make AppKit promote another of its windows.
-    /// Runs on `queue`.
+    /// Takes under 10 ms unless the app hangs. Runs on `queue`.
     private func waitUntilInactive(pid: pid_t) {
         let app = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(app, 0.15)
@@ -342,6 +381,10 @@ nonisolated final class WindowScanner: @unchecked Sendable {
 
     /// Waits briefly for a deminiaturizing window to map back on screen.
     /// Runs on `queue`.
+    ///
+    /// Blocking here costs nothing: the app plays its animation on its main
+    /// thread and answers no Accessibility call for some 370 ms, so the first
+    /// read below takes that long, and so would any scan let in meanwhile.
     private func waitUntilRestored(_ id: CGWindowID, window: AXUIElement) {
         let deadline = CACurrentMediaTime() + 0.6
         while CACurrentMediaTime() < deadline {

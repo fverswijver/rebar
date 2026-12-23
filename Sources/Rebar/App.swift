@@ -14,6 +14,7 @@ import RebarKit
 //   Rebar --perf start         the same, Start only
 //   Rebar --perf menu          time the taskbar menu and a jump list only
 //   Rebar --perf switcher      time the window switcher only
+//   Rebar --perf windows       time the window scans only
 //   Rebar --version            print the version and build number, then quit
 
 @main
@@ -113,25 +114,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             DockHider.sync()
             trackDock()
             perfToken = DistributedNotificationCenter.default().addObserver(forName: PerfProbe.request, object: nil, queue: .main) { [weak self] note in
-                let startOnly = note.object as? String == PerfProbe.startOnly
-                let windowsOnly = note.object as? String == PerfProbe.windowsOnly
-                let menuOnly = note.object as? String == PerfProbe.menuOnly
-                let switcherOnly = note.object as? String == PerfProbe.switcherOnly
+                let only = (note.object as? String).flatMap(PerfProbe.Part.init)
                 MainActor.assumeIsolated {
                     guard let self else { return }
-                    if windowsOnly, let live = self.live {
-                        Task { await PerfProbe.measureWindows(live) }
-                        return
+                    Task {
+                        switch only {
+                        case .windows: if let live = self.live { await PerfProbe.measureWindows(live) }
+                        case .menu: await PerfProbe.measureMenus(self.menus, model: self.model, bar: self.taskbar)
+                        case .switcher: await PerfProbe.measureSwitcher(self.switcher, model: self.model)
+                        case .start, nil:
+                            await PerfProbe.measure(model: self.model, thumbnails: self.flyout.thumbnails, start: self.start,
+                                                    startOnly: only == .start)
+                        }
                     }
-                    if menuOnly {
-                        Task { await PerfProbe.measureMenus(self.menus, model: self.model, bar: self.taskbar) }
-                        return
-                    }
-                    if switcherOnly {
-                        Task { await PerfProbe.measureSwitcher(self.switcher, model: self.model) }
-                        return
-                    }
-                    Task { await PerfProbe.measure(model: self.model, thumbnails: self.flyout.thumbnails, start: self.start, startOnly: startOnly) }
                 }
             }
             // Screen Recording only improves thumbnails, so only Accessibility opens the window by itself.
@@ -256,56 +251,6 @@ enum Store {
             return try ModelContainer(for: PinnedApp.self, configurations: ModelConfiguration(url: url))
         } catch {
             fatalError("Could not open the database at \(url.path): \(error)")
-        }
-    }
-}
-
-/// `--windows`: prints what the scanner sees, to check Accessibility from a terminal.
-enum WindowDump {
-    static let request = Notification.Name("com.verswfi.rebar.windows")
-    static let path = URL.cachesDirectory.appending(path: "Rebar/windows.txt").path(percentEncoded: false)
-
-    /// Writes CLI reply data inside a user-only (0700) directory with 0600 permissions.
-    nonisolated static func writePrivate(_ text: String, to path: String) {
-        let dir = (path as NSString).deletingLastPathComponent
-        try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-        try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: dir)
-        try? text.write(toFile: path, atomically: true, encoding: .utf8)
-        try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: path)
-    }
-
-    static func run() {
-        setvbuf(stdout, nil, _IOLBF, 0)
-        guard AXIsProcessTrusted() else {
-            // This process may not look, but the running Rebar may: ask it.
-            try? FileManager.default.removeItem(atPath: path)
-            DistributedNotificationCenter.default().postNotificationName(request, object: nil, userInfo: nil, deliverImmediately: true)
-            for _ in 0..<30 where !FileManager.default.fileExists(atPath: path) { Thread.sleep(forTimeInterval: 0.1) }
-            guard let text = try? String(contentsOfFile: path, encoding: .utf8) else {
-                print("Accessibility is not allowed for this process, and no running Rebar answered")
-                exit(2)
-            }
-            try? FileManager.default.removeItem(atPath: path)
-            print(text)
-            exit(0)
-        }
-        let apps = NSWorkspace.shared.runningApplications.compactMap { app -> AppRef? in
-            guard app.activationPolicy == .regular, let id = app.bundleIdentifier else { return nil }
-            return AppRef(pid: app.processIdentifier, bundleID: id)
-        }
-        let active = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
-        WindowScanner().scan(apps: apps, separateProfiles: TaskbarSettings.shared.separateProfiles) { windows, floating in
-            for window in floating {
-                print("\(window.bundleID)\t\(window.id)\tfloating, kept clear only\t\(Int(window.frame.width))x\(Int(window.frame.height))")
-            }
-            for window in windows {
-                let state = window.isMinimized ? "minimized" : window.isFullScreen ? "full screen" : "open"
-                print("\(window.bundleID)\t\(window.id)\t\(state)\t\(Int(window.frame.width))x\(Int(window.frame.height))")
-            }
-            let entries = Taskbar.entries(pinned: [], firstSeen: Taskbar.firstSeen(previous: [], windows: windows),
-                                          windows: windows, activeBundleID: active)
-            print("\(windows.count) windows, \(entries.count) app icons, active: \(active ?? "none")")
-            exit(0)
         }
     }
 }

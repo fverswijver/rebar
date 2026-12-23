@@ -25,9 +25,11 @@ RebarKitTests (Swift Testing unit tests)
 | `Windows.swift` | `WindowRule` (Accessibility + window-server filtering), `QuitCandidate`, `QuitRule`, and `QuitTimer` (quit-on-last-window state machine). |
 | `Profiles.swift` | `BrowserProfiles` and `ToolbarButton` rules for Chromium browser profile splitting, naming, mark colors, and menu matching. |
 | `Cover.swift` | Full-screen detection deciding when a display's taskbar hides. |
+| `Minimize.swift` | `Minimize` (which window comes forward after the front one minimizes, yellow button hit-testing) and `MinimizeWatch` (state of a minimize across Rebar's own action, Accessibility, and scans). |
 | `Nudge.swift` | Reserved-strip shrinking/moving (`Nudge`, `NudgeMemory`) and off-screen window recovery (`Stranded`). |
 | `PickerAim.swift` | Safe-triangle diagonal pointer tracking from an app icon toward the thumbnail picker. |
 | `WindowOrder.swift` | `WindowOrder` (stable creation-order and manual drag reordering per app icon) and `ThumbnailLayout` (scaled thumbnail picker sizing). |
+| `WindowTabs.swift` | Tells the background tabs of a minimized window (macOS's own tabs, as in Ghostty) from windows of their own. |
 | `Menus.swift` | Keyboard navigation and right-click-drag selection for Windows 11 style menus. |
 | `Widgets.swift` | Widget placement/ordering, taskbar layout with widgets, clock text, calendar month grid, and media player selection/seeking. |
 | `Start.swift` | Start layout, pinned grid dragging, Recommended ranking/filtering, and All app grouping/sorting. |
@@ -43,8 +45,8 @@ RebarKitTests (Swift Testing unit tests)
 - `Menus/` — `MenuController` (panel, keyboard, hover submenus), `MenuContents`, `MenuView`.
 - `Widgets/` — `TaskbarWidget` protocol, `WidgetStore`, `WidgetArea`, `WidgetDrawer`, `WidgetPopups`, `ClockWidget` + `CalendarPopup`, `MediaWidget` + `MediaPlayers`.
 - `Start/` — `StartController`, `StartModel`, `StartButton`, `StartView`, `StartPinned`, `StartRecommended`, `StartAll`, `StartSources`, `SystemActions`.
-- `System/` — `WindowScanner` + `WindowScanner+Profiles` (Accessibility & Chromium profile scraping), `LiveWindows` (window-server cover/off-Space reads, nudging, `QuitTimer` driver), `FrontWindow`, `OwnWindows`, `DockHider`, `Permissions`, `PerfProbe`.
-- `UI/` — `Tokens.swift` (`Win11` sizes/colors/timings), `Transparency.swift` (`SurfaceBackground`, `BlurView`, `WallpaperPartView`), `Wallpapers.swift`, `IconPictures.swift`, `OverlayScroller.swift`, `AuxWindow.swift`, `Grid.swift`, `Theme.swift`, `WindowBehavior.swift`.
+- `System/` — `WindowScanner` + `WindowScanner+Profiles` (Accessibility & Chromium profile scraping), `LiveWindows` (window-server cover/off-Space reads, nudging, `QuitTimer` and `MinimizeWatch` driver), `MinimizeButtonTap` (event tap on the front window's yellow button), `FrontWindow`, `OwnWindows`, `DockHider`, `Permissions`, `PerfProbe`, `WindowDump` (`--windows`).
+- `UI/` — `Tokens.swift` (`Win11` sizes/colors/timings), `Transparency.swift` (`SurfaceBackground`, `BlurView`, `WallpaperPartView`), `Wallpapers.swift`, `IconPictures.swift`, `OverlayPanel.swift` (the panel of every overlay but the menus: fading out, closing on an outside click or Escape), `DisplayID.swift`, `OverlayScroller.swift`, `AuxWindow.swift`, `Grid.swift`, `Theme.swift`, `WindowBehavior.swift`.
 - `SelfTest/` — `SelfTest.swift` (`SelfTest.Rig`, runner) + one `SelfTest+<Area>.swift` file per feature area.
 - `Snapshot/` — `Snapshot.swift` (`Snapshot.Rig`, runner, `reset`, `capture`) + `Snapshot+Pages.swift` (per-area page setup helpers).
 
@@ -68,7 +70,7 @@ Only one overlay may be visible at a time: the thumbnail picker, a menu, a widge
 ## Threading and isolation
 
 - **Main actor by default**: `Rebar` compiles with `.defaultIsolation(MainActor.self)`. UI state (`@Observable` models, AppKit panels, `TaskbarSettings`) stays on `@MainActor`.
-- **Accessibility queue**: `WindowScanner` is `nonisolated` and confines all `AXUIElement` / `AXObserver` state and IPC to one serial `DispatchQueue` (`com.verswfi.rebar.windows`). Retries (`chooseProfile`, `bringBack`, `waitForFocus`) use `queue.asyncAfter` — never `Thread.sleep` on the serial queue.
+- **Accessibility queue**: `WindowScanner` is `nonisolated` and confines all `AXUIElement` / `AXObserver` state and IPC to one serial `DispatchQueue` (`com.verswfi.rebar.windows`). Retries (`chooseProfile`, `bringBack`, `waitForFocus`) use `queue.asyncAfter`, so other work runs in between. Two short waits do block the queue, because the next call must not run early: `waitUntilInactive` (under 10 ms) and `waitUntilRestored`. The second takes as long as the app's own restore animation, some 380 ms. Waiting without blocking was tried on 2026-12-23 and gained nothing: the app answers no Accessibility call during that animation, so a scan let in meanwhile took just as long.
 - **Window-server reads off main**: `LiveWindows` reads `CGWindowListCopyWindowInfo` for both `shownWindows` (full-screen cover) and `windowCounts` (off-Space windows for `QuitTimer`) on `WindowScanner`'s background queue, never on `@MainActor`.
 - **Off-main media and rendering**: `Wallpapers` captures (`SCScreenshotManager`) and blurs (`CIContext`) display wallpapers in detached `.utility` tasks; `IconPictures` renders app/file icons off the main thread and caches them by size and appearance; `Thumbnails` captures window previews asynchronously.
 

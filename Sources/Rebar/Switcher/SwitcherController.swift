@@ -12,7 +12,6 @@ final class SwitcherController {
     private let barFrame: (UInt32) -> CGRect
     private var host: NSHostingView<AnyView>!
     private var clickMonitors: [Any] = []
-    private var hiding = false
     /// What the cards were last made from, by `warmUp` or an open. Nil until then.
     private var shown: (windows: [WindowInfo], layout: SwitcherLayout.Spec)?
 
@@ -54,9 +53,8 @@ final class SwitcherController {
             .environment(model).environment(thumbnails))
     }
 
-    /// Takes the panel off the screen and stops its cards following the live pictures.
-    private func putAway() {
-        panel.orderOut(nil)
+    /// Stops the cards following the live pictures, once the panel is off the screen.
+    private func holdStill() {
         guard let shown else { return }
         let ids = Set(shown.windows.map(\.id))
         host.rootView = content(shown.windows, shown.layout, still: thumbnails.images.filter { ids.contains($0.key) })
@@ -83,7 +81,8 @@ final class SwitcherController {
         panel.orderFrontRegardless()
         DispatchQueue.main.asyncAfter(deadline: .now() + Win11.switcherFade) { [weak self] in
             guard let self, !self.switcher.isOpen else { return }
-            self.putAway()
+            self.panel.orderOut(nil)
+            self.holdStill()
             self.panel.alphaValue = 1
         }
     }
@@ -119,9 +118,9 @@ final class SwitcherController {
         panel.appearance = TaskbarSettings.shared.appearance.nsAppearance
         thumbnails.show(switcher.windows, maxHeight: Win11.switcherThumbHeight * 2)
         setClickTracking(true)
-        hiding = false
+        panel.cancelDismiss()
 
-        let still = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion || Store.isOverridden
+        let still = OverlayPanel.isStill
         if still || (panel.isVisible && panel.alphaValue > 0.99) {
             panel.alphaValue = 1
             panel.orderFrontRegardless()
@@ -151,29 +150,12 @@ final class SwitcherController {
 
     private func hide() {
         thumbnails.stop()
-        guard panel.isVisible, !hiding else { return }
-        if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion || Store.isOverridden {
-            putAway()
-            return
-        }
-        hiding = true
-        NSAnimationContext.runAnimationGroup({ context in
-            context.duration = Win11.switcherFade
-            panel.animator().alphaValue = 0
-        }, completionHandler: { [weak self] in
-            MainActor.assumeIsolated {
-                guard let self, self.hiding else { return }
-                self.hiding = false
-                self.putAway()
-            }
-        })
+        panel.dismiss(over: Win11.switcherFade) { [weak self] in self?.holdStill() }
     }
 
     /// Computes the AppKit bottom-left usable rect of `display` (clear of menu bar and taskbar).
     private func usableArea(on displayID: UInt32) -> CGRect {
-        if let screen = NSScreen.screens.first(where: {
-            ($0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value == displayID
-        }) {
+        if let screen = NSScreen.screens.first(where: { $0.displayID == displayID }) {
             let bar = barFrame(displayID)
             let bottom = model.covered.contains(displayID) ? screen.frame.minY : max(screen.frame.minY, bar.maxY)
             let top = screen.visibleFrame.maxY

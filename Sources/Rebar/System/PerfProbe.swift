@@ -8,14 +8,10 @@ import RebarKit
 enum PerfProbe {
     static let request = Notification.Name("com.verswfi.rebar.perf")
     static let path = URL.cachesDirectory.appending(path: "Rebar/perf.txt").path(percentEncoded: false)
-    /// Sent along by `Rebar --perf start`: time Start only.
-    nonisolated static let startOnly = "start"
-    /// Sent along by `Rebar --perf windows`: time the window scans only.
-    nonisolated static let windowsOnly = "windows"
-    /// Sent along by `Rebar --perf menu`: time the menus only.
-    nonisolated static let menuOnly = "menu"
-    /// Sent along by `Rebar --perf switcher`: time the window switcher only.
-    nonisolated static let switcherOnly = "switcher"
+    /// What to time, when not everything: the word after `--perf`, sent along with the request.
+    nonisolated enum Part: String {
+        case start, windows, menu, switcher
+    }
     /// How long the live part runs, so `top` can watch from outside.
     static let liveSeconds = 10.0
 
@@ -23,11 +19,8 @@ enum PerfProbe {
     static func run() {
         setvbuf(stdout, nil, _IOLBF, 0)
         try? FileManager.default.removeItem(atPath: path)
-        let only = CommandLine.arguments.contains("start") ? startOnly
-            : CommandLine.arguments.contains("windows") ? windowsOnly
-            : CommandLine.arguments.contains("menu") ? menuOnly
-            : CommandLine.arguments.contains("switcher") ? switcherOnly : nil
-        DistributedNotificationCenter.default().postNotificationName(request, object: only, userInfo: nil, deliverImmediately: true)
+        let only = CommandLine.arguments.lazy.compactMap(Part.init).first
+        DistributedNotificationCenter.default().postNotificationName(request, object: only?.rawValue, userInfo: nil, deliverImmediately: true)
         for _ in 0..<600 where !FileManager.default.fileExists(atPath: path) { Thread.sleep(forTimeInterval: 0.1) }
         guard let text = try? String(contentsOfFile: path, encoding: .utf8) else {
             print("No running Rebar answered")
@@ -137,7 +130,7 @@ enum PerfProbe {
                             each { _ = start.shownPinned }, each { _ = start.groups }, each { _ = start.sections },
                             each { _ = start.recommended }))
 
-        guard !start.isOpen, let display = NSScreen.screens.first?.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber else { return }
+        guard !start.isOpen, let display = NSScreen.screens.first?.displayID else { return }
         let view = start.view
         defer {
             start.close()
@@ -148,7 +141,7 @@ enum PerfProbe {
         for _ in 0..<6 {
             // Long enough for the panel to have left the screen, also after a run just before this one.
             try? await Task.sleep(for: .milliseconds(300))
-            opened.append(await timed(until: { controller.panel.isVisible }) { start.open(on: display.uint32Value) })
+            opened.append(await timed(until: { controller.panel.isVisible }) { start.open(on: display) })
             start.close()
         }
         try? await Task.sleep(for: .milliseconds(300))
@@ -156,7 +149,7 @@ enum PerfProbe {
                             describe(Array(opened.dropFirst()))))
 
         // Open and left alone: nothing should keep working.
-        _ = await timed(until: { controller.panel.isVisible }) { start.open(on: display.uint32Value) }
+        _ = await timed(until: { controller.panel.isVisible }) { start.open(on: display) }
         let cpuBefore = cpuSeconds()
         try? await Task.sleep(for: .seconds(3))
         lines.append(String(format: "Start, open and idle, 3 s: %.1f%% CPU", (cpuSeconds() - cpuBefore) / 3 * 100))

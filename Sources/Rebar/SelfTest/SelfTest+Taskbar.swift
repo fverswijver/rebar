@@ -369,12 +369,12 @@ extension SelfTest {
         // Minimizing a browser profile window hands focus to the app behind it, not another profile further back.
         let stack = Minimize.ordered(SeedData.profileWindows, by: [999, 63, 31, 61])
         check("minimizing a profile window behind which another app sits gives that app focus instead of another profile",
-              Minimize.nextWindow(after: 63, in: stack)?.id == 31
-              && Minimize.nextWindow(after: 63, in: Minimize.ordered(SeedData.profileWindows, by: [63, 61, 31])) == nil)
+              Minimize.nextWindow(after: 63, in: stack, displays: [])?.id == 31
+              && Minimize.nextWindow(after: 63, in: Minimize.ordered(SeedData.profileWindows, by: [63, 61, 31]), displays: []) == nil)
         let coveredStack = Minimize.ordered(SeedData.profileWindows, by: [61, 31])
         let cleanStack = Minimize.ordered(SeedData.profileWindows, by: [31, 61])
         check("z-order check flags when another window of the minimized browser landed ahead of the target app",
-              Minimize.obscured(31, by: 6, in: coveredStack) && !Minimize.obscured(31, by: 6, in: cleanStack))
+              Minimize.obscured(31, by: 6, in: coveredStack, displays: []) && !Minimize.obscured(31, by: 6, in: cleanStack, displays: []))
         let yellow = CGRect(x: 40, y: 14, width: 12, height: 12)
         check("yellow minimize button interception matches only the yellow button and yields to floating windows",
               Minimize.hitsButton(yellow, at: CGPoint(x: 46, y: 20))
