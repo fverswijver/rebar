@@ -8,6 +8,13 @@ Bundle id `com.verswfi.rebar`. Project folder: `rebar`.
 ## Replaces
 Sidebar (the Dock replacement in use today). The macOS Dock stays hidden.
 
+## What belongs in Rebar
+The best of Windows on a Mac, not Windows in place of the Mac. Rebar takes
+over what the Dock does, and window switching. The menu bar, Spotlight,
+Control Center, notifications, and window tiling stay the Mac's own. A
+feature that copies one of those does not belong in Rebar, even when
+Windows 11 has it.
+
 ## Main jobs
 1. **Switch windows from merged icons.** One icon per app, centered, with
    the Windows 11 pill under running apps (wide for the active app).

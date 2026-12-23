@@ -4,7 +4,9 @@
 
 A Windows 11 taskbar for the Mac. One icon per app at the bottom of every
 display, with thumbnails, a window switcher, a Start button, and widgets. It
-replaces the Dock, which stays hidden while Rebar runs.
+replaces the Dock, which stays hidden while Rebar runs. The menu bar, Spotlight,
+and Control Center stay as they are: Rebar brings the best of Windows to the
+Mac and leaves the rest of the Mac alone.
 
 **[Try the demo](https://fverswijver.github.io/rebar/)**: a working copy of the
 taskbar in your browser.
