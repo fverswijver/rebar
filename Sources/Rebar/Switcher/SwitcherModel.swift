@@ -140,8 +140,8 @@ final class SwitcherModel {
         delayTask?.cancel()
         delayTask = nil
         phase = .idle
+        // `selectedIndex` stays: the panel still shows it while it fades out.
         windows = []
-        selectedIndex = 0
         singleAlreadyActive = false
     }
 

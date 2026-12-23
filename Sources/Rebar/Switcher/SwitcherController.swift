@@ -13,6 +13,8 @@ final class SwitcherController {
     private var host: NSHostingView<AnyView>!
     private var clickMonitors: [Any] = []
     private var hiding = false
+    /// What the cards were last made from, by `warmUp` or an open. Nil until then.
+    private var shown: (windows: [WindowInfo], layout: SwitcherLayout.Spec)?
 
     init(switcher: SwitcherModel, model: TaskbarModel, thumbnails: Thumbnails,
          barFrame: @escaping (UInt32) -> CGRect) {
@@ -28,8 +30,7 @@ final class SwitcherController {
         if Store.isOverridden { panel.ignoresMouseEvents = true }
 
         let emptyLayout = SwitcherLayout.compute(count: 0, usableSize: CGSize(width: 1440, height: 900))
-        host = NSHostingView(rootView: AnyView(SwitcherView(switcher: switcher, layout: emptyLayout)
-            .environment(model).environment(thumbnails)))
+        host = NSHostingView(rootView: content([], emptyLayout))
         host.sizingOptions = []
         panel.contentView = host
 
@@ -43,17 +44,46 @@ final class SwitcherController {
         setClickTracking(false)
     }
 
-    /// Pre-warms the panel once off-screen after launch so the first open stays fast.
-    func warmUp() {
-        let sample = SwitcherLayout.compute(count: 1, usableSize: CGSize(width: 1440, height: 900))
-        host.rootView = AnyView(SwitcherView(switcher: switcher, layout: sample)
+    /// Making a card costs about 3 ms, so the cards stay in the panel after it
+    /// hides, and the next open only changes what is on them.
+    ///
+    /// Hidden cards show `still` pictures: following the live ones would draw
+    /// every card again each time the thumbnail picker refreshes.
+    private func content(_ windows: [WindowInfo], _ layout: SwitcherLayout.Spec, still: [UInt32: CGImage]? = nil) -> AnyView {
+        AnyView(SwitcherView(switcher: switcher, windows: windows, layout: layout, still: still)
             .environment(model).environment(thumbnails))
-        panel.setFrame(CGRect(origin: .zero, size: sample.panelSize), display: false)
+    }
+
+    /// Takes the panel off the screen and stops its cards following the live pictures.
+    private func putAway() {
+        panel.orderOut(nil)
+        guard let shown else { return }
+        let ids = Set(shown.windows.map(\.id))
+        host.rootView = content(shown.windows, shown.layout, still: thumbnails.images.filter { ids.contains($0.key) })
+    }
+
+    /// Makes the cards of the windows open now, away from every display, so the
+    /// first open stays fast. Right after launch it waits for the first windows.
+    func warmUp() {
+        let windows = withObservationTracking {
+            model.switcherWindows
+        } onChange: { [weak self] in
+            Task { @MainActor in
+                guard let self, self.shown == nil else { return }
+                self.warmUp()
+            }
+        }
+        guard !windows.isEmpty, shown == nil, !switcher.isOpen else { return }
+        let layout = layout(count: windows.count, in: usableArea(on: model.mainDisplay).size)
+        shown = (windows, layout)
+        host.rootView = content(windows, layout)
+        let away = NSScreen.screens.map(\.frame.minX).min() ?? 0
+        panel.setFrame(CGRect(origin: CGPoint(x: away - layout.panelSize.width * 2, y: 0), size: layout.panelSize), display: false)
         panel.alphaValue = 0
         panel.orderFrontRegardless()
         DispatchQueue.main.asyncAfter(deadline: .now() + Win11.switcherFade) { [weak self] in
             guard let self, !self.switcher.isOpen else { return }
-            self.panel.orderOut(nil)
+            self.putAway()
             self.panel.alphaValue = 1
         }
     }
@@ -80,20 +110,10 @@ final class SwitcherController {
             return
         }
         let usable = usableArea(on: switcher.display)
-        let metrics = SwitcherLayout.Metrics(
-            pad: Win11.switcherPad,
-            gap: Win11.switcherGap,
-            idealCardWidth: Win11.switcherCardWidth,
-            minCardWidth: Win11.switcherCardMinWidth,
-            cardHeight: Win11.switcherCardHeight,
-            maxWidthFraction: Win11.switcherMaxWidthFraction,
-            maxHeightFraction: Win11.switcherMaxHeightFraction
-        )
-        let layout = SwitcherLayout.compute(count: switcher.windows.count, usableSize: usable.size, metrics: metrics)
+        let layout = layout(count: switcher.windows.count, in: usable.size)
         switcher.columns = layout.columns
-
-        host.rootView = AnyView(SwitcherView(switcher: switcher, layout: layout)
-            .environment(model).environment(thumbnails))
+        shown = (switcher.windows, layout)
+        host.rootView = content(switcher.windows, layout)
         let frame = SwitcherLayout.frame(size: layout.panelSize, in: usable)
         panel.setFrame(frame, display: true)
         panel.appearance = TaskbarSettings.shared.appearance.nsAppearance
@@ -116,11 +136,24 @@ final class SwitcherController {
         }
     }
 
+    private func layout(count: Int, in size: CGSize) -> SwitcherLayout.Spec {
+        let metrics = SwitcherLayout.Metrics(
+            pad: Win11.switcherPad,
+            gap: Win11.switcherGap,
+            idealCardWidth: Win11.switcherCardWidth,
+            minCardWidth: Win11.switcherCardMinWidth,
+            cardHeight: Win11.switcherCardHeight,
+            maxWidthFraction: Win11.switcherMaxWidthFraction,
+            maxHeightFraction: Win11.switcherMaxHeightFraction
+        )
+        return SwitcherLayout.compute(count: count, usableSize: size, metrics: metrics)
+    }
+
     private func hide() {
         thumbnails.stop()
         guard panel.isVisible, !hiding else { return }
         if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion || Store.isOverridden {
-            panel.orderOut(nil)
+            putAway()
             return
         }
         hiding = true
@@ -131,7 +164,7 @@ final class SwitcherController {
             MainActor.assumeIsolated {
                 guard let self, self.hiding else { return }
                 self.hiding = false
-                self.panel.orderOut(nil)
+                self.putAway()
             }
         })
     }

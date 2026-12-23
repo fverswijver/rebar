@@ -8,7 +8,11 @@ struct SwitcherView: View {
     @Environment(Thumbnails.self) private var thumbnails
     @Environment(\.colorScheme) private var scheme
     let switcher: SwitcherModel
+    /// The windows on the cards. They stay after the switcher closes, so the cards do too.
+    let windows: [WindowInfo]
     let layout: SwitcherLayout.Spec
+    /// Pictures to show instead of the live ones while the panel is hidden.
+    let still: [UInt32: CGImage]?
 
     var body: some View {
         Group {
@@ -19,9 +23,11 @@ struct SwitcherView: View {
                             .background { OverlayScroller() }
                     }
                     .onChange(of: switcher.selectedIndex) {
-                        if let id = switcher.selectedWindow?.id {
-                            proxy.scrollTo(id, anchor: .center)
-                        }
+                        proxy.scrollTo(switcher.selectedIndex, anchor: .center)
+                    }
+                    // The grid is still where the last session left it.
+                    .onChange(of: switcher.isOpen, initial: true) {
+                        if switcher.isOpen { proxy.scrollTo(switcher.selectedIndex, anchor: .center) }
                     }
                 }
             } else {
@@ -46,19 +52,21 @@ struct SwitcherView: View {
             ForEach(Array(layout.rows.enumerated()), id: \.offset) { _, row in
                 HStack(spacing: Win11.switcherGap) {
                     ForEach(row, id: \.self) { index in
-                        if switcher.windows.indices.contains(index) {
-                            let window = switcher.windows[index]
+                        if windows.indices.contains(index) {
+                            let window = windows[index]
                             SwitcherCard(
                                 window: window,
-                                image: thumbnails.images[window.id],
-                                showsIcon: thumbnails.failed.contains(window.id)
-                                    || (!thumbnails.samples && !Thumbnails.isAllowed),
+                                image: (still ?? thumbnails.images)[window.id],
+                                showsIcon: still == nil && (thumbnails.failed.contains(window.id)
+                                    || (!thumbnails.samples && !Thumbnails.isAllowed)),
                                 isSelected: index == switcher.selectedIndex,
+                                isOpen: switcher.isOpen,
                                 width: layout.cardWidth,
                                 height: layout.cardHeight,
                                 onPick: { switcher.pick(window) }
                             )
-                            .id(window.id)
+                            // The place, not the window: a new order changes cards, never makes them again.
+                            .id(index)
                             .gridProbe("card-\(index)", area: "switcher", edge: nil)
                         }
                     }
@@ -78,6 +86,7 @@ private struct SwitcherCard: View {
     let image: CGImage?
     let showsIcon: Bool
     let isSelected: Bool
+    let isOpen: Bool
     let width: CGFloat
     let height: CGFloat
     let onPick: () -> Void
@@ -119,6 +128,8 @@ private struct SwitcherCard: View {
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
+        // A panel that leaves the screen does not say the pointer left the card.
+        .onChange(of: isOpen) { if !isOpen { hovering = false } }
         .help(title)
         .accessibilityLabel(accessibilityTitle)
         .accessibilityValue(window.isMinimized ? "minimized" : "")
@@ -150,9 +161,13 @@ private struct SwitcherCard: View {
         .frame(height: Win11.switcherCardHeader)
     }
 
+    private func icon(_ size: CGFloat) -> Image {
+        Image(nsImage: IconPictures.shared.picture(.app(window.bundleID), size: size, dark: scheme == .dark))
+    }
+
     private var iconWithMark: some View {
         ZStack(alignment: .bottomTrailing) {
-            Image(nsImage: AppCatalog.shared.icon(for: window.bundleID))
+            icon(Win11.titleIcon)
                 .resizable()
                 .frame(width: Win11.titleIcon, height: Win11.titleIcon)
             if let mark {
@@ -189,7 +204,7 @@ private struct SwitcherCard: View {
                     .shadow(color: .black.opacity(Win11.thumbShadow), radius: Win11.cellGap)
                     .opacity(window.isMinimized ? 0.6 : 1)
             } else if showsIcon || window.isMinimized {
-                Image(nsImage: AppCatalog.shared.icon(for: window.bundleID))
+                icon(Win11.cell)
                     .resizable()
                     .frame(width: Win11.cell, height: Win11.cell)
                     .opacity(window.isMinimized ? 0.5 : 1)

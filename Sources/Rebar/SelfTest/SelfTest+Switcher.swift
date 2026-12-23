@@ -59,6 +59,10 @@ extension SelfTest {
         try? await Task.sleep(for: .milliseconds(200))
         check("Escape cancels without switching windows and hides the panel",
               actions.log.count == countBeforeCancel && !switcher.isOpen && !controller.panel.isVisible)
+        // The cards stay in the hidden panel for a fast next open: nothing on them may still act.
+        switcher.commit()
+        check("a closed switcher has no selected window and ignores a late commit",
+              switcher.selectedWindow == nil && actions.log.count == countBeforeCancel)
 
         // Clicking a minimized card restores it and closes the switcher.
         switcher.showImmediately(selected: 1, on: model.mainDisplay)

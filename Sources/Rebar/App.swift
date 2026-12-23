@@ -142,7 +142,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             menus.warmUp()
             switcher.warmUp()
         }
-        warmMenuIcons()
+        warmIcons()
 
         Snapshot.runIfRequested(Snapshot.Rig(model: model, permissions: permissions, taskbar: taskbar,
                                              permissionsWindow: permissionsWindow, settingsWindow: settingsWindow,
@@ -172,17 +172,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         switcher.willOpen = { overlays.opening(.switcher) }
     }
 
-    /// Draws the jump list's app icons ahead of time, off the main thread,
-    /// whenever the taskbar's app icons change, so a right-click finds them ready.
-    private func warmMenuIcons() {
+    /// Draws the app icons of the jump list and the window switcher ahead of
+    /// time, off the main thread, whenever the taskbar's app icons change.
+    private func warmIcons() {
         let apps = withObservationTracking {
             Set(model.entries.map(\.bundleID))
         } onChange: { [weak self] in
-            Task { @MainActor in self?.warmMenuIcons() }
+            Task { @MainActor in self?.warmIcons() }
         }
         Task {
             for dark in [false, true] {
-                await IconPictures.shared.warm(apps.map { .app($0) }, sizes: [Win11.menuIcon], dark: dark)
+                await IconPictures.shared.warm(apps.map { .app($0) }, sizes: [Win11.menuIcon, Win11.titleIcon, Win11.cell], dark: dark)
             }
         }
     }
