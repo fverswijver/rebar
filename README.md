@@ -1,10 +1,12 @@
-# Rebar
+# Rebar: a Windows 11 taskbar for the Mac
 
 ![Rebar with Start open above the taskbar: light appearance at the left, dark at the right](docs/readme-header.png)
 
 A Windows 11 taskbar for the Mac. One icon per app at the bottom of every
 display, with thumbnails, a window switcher, a Start button, and widgets. It
-replaces the Dock, which stays hidden while Rebar runs.
+replaces the Dock, which stays hidden while Rebar runs. The menu bar, Spotlight,
+and Control Center stay as they are: Rebar brings the best of Windows to the
+Mac and leaves the rest of the Mac alone.
 
 **[Try the demo](https://fverswijver.github.io/rebar/)**: a working copy of the
 taskbar in your browser.
@@ -308,8 +310,9 @@ git push origin main v0.1.1
 
 The script bumps `VERSION`, commits it, and tags the commit. Pushing the
 tag runs `.github/workflows/release.yml`: it runs the checks, packs
-`Rebar-<version>.dmg`, and publishes a GitHub release with the commit
-messages since the last tag as its notes. `tools/make_dmg.sh` packs the
+`Rebar-<version>.dmg`, and publishes a GitHub release. Its notes come from
+`docs/releases/<version>.md`; without that file they are the commit messages
+since the last tag. `tools/make_dmg.sh` packs the
 same dmg on your own Mac.
 
 An Apple Development certificate has your email address in its name, and

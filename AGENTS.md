@@ -20,10 +20,10 @@ hosts SwiftUI views. Local SwiftData database, no server.
 - `Package.swift` a Swift package. There is no Xcode project.
 - `build.sh` builds, signs, and installs `/Applications/Rebar.app`. The version comes from `VERSION`, the build number from the commit count.
 - `install.sh` installs or updates the latest release for people without the source (`curl … | bash`): curl leaves no quarantine flag, so the unnotarized app opens without Open Anyway. The README, the release notes (`workflows/release.yml`), and the site's Install window show its one-line command.
-- `tools/release.sh patch|minor|major` bumps `VERSION`, commits, and tags `vX.Y.Z`; pushing the tag publishes a GitHub release with the dmg (`workflows/release.yml`). `tools/make_dmg.sh` packs the dmg locally.
+- `tools/release.sh patch|minor|major` bumps `VERSION`, commits, and tags `vX.Y.Z`; pushing the tag publishes a GitHub release with the dmg (`workflows/release.yml`). Before you run it, write `docs/releases/X.Y.Z.md`: what changed for the person using Rebar, in words from the glossary, without refactors, tests, or story numbers. `tools/make_dmg.sh` packs the dmg locally.
 - `Icon/AppIcon.icon` the app icon, an Icon Composer file (JSON plus SVG layers). `build.sh` compiles it with `tools/make_icon.sh`; `tools/icon_review.sh` renders every look into one PNG.
 - `.github/` CI (`workflows/ci.yml`: build, unit tests, grid lint, self-test on macOS 26), releases (`workflows/release.yml`), the Bug form, and the rules for main (`rulesets/`). `tools/github-public.sh` applies the rules once the repository is public.
-- `site/` the launch page: plain HTML, CSS, and JavaScript, with a working copy of the taskbar. No build step. Preview it with `python3 -m http.server --directory site`. Its sizes and colors follow `Tokens.swift`, its words `docs/GLOSSARY.md`; when the app's behavior changes, change the copy too.
+- `site/` the launch page: plain HTML, CSS, and JavaScript, with a working copy of the taskbar. No build step. Preview it with `python3 -m http.server --directory site`. Its sizes and colors follow `Tokens.swift`, its words `docs/GLOSSARY.md`; when the app's behavior changes, change the copy too. `windows-taskbar-on-mac.html` and `ubar-alternative.html` are plain pages for people who search; a new page also goes in `sitemap.xml`. `social.png` is the picture shown with a shared link.
 - `docs/` the brief, the screen index, and the user stories, when they exist.
 
 ## Build and check

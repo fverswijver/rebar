@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A free, open source alternative to uBar</title>
+<meta name="description" content="How Rebar, a free and open source Windows 11 style taskbar for the Mac, compares with uBar, and when uBar or another app is the better choice.">
+<link rel="canonical" href="https://fverswijver.github.io/rebar/ubar-alternative.html">
+<meta property="og:title" content="A free, open source alternative to uBar">
+<meta property="og:description" content="How Rebar, a free and open source Windows 11 style taskbar for the Mac, compares with uBar, and when uBar or another app is the better choice.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://fverswijver.github.io/rebar/ubar-alternative.html">
+<meta property="og:site_name" content="Rebar">
+<meta property="og:image" content="https://fverswijver.github.io/rebar/social.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The Rebar taskbar at the bottom of a Mac desktop">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="rebar.css">
+<script>
+  (function () {
+    var saved = null;
+    try { saved = localStorage.getItem('rebar-appearance'); } catch (e) {}
+    var dark = saved === 'dark' || (saved !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  })();
+</script>
+</head>
+<body>
+
+<header id="strip">
+  <a class="brand" href="./"><img src="icon.svg" alt="" width="18" height="18">Rebar</a>
+  <nav aria-label="Pages">
+    <a href="./">Demo</a>
+    <a href="windows-taskbar-on-mac.html">Taskbar on a Mac</a>
+    <a href="ubar-alternative.html">Rebar and uBar</a>
+  </nav>
+  <span class="spacer"></span>
+  <a href="https://github.com/fverswijver/rebar">GitHub</a>
+</header>
+
+<main id="desk">
+  <section id="hero">
+    <h1>A free alternative to uBar</h1>
+    <p class="lede">uBar and Rebar both replace the Dock with a taskbar. uBar costs $39 and does more. Rebar is free, open source, and stays close to how Windows 11 works. I make Rebar, so read this with that in mind.</p>
+  </section>
+
+  <article class="doc">
+    <h2>Side by side</h2>
+    <div class="table"><table>
+      <thead><tr><th scope="col"></th><th scope="col">Rebar</th><th scope="col">uBar 5</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Price</th><td>Free</td><td>$39 once for personal use, with a 14-day trial</td></tr>
+        <tr><th scope="row">Source code</th><td>Open, MIT license</td><td>Closed</td></tr>
+        <tr><th scope="row">macOS</th><td>26 or later, Apple silicon only</td><td>26 or later</td></tr>
+        <tr><th scope="row">Position</th><td>Bottom</td><td>Any edge, or floating</td></tr>
+        <tr><th scope="row">Windows of one app</th><td>Always one icon per app, or per browser profile</td><td>Grouped, or a place for every window</td></tr>
+        <tr><th scope="row">Live window previews</th><td>Yes</td><td>Yes</td></tr>
+        <tr><th scope="row">Several displays</th><td>A taskbar on each. The main one shows every app, the others only their own.</td><td>A bar on each with its own apps, or the same bar everywhere</td></tr>
+        <tr><th scope="row">Themes</th><td>Light and dark, with Acrylic, Mica, or solid</td><td>Light, dark, more themes, and custom</td></tr>
+      </tbody>
+    </table></div>
+    <p class="fine">The uBar column comes from <a href="https://ubarapp.com">ubarapp.com</a>, read on 23 December 2026. If something has changed, <a href="https://github.com/fverswijver/rebar/issues/new/choose">tell me</a> and I will correct it.</p>
+  </article>
+
+  <article class="doc">
+    <h2>When to pick something else</h2>
+    <ul>
+      <li>Pick <a href="https://ubarapp.com">uBar</a> if you want a separate place for every window, a taskbar at the side or top, or extras such as battery and sound controls.</li>
+      <li><a href="https://tungstenedge.app">Tungsten Edge</a> is free and open source, and gives every window its own place.</li>
+      <li><a href="https://github.com/PRMotorWorks/Fenestra">Fenestra</a> is free and open source, and replaces the menu bar as well as the Dock. Pick it if you want the whole Windows 11 desktop, with Quick Settings and Snap Layouts. It also runs on Intel Macs.</li>
+    </ul>
+    <p>Pick Rebar if you want the taskbar from Windows and the rest of your Mac as it is. It has one icon per app as in Windows 11, and separate icons for your browser profiles. <a href="./">Try it in your browser</a> to see if it fits.</p>
+  </article>
+
+  <article class="doc terminal">
+    <h2>Install Rebar</h2>
+    <p>Rebar needs macOS 26 or later on a Mac with Apple silicon. Run this in Terminal:</p>
+    <pre><code><span class="prompt">$</span> curl -fsSL https://raw.githubusercontent.com/fverswijver/rebar/main/install.sh | bash</code></pre>
+    <p>Rebar is not notarized by Apple. You can read <a href="https://github.com/fverswijver/rebar/blob/main/install.sh">the install script</a> first, or <a href="https://github.com/fverswijver/rebar#run-it-on-your-mac">build the app from source</a>. It asks for Accessibility, to see and switch windows, and for Screen Recording, to show live thumbnails.</p>
+    <p>The Dock comes back when you quit Rebar.</p>
+  </article>
+
+  <p class="fine guide-note">Rebar is not made or endorsed by Microsoft. Windows is a trademark of the Microsoft group of companies.</p>
+
+</main>
+</body>
+</html>

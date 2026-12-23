@@ -1,6 +1,7 @@
 # Publishes a release when a version tag is pushed (tools/release.sh makes
-# one): runs the checks, packs the dmg, and attaches it to a GitHub release
-# whose notes are the commit messages since the previous tag.
+# one): runs the checks, packs the dmg, and attaches it to a GitHub release.
+# Its notes are docs/releases/<version>.md, or the commit messages since the
+# previous tag when that file does not exist.
 #
 # Signing: with no secrets the app is signed ad hoc. Then macOS asks people
 # to allow Rebar again in Accessibility after every update, because the
@@ -91,8 +92,11 @@ jobs:
           for tag in $(git tag --list 'v*' --sort=-v:refname --merged "$GITHUB_REF_NAME^"); do
             if gh release view "$tag" > /dev/null 2>&1; then previous=$tag; break; fi
           done
+          written="docs/releases/$VERSION.md"
           {
-            if [[ -n "$previous" ]]; then
+            if [[ -f "$written" ]]; then
+              cat "$written"
+            elif [[ -n "$previous" ]]; then
               echo "## Changes since ${previous#v}"
               echo
               git log --no-merges --format='- %s' "$previous..$GITHUB_REF_NAME" | grep -v '^- Version '
