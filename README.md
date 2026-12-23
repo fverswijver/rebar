@@ -312,6 +312,11 @@ tag runs `.github/workflows/release.yml`: it runs the checks, packs
 messages since the last tag as its notes. `tools/make_dmg.sh` packs the
 same dmg on your own Mac.
 
+An Apple Development certificate has your email address in its name, and
+everyone who downloads the app can read it. `tools/make_dmg.sh` refuses to
+pack an app signed with one: set `SIGN_IDENTITY` to another certificate, or
+to `-` to sign ad hoc.
+
 Without a signing certificate in the repository secrets the release is
 signed ad hoc, and people must allow Rebar in Accessibility again after each
 update. The top of `release.yml` says which secrets to add.
