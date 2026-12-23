@@ -144,6 +144,16 @@ html:not(.js) .js-only { display: none !important; }
 }
 .doc .prompt { color: #7fd88f; user-select: none; }
 
+/* The guide pages (windows-taskbar-on-mac.html, ubar-alternative.html): the same documents, no demo. */
+#hero .fine a, .guide-note { color: var(--on-wall-2); }
+#hero .fine { max-width: 36em; }
+html:not(.js) .doc pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.table { overflow-x: auto; margin: 12px 0; }
+.doc table { width: 100%; border-collapse: collapse; }
+.doc th, .doc td { text-align: left; vertical-align: top; padding: 8px 16px 8px 0; border-bottom: 1px solid var(--edge); }
+.doc thead th { color: var(--text-2); font-weight: 600; }
+.doc tbody th { font-weight: 600; width: 32%; }
+
 /* With JavaScript the page is one screen: the desktop. */
 html.js, html.js body { overflow: hidden; }
 html.js #desk { position: fixed; inset: 0; max-width: none; padding: 0; overflow: hidden; }

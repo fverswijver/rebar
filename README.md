@@ -1,4 +1,4 @@
-# Rebar
+# Rebar: a Windows 11 taskbar for the Mac
 
 ![Rebar with Start open above the taskbar: light appearance at the left, dark at the right](docs/readme-header.png)
 
@@ -308,8 +308,9 @@ git push origin main v0.1.1
 
 The script bumps `VERSION`, commits it, and tags the commit. Pushing the
 tag runs `.github/workflows/release.yml`: it runs the checks, packs
-`Rebar-<version>.dmg`, and publishes a GitHub release with the commit
-messages since the last tag as its notes. `tools/make_dmg.sh` packs the
+`Rebar-<version>.dmg`, and publishes a GitHub release. Its notes come from
+`docs/releases/<version>.md`; without that file they are the commit messages
+since the last tag. `tools/make_dmg.sh` packs the
 same dmg on your own Mac.
 
 An Apple Development certificate has your email address in its name, and
